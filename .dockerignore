@@ -1,0 +1,13 @@
+.git
+.github
+data
+dist
+*.db
+*.db-wal
+*.db-shm
+*.tmp
+secrets.yml
+stream.secret
+tekt
+tekt-*
+coverage.out

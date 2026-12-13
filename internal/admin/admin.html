@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060708">
+<meta name="color-scheme" content="dark">
+<title>Tektifin Admin</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f3c46b'/%3E%3Cstop offset='1' stop-color='%23d98a2b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230c0e11'/%3E%3Cpolygon points='32,6 56,20 56,44 32,58 8,44 8,20' fill='%2314171d' stroke='rgba(232,168,73,0.45)' stroke-width='2'/%3E%3Cpolygon points='25,20 46,32 25,44' fill='url(%23g)'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#060708;--surface:#0c0e11;--surface-2:#12151a;--hairline:rgba(255,255,255,.075);--hairline-hi:rgba(255,255,255,.15);
+    --spec:inset 0 1px 0 rgba(255,255,255,.065);
+    --ink:#f4f3ef;--ink-2:#9ea3ad;--ink-3:#666c78;
+    --amber:#e8a849;--amber-hi:#f4c675;--amber-soft:rgba(232,168,73,.14);--amber-ring:rgba(232,168,73,.42);--amber-ink:#0a0907;
+    --ok:#4ade80;--warn:#f4c675;--err:#fb7185;--teal:#5eead4;
+    --sans:"SF Pro Display","Segoe UI Variable",-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:var(--sans);color:var(--ink);line-height:1.48;-webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(ellipse 70% 40% at 15% -5%,rgba(232,168,73,.1),transparent 60%),
+      radial-gradient(ellipse 60% 35% at 88% 0%,rgba(232,168,73,.06),transparent 55%),
+      var(--bg);
+    min-height:100vh;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:24px 18px 64px}
+  .tophead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding-bottom:18px;border-bottom:1px solid var(--hairline)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .bmark{display:grid;place-items:center;flex-shrink:0}
+  h1{font-size:1.35rem;font-weight:800;margin:0;letter-spacing:-.03em}
+  .subhead{font-family:var(--mono);font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);margin-top:3px}
+  .card{
+    background:var(--surface);border:1px solid var(--hairline);border-radius:16px;padding:20px;margin-top:16px;
+    box-shadow:var(--spec),0 16px 40px rgba(0,0,0,.42);
+  }
+  .card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+  h2{
+    font-family:var(--mono);font-size:.78rem;margin:0;color:var(--amber-hi);
+    font-weight:750;letter-spacing:.11em;text-transform:uppercase;
+  }
+  .muted{color:var(--ink-2);font-size:.84rem}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .stat{
+    background:var(--surface-2);border:1px solid var(--hairline);border-radius:12px;padding:13px 14px;
+    box-shadow:var(--spec);
+  }
+  .stat-label{font-family:var(--mono);font-size:.69rem;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+  .stat b{display:block;font-family:var(--mono);font-size:clamp(1rem,2.4vw,1.25rem);margin-top:5px;white-space:nowrap;font-weight:750}
+  input,select,button{
+    font:inherit;font-size:.88rem;border-radius:10px;border:1px solid var(--hairline-hi);
+    padding:9px 12px;min-height:40px;background:rgba(255,255,255,.045);color:var(--ink);
+    outline:none;transition:border-color .15s,background .15s,transform .12s,box-shadow .15s;
+  }
+  input::placeholder{color:var(--ink-3)}
+  input:focus,select:focus{border-color:var(--amber);background:rgba(255,255,255,.08);box-shadow:0 0 0 3px rgba(232,168,73,.12)}
+  select option{background:var(--surface-2);color:var(--ink)}
+  input[type=checkbox]{min-height:auto;width:17px;height:17px;accent-color:var(--amber);vertical-align:middle;cursor:pointer}
+  button{
+    background:linear-gradient(180deg,var(--amber-hi) 0%,var(--amber) 100%);
+    border-color:transparent;cursor:pointer;font-weight:750;color:var(--amber-ink);white-space:nowrap;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 20px rgba(232,168,73,.22);
+  }
+  button:hover{background:linear-gradient(180deg,#f8d38d 0%,var(--amber-hi) 100%)}
+  button:active{transform:scale(.97)}
+  button.sec{
+    background:rgba(255,255,255,.065);border-color:var(--hairline-hi);color:var(--ink);font-weight:600;
+    box-shadow:var(--spec);
+  }
+  button.sec:hover{background:rgba(255,255,255,.12)}
+  button.del{
+    background:rgba(244,63,94,.13);border-color:rgba(244,63,94,.4);color:#fda4af;font-weight:650;box-shadow:none;
+  }
+  button.del:hover{background:rgba(244,63,94,.28);color:#fff}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .actions-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  table{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:10px}
+  th{font-family:var(--mono);color:var(--ink-3);font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--hairline);vertical-align:middle}
+  td select,td button{min-height:34px;padding:5px 9px;font-size:.8rem}
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:99px;
+    font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    border:1px solid var(--hairline-hi);background:rgba(255,255,255,.05);color:var(--ink-2);
+  }
+  .ok{color:#86efac;border-color:rgba(74,222,128,.38);background:rgba(74,222,128,.12)}
+  .warn{color:var(--amber-hi);border-color:var(--amber-ring);background:var(--amber-soft)}
+  .hide{display:none !important}
+  code{font-family:var(--mono);background:rgba(255,255,255,.065);border:1px solid var(--hairline);padding:2px 6px;border-radius:6px;font-size:.8rem;word-break:break-all}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:7px;border:1px solid var(--amber-ring)}
+  .res-item{
+    padding:11px 13px;border:1px solid var(--hairline);border-radius:11px;margin-top:8px;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface-2);
+  }
+  .stream-card{
+    padding:12px 14px;border:1px solid var(--amber-ring);border-radius:12px;background:rgba(232,168,73,.06);
+    margin-bottom:8px;
+  }
+  .stream-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:.88rem}
+  .stream-bar{height:4px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:9px}
+  .stream-bar>div{height:100%;background:linear-gradient(90deg,#c98324,var(--amber-hi))}
+  .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(18px);
+    background:rgba(15,18,23,.96);border:1px solid var(--amber-ring);color:var(--ink);
+    padding:10px 18px;border-radius:99px;font-size:.86rem;font-weight:650;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;
+    box-shadow:0 16px 42px rgba(0,0,0,.7);max-width:calc(100vw - 32px);text-align:center;
+  }
+  .toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{border-color:rgba(244,63,94,.6);color:#fda4af}
+  .login-wrap{max-width:460px;margin:48px auto 0}
+  @media (max-width:640px){
+    .wrap{padding:16px 12px 48px}
+    .card{padding:15px}
+    .grid{grid-template-columns:1fr 1fr}
+    .stat:last-child:nth-child(odd){grid-column:1 / -1}
+    .actions-grid{display:grid;grid-template-columns:1fr 1fr}
+    .actions-grid button{width:100%;font-size:.82rem;padding:8px 8px;white-space:normal;line-height:1.25}
+    .row input:not([type=checkbox]),.row select{flex:1 1 100%;min-width:0}
+    .row button{flex:1 1 auto}
+    .tophead .row button{flex:0 0 auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tophead">
+    <div class="brand">
+      <div class="bmark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="36" height="36" fill="none">
+          <defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f4c675"/><stop offset="100%" stop-color="#d48926"/></linearGradient></defs>
+          <polygon points="32,4 58,19 58,45 32,60 6,45 6,19" fill="#12151a" stroke="rgba(232,168,73,0.52)" stroke-width="2.2"/>
+          <polygon points="25,20 46,32 25,44" fill="url(#ag)"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Tektifin Control Panel</h1>
+        <div class="subhead">Zero-Transcode Jellyfin 10.10 · Direct-Play Observatory</div>
+      </div>
+    </div>
+    <div class="row">
+      <a href="/" style="text-decoration:none"><button type="button" class="sec">&#9654; Web UI</button></a>
+      <button id="logoutBtn" type="button" class="sec hide" onclick="logout()">Sign Out</button>
+    </div>
+  </div>
+
+  <div id="loginBox" class="card login-wrap">
+    <div class="card-head"><h2>Admin Sign In</h2></div>
+    <form class="row" onsubmit="event.preventDefault();login()">
+      <input id="lUser" placeholder="Username" autocomplete="username" style="flex:1;min-width:160px">
+      <input id="lPass" type="password" placeholder="Password" autocomplete="current-password" style="flex:1;min-width:160px">
+      <button type="submit" style="width:100%;margin-top:4px">Sign In</button>
+    </form>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="card">
+      <div class="card-head"><h2>Server, Library &amp; Backups</h2></div>
+      <div class="grid" id="stats"></div>
+      <div class="actions-grid">
+        <button type="button" onclick="triggerScan(false,false)">Incremental Scan</button>
+        <button type="button" class="sec" onclick="triggerScan(true,false)">Refresh Metadata</button>
+        <button type="button" class="sec" onclick="triggerScan(false,true)">Re-Probe HDR &amp; Chapters</button>
+        <button type="button" class="sec" onclick="backfillBlur()">Backfill BlurHashes</button>
+        <button type="button" class="sec" onclick="backupNAS()">Backup DB to NAS</button>
+        <button type="button" class="sec" onclick="refreshAll()">Reload</button>
+      </div>
+      <div id="scanInfo" class="muted mono" style="margin-top:12px;font-size:.78rem"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Quick Connect · Instant TV Sign-In</h2></div>
+      <div class="row">
+        <input id="qcCode" class="mono" placeholder="6-digit code" maxlength="7" style="width:165px;letter-spacing:.14em;text-align:center">
+        <select id="qcUser"></select>
+        <button type="button" onclick="approveQC()">Authorize Device</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Now Watching &amp; Watch History</h2></div>
+      <div id="nowWatching" class="muted">No active streams right now.</div>
+      <div class="scroll" style="margin-top:10px">
+        <table><thead><tr><th>User</th><th>Watched</th><th>Duration</th><th>Status</th><th>When</th></tr></thead><tbody id="histRows"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Users · Permissions, Parental Cap, Avatars &amp; Watch Backup</h2></div>
+      <div class="row">
+        <input id="uName" placeholder="Username">
+        <input id="uPass" type="password" placeholder="Password (min 4)">
+        <select id="uMode"><option value="auto">Stream: Auto</option><option value="redirect">Stream: 302</option><option value="proxy">Stream: Proxy</option></select>
+        <label class="muted"><input id="uAdmin" type="checkbox"> Admin</label>
+        <button type="button" onclick="addUser()">Add User</button>
+      </div>
+      <div class="scroll">
+        <table><thead><tr><th>User</th><th>Stream</th><th>LAN</th><th>Rating Cap</th><th>Prefs / AniList</th><th>Actions</th></tr></thead><tbody id="userRows"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Collections (BoxSets) &amp; In-App Identify</h2></div>
+      <div class="row">
+        <input id="colName" placeholder="New Collection (e.g. Ghibli Marathon)">
+        <select id="colItem"></select>
+        <button type="button" onclick="addCollection()">Create Collection</button>
+      </div>
+      <div id="colList" style="margin-top:10px"></div>
+
+      <div class="card-head" style="margin-top:22px"><h2>Identify / Fix Single Title Metadata</h2></div>
+      <div class="row">
+        <select id="idItem" style="max-width:300px"></select>
+        <input id="idQuery" placeholder="Search title (AniList / TVMaze / TMDB / IMDb)" style="flex:1;min-width:180px">
+        <button type="button" onclick="searchIdentify()">Search</button>
+        <button type="button" class="sec" onclick="refreshSingle()">Refresh Selected</button>
+      </div>
+      <div id="idResults"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Logged-In Devices</h2></div>
+      <div class="scroll">
+        <table><thead><tr><th>User</th><th>Client</th><th>Device</th><th>Last Active</th><th></th></tr></thead><tbody id="devRows"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>API Keys · Seerr / Jellyseerr</h2></div>
+      <div class="row">
+        <input id="kLabel" placeholder="Label (e.g. Seerr)">
+        <button type="button" onclick="addKey()">Create API Key</button>
+      </div>
+      <div id="newKeyBox" class="hide" style="margin-top:10px"></div>
+      <table><thead><tr><th>Label</th><th>Key</th><th></th></tr></thead><tbody id="keyRows"></tbody></table>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Playback, Optional TMDB Key &amp; Discord Alerts</h2></div>
+      <div class="row">
+        <label class="muted">Default Stream Mode:</label>
+        <select id="sStream"><option value="auto">Auto (302 Native / Proxy Browser)</option><option value="redirect">Force 302 Direct</option><option value="proxy">Force Range Proxy</option></select>
+        <button type="button" onclick="saveStreamMode()">Save Mode</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <input id="sTmdb" type="password" placeholder="Optional TMDB v3 API key" style="flex:1;min-width:220px">
+        <button type="button" onclick="saveTmdb(false)">Save TMDB Key</button>
+        <button type="button" class="sec" onclick="saveTmdb(true)">Clear</button>
+      </div>
+      <div id="tmdbState" class="muted" style="margin-top:6px"></div>
+
+      <div class="row" style="margin-top:12px">
+        <input id="sDiscord" type="password" placeholder="Optional Discord Webhook URL (new media alerts)" style="flex:1;min-width:220px">
+        <button type="button" onclick="saveDiscord(false)">Save Webhook</button>
+        <button type="button" class="sec" onclick="testDiscord()">Test</button>
+        <button type="button" class="sec" onclick="saveDiscord(true)">Clear</button>
+      </div>
+      <div id="discordState" class="muted" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div>
+
+<div id="msg" class="toast" role="status" aria-live="polite"></div>
+<input id="avatarFile" type="file" accept="image/jpeg,image/png" class="hide">
+<input id="importFile" type="file" accept="application/json" class="hide">
+
+<script>
+let TOKEN = sessionStorage.getItem('tektifin_token') || sessionStorage.getItem('finlite_token') || '';
+if (!TOKEN) {
+  try {
+    const webSess = JSON.parse(localStorage.getItem('tektifin_web_session_v1') || localStorage.getItem('finlite_web_session_v1') || 'null');
+    if (webSess && webSess.token) TOKEN = webSess.token;
+  } catch (_) {}
+}
+let LIBS = [], CATALOG = [], USERS = [], DEVS = [], ID_CANDS = [], ID_TARGET = '';
+let pendingAvatarUser = '', pendingImportUser = '';
+let toastTimer = null;
+
+function flash(text, err) {
+  msg.textContent = text;
+  msg.classList.toggle('err', !!err);
+  msg.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => msg.classList.remove('visible'), 3400);
+}
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({'Content-Type':'application/json'}, opts.headers || {});
+  if (TOKEN) opts.headers['X-Emby-Token'] = TOKEN;
+  const r = await fetch(path, opts);
+  if (r.status === 401 || r.status === 403) { logout(); throw new Error('Admin sign-in required'); }
+  if (!r.ok) throw new Error(await r.text() || r.statusText);
+  return r.status === 204 ? null : r.json();
+}
+async function login() {
+  try {
+    const res = await fetch('/Users/AuthenticateByName', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'MediaBrowser Client="TektifinAdmin", Device="Browser", DeviceId="admin-ui", Version="1.4"'},
+      body: JSON.stringify({Username: lUser.value.trim(), Pw: lPass.value})
+    });
+    if (!res.ok) throw new Error('Invalid credentials');
+    const data = await res.json();
+    if (!data.User || !data.User.Policy || !data.User.Policy.IsAdministrator) throw new Error('Admin account required');
+    TOKEN = data.AccessToken;
+    sessionStorage.setItem('tektifin_token', TOKEN);
+    lPass.value = '';
+    showApp();
+  } catch(e) { flash(e.message, true); }
+}
+function logout() {
+  TOKEN = ''; sessionStorage.removeItem('tektifin_token'); sessionStorage.removeItem('finlite_token');
+  app.classList.add('hide'); logoutBtn.classList.add('hide'); loginBox.classList.remove('hide');
+}
+async function showApp() {
+  loginBox.classList.add('hide'); app.classList.remove('hide'); logoutBtn.classList.remove('hide');
+  await refreshAll();
+}
+function fmtDur(sec){ sec=Math.max(0,Math.floor(sec||0)); const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60); return h?`${h}h ${m}m`:`${m}m`; }
+
+async function refreshAll() {
+  try {
+    const [st, users, keys, act, devs, cols, cat] = await Promise.all([
+      api('/admin/api/status'), api('/admin/api/users'), api('/admin/api/apikeys'),
+      api('/admin/api/activity'), api('/admin/api/devices'), api('/admin/api/collections'), api('/admin/api/catalog')
+    ]);
+    LIBS = st.libraries || [];
+    CATALOG = cat || [];
+    stats.innerHTML = `
+      <div class="stat"><div class="stat-label">Series</div><b>${st.counts.SeriesCount}</b></div>
+      <div class="stat"><div class="stat-label">Episodes</div><b>${st.counts.EpisodeCount}</b></div>
+      <div class="stat"><div class="stat-label">Movies</div><b>${st.counts.MovieCount}</b></div>
+      <div class="stat"><div class="stat-label">Go Heap / Sys</div><b>${st.mem_alloc_mib.toFixed(1)} / ${st.mem_sys_mib.toFixed(1)} MiB</b></div>
+      <div class="stat"><div class="stat-label">Direct 302</div><b><span class="pill ${st.direct_redirect?'ok':'warn'}">${st.direct_redirect?'Active':'Proxy'}</span></b></div>
+    `;
+    const sc = st.scan || {};
+    scanInfo.textContent = sc.running
+      ? `SCANNING (${sc.phase}): files=${sc.scanned_files} probed=${sc.probed_files} meta=${sc.metadata_fetched}`
+      : `IDLE · last scan: ${st.last_scan_at || 'never'} (${st.last_scan_summary || 'none'}) · last backup: ${st.last_backup_at || 'never'}`;
+    sStream.value = st.default_stream || 'auto';
+    tmdbState.innerHTML = st.tmdb_configured ? 'TMDB Key: <span class="pill ok">Configured</span>' : 'TMDB Key: <span class="pill warn">Keyless Mode</span>';
+    discordState.innerHTML = st.discord_configured ? 'Discord Alerts: <span class="pill ok">Configured</span>' : 'Discord Alerts: <span class="pill">Disabled</span>';
+
+    qcUser.innerHTML = (users || []).map(u => `<option value="${u.id}">${esc(u.username)}</option>`).join('');
+    const catOpts = CATALOG.map(c => `<option value="${c.id}" data-kind="${c.kind}">${esc(c.name)} (${c.kind}${c.year?', '+c.year:''})</option>`).join('');
+    colItem.innerHTML = '<option value="">(optional first title)</option>' + catOpts;
+    idItem.innerHTML = catOpts;
+
+    const streams = act.active_streams || [];
+    nowWatching.innerHTML = streams.length ? streams.map(s => {
+      const pct = s.runtime_ticks ? Math.min(100, Math.round(s.position_ticks*100/s.runtime_ticks)) : 0;
+      const label = s.series_name ? `${s.series_name} — ${s.item_name}` : s.item_name;
+      return `<div class="stream-card">
+        <div class="stream-top">
+          <span><span class="live-dot"></span> &nbsp;<span class="pill ${s.is_paused?'warn':'ok'}">${s.is_paused?'Paused':'Playing'}</span> &nbsp;<b>${esc(s.username)}</b> watching <b>${esc(label)}</b></span>
+          <span class="muted mono">${pct}% · ${esc(s.client||'Client')}</span>
+        </div>
+        <div class="stream-bar"><div style="width:${pct}%"></div></div>
+      </div>`;
+    }).join('') : '<span class="muted">No active streams right now.</span>';
+
+    histRows.innerHTML = (act.history || []).slice(0,10).map(h => {
+      const label = h.series_name ? `${h.series_name} — ${h.item_name}` : h.item_name;
+      return `<tr><td><b>${esc(h.username)}</b></td><td>${esc(label)}</td><td class="mono">${fmtDur(h.watched_seconds)}</td><td>${h.completed?'<span class="pill ok">Finished</span>':'<span class="pill">Paused</span>'}</td><td class="muted mono">${esc(new Date(h.watched_at*1000).toLocaleString())}</td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="muted">No watch history recorded yet.</td></tr>';
+
+    USERS = users || [];
+    userRows.innerHTML = USERS.map((u, idx) => {
+      const av = u.avatar_tag ? `<img class="avatar" src="/Users/${encodeURIComponent(u.id)}/Images/Primary?tag=${encodeURIComponent(u.avatar_tag)}">` : '';
+      const libHint = (u.enabled_libraries && u.enabled_libraries.length) ? `${u.enabled_libraries.length} lib(s)` : 'All libs';
+      return `<tr>
+        <td>${av}<b>${esc(u.username)}</b> ${u.is_admin ? '<span class="pill ok">Admin</span>' : ''}<div class="muted">${libHint}</div></td>
+        <td><select onchange="patchUserIdx(${idx}, {stream_mode:this.value})">
+          <option value="auto" ${u.stream_mode==='auto'?'selected':''}>auto</option>
+          <option value="redirect" ${u.stream_mode==='redirect'?'selected':''}>redirect</option>
+          <option value="proxy" ${u.stream_mode==='proxy'?'selected':''}>proxy</option>
+        </select></td>
+        <td><input type="checkbox" ${u.lan_redirect?'checked':''} onchange="patchUserIdx(${idx}, {lan_redirect:this.checked})" title="Direct LAN stream"></td>
+        <td><select onchange="patchUserIdx(${idx}, {max_parental_rating:Number(this.value)})">
+          <option value="0" ${!u.max_parental_rating?'selected':''}>Unrestricted</option>
+          <option value="5" ${u.max_parental_rating===5?'selected':''}>PG / TV-PG</option>
+          <option value="7" ${u.max_parental_rating===7?'selected':''}>PG-13 / TV-14</option>
+          <option value="9" ${u.max_parental_rating===9?'selected':''}>R / TV-MA</option>
+        </select></td>
+        <td>
+          <code>${esc(u.audio_lang||'auto')}/${esc(u.subtitle_lang||'eng')}</code>
+          <button type="button" class="sec" onclick="editLangsIdx(${idx})">Lang</button>
+          <button type="button" class="sec" onclick="editLibsIdx(${idx})">Libs</button>
+          <button type="button" class="sec" onclick="editAniListIdx(${idx})">${u.anilist_linked?'AniList ✓':'AniList'}</button>
+        </td>
+        <td class="row">
+          <button type="button" class="sec" onclick="pickAvatarIdx(${idx})">Avatar</button>
+          <button type="button" class="sec" onclick="exportWatchIdx(${idx})">Export</button>
+          <button type="button" class="sec" onclick="pickImportIdx(${idx})">Import</button>
+          <button type="button" class="sec" onclick="resetPassIdx(${idx})">Pass</button>
+          <button type="button" class="del" onclick="delUserIdx(${idx})">Del</button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    colList.innerHTML = (cols || []).map(c =>
+      `<div class="res-item"><span><b>${esc(c.name)}</b> <span class="muted mono">(${c.item_count} items)</span></span><button type="button" class="del" onclick="delCollection('${esc(c.id)}')">Delete</button></div>`
+    ).join('') || '<span class="muted">No collections created yet.</span>';
+
+    DEVS = devs || [];
+    devRows.innerHTML = DEVS.map((d, idx) =>
+      `<tr><td><b>${esc(d.username)}</b></td><td>${esc(d.client||'Client')} <span class="muted mono">${esc(d.version||'')}</span></td><td>${esc(d.device||'Device')}</td><td class="muted mono">${esc(new Date(d.last_seen_at*1000).toLocaleString())}</td><td><button type="button" class="del" onclick="delDeviceIdx(${idx})">Revoke</button></td></tr>`
+    ).join('') || '<tr><td colspan="5" class="muted">No logged-in devices.</td></tr>';
+
+    keyRows.innerHTML = (keys || []).map(k =>
+      `<tr><td>${esc(k.label)}</td><td><code>${esc(k.preview)}</code></td><td><button type="button" class="del" onclick="delKey('${k.id}')">Revoke</button></td></tr>`
+    ).join('') || '<tr><td colspan="3" class="muted">No API keys created yet.</td></tr>';
+  } catch(e) { flash(e.message, true); }
+}
+
+async function approveQC() { try { await api('/admin/api/quickconnect', {method:'POST', body:JSON.stringify({code:qcCode.value.trim(), user_id:qcUser.value})}); qcCode.value=''; flash('Device authorized'); } catch(e) { flash(e.message, true); } }
+async function triggerScan(fm, fr) { try { await api(`/admin/api/scan?force_meta=${fm?1:0}&force_reprobe=${fr?1:0}`, {method:'POST'}); flash('Scan started'); setTimeout(refreshAll, 800); } catch(e) { flash(e.message, true); } }
+async function backfillBlur() { try { const r = await api('/admin/api/blurhash-backfill', {method:'POST'}); flash(`BlurHashes computed for ${r.updated} items`); } catch(e) { flash(e.message, true); } }
+async function backupNAS() { try { const r = await api('/admin/api/backup-nas', {method:'POST'}); flash(`Backed up tektifin.db.gz (${Math.round(r.bytes/1024)} KiB) to NAS`); refreshAll(); } catch(e) { flash(e.message, true); } }
+async function addUser() { try { await api('/admin/api/users', {method:'POST', body:JSON.stringify({username:uName.value.trim(), password:uPass.value, is_admin:uAdmin.checked, stream_mode:uMode.value})}); uName.value=''; uPass.value=''; uAdmin.checked=false; flash('User created'); refreshAll(); } catch(e) { flash(e.message, true); } }
+async function patchUser(id, payload) { try { await api('/admin/api/users/' + id, {method:'PATCH', body:JSON.stringify(payload)}); flash('User updated'); refreshAll(); } catch(e) { flash(e.message, true); } }
+function patchUserIdx(i, payload) { const u = USERS[i]; if (u) patchUser(u.id, payload); }
+function editLangsIdx(i) { const u = USERS[i]; if (u) editLangs(u.id, u.audio_lang || '', u.subtitle_lang || 'eng'); }
+function editLibsIdx(i) { const u = USERS[i]; if (u) editLibs(u.id, u.enabled_libraries || []); }
+function editAniListIdx(i) { const u = USERS[i]; if (u) editAniList(u.id); }
+function pickAvatarIdx(i) { const u = USERS[i]; if (u) pickAvatar(u.id); }
+function exportWatchIdx(i) { const u = USERS[i]; if (u) exportWatch(u.id); }
+function pickImportIdx(i) { const u = USERS[i]; if (u) pickImport(u.id); }
+function resetPassIdx(i) { const u = USERS[i]; if (u) resetPass(u.id, u.username); }
+function delUserIdx(i) { const u = USERS[i]; if (u) delUser(u.id, u.username); }
+function delDeviceIdx(i) { const d = DEVS[i]; if (d) delDevice(d.id); }
+function editLangs(id, curA, curS) { const a=prompt('Preferred audio (jpn, eng, or blank):', curA); if(a===null) return; const s=prompt('Preferred subtitle (eng, ron, jpn):', curS); if(s===null) return; patchUser(id, {audio_lang:a.trim(), subtitle_lang:s.trim()}); }
+function editLibs(id, cur) { const names=LIBS.map(l=>l.name).join(', '); const ans=prompt(`Allowed libraries comma-separated (${names}) — leave blank for ALL:`, LIBS.filter(l=>(cur||[]).includes(l.id)).map(l=>l.name).join(', ')); if(ans===null) return; const chosen=ans.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean); const ids=LIBS.filter(l=>chosen.includes(l.name.toLowerCase())).map(l=>l.id); patchUser(id, {enabled_libraries:ids}); }
+function editAniList(id) { const tok=prompt('Paste AniList OAuth token (leave blank to unlink):'); if(tok===null) return; patchUser(id, {anilist_token:tok.trim()}); }
+function resetPass(id, name) { const pw=prompt('New password for '+name+' (min 4):'); if(pw) patchUser(id, {password:pw}); }
+async function delUser(id, name) { if(!confirm('Delete user '+name+'?')) return; try { await api('/admin/api/users/'+id, {method:'DELETE'}); flash('User deleted'); refreshAll(); } catch(e) { flash(e.message, true); } }
+
+function pickAvatar(uid) { pendingAvatarUser = uid; avatarFile.value = ''; avatarFile.click(); }
+avatarFile.onchange = async () => {
+  const f = avatarFile.files[0]; if (!f || !pendingAvatarUser) return;
+  try {
+    const r = await fetch(`/Users/${pendingAvatarUser}/Images/Primary`, {method:'POST', headers:{'X-Emby-Token':TOKEN,'Content-Type':f.type||'image/jpeg'}, body:f});
+    if (!r.ok) throw new Error(await r.text());
+    flash('Avatar updated'); refreshAll();
+  } catch(e) { flash(e.message, true); }
+};
+async function exportWatch(uid) {
+  try {
+    const r = await fetch('/admin/api/export-watch/' + uid, {headers:{'X-Emby-Token':TOKEN}});
+    const blob = await r.blob();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tektifin-watch-${uid.slice(0,8)}.json`; a.click();
+  } catch(e) { flash(e.message, true); }
+}
+function pickImport(uid) { pendingImportUser = uid; importFile.value = ''; importFile.click(); }
+importFile.onchange = async () => {
+  const f = importFile.files[0]; if (!f || !pendingImportUser) return;
+  try {
+    const txt = await f.text();
+    const res = await api('/admin/api/import-watch/' + pendingImportUser, {method:'POST', body:txt});
+    flash(`Imported ${res.restored} watch entries`);
+  } catch(e) { flash(e.message, true); }
+};
+
+async function addCollection() {
+  try {
+    const ids = colItem.value ? [colItem.value] : [];
+    await api('/admin/api/collections', {method:'POST', body:JSON.stringify({name:colName.value.trim(), item_ids:ids})});
+    colName.value = ''; flash('Collection created'); refreshAll();
+  } catch(e) { flash(e.message, true); }
+}
+async function delCollection(id) { try { await api('/admin/api/collections/' + id, {method:'DELETE'}); flash('Collection deleted'); refreshAll(); } catch(e) { flash(e.message, true); } }
+
+async function searchIdentify() {
+  const opt = idItem.options[idItem.selectedIndex];
+  if (!opt) return;
+  const kind = (opt.dataset.kind || 'Series').toLowerCase() === 'movie' ? 'Movie' : 'Series';
+  const q = idQuery.value.trim() || opt.textContent.replace(/\s*\([^)]*\)$/, '');
+  try {
+    const list = await api('/Items/RemoteSearch/' + kind, {method:'POST', body:JSON.stringify({ItemId: opt.value, SearchInfo:{Name:q}})});
+    ID_TARGET = opt.value;
+    ID_CANDS = list || [];
+    idResults.innerHTML = ID_CANDS.map((c, idx) =>
+      `<div class="res-item"><div><b>${esc(c.Name)}</b> ${c.ProductionYear?'('+c.ProductionYear+')':''} <span class="pill">${esc(c.SearchProviderName)}</span><div class="muted">${esc((c.Overview||'').slice(0,140))}</div></div><button type="button" onclick="applyIdentifyIdx(${idx})">Apply</button></div>`
+    ).join('') || '<div class="muted" style="margin-top:8px">No matches found.</div>';
+  } catch(e) { flash(e.message, true); }
+}
+async function applyIdentifyIdx(idx) {
+  const cand = ID_CANDS[idx];
+  if (!cand || !ID_TARGET) return;
+  return applyIdentify(ID_TARGET, cand);
+}
+async function applyIdentify(itemId, cand) {
+  try { await api('/Items/RemoteSearch/Apply/' + itemId, {method:'POST', body:JSON.stringify(cand)}); idResults.innerHTML = ''; flash('Applied match & refreshing metadata'); refreshAll(); } catch(e) { flash(e.message, true); }
+}
+async function refreshSingle() {
+  if (!idItem.value) return;
+  try { await api('/Items/' + idItem.value + '/Refresh', {method:'POST'}); flash('Single-item refresh triggered'); } catch(e) { flash(e.message, true); }
+}
+
+async function delDevice(id) { try { await api('/admin/api/devices/' + encodeURIComponent(id), {method:'DELETE'}); flash('Device revoked'); refreshAll(); } catch(e) { flash(e.message, true); } }
+async function addKey() { try { const res=await api('/admin/api/apikeys', {method:'POST', body:JSON.stringify({label:kLabel.value.trim()||'Seerr'})}); kLabel.value=''; newKeyBox.classList.remove('hide'); newKeyBox.innerHTML=`Copy now: <code>${esc(res.token)}</code>`; refreshAll(); } catch(e) { flash(e.message, true); } }
+async function delKey(id) { try { await api('/admin/api/apikeys/' + encodeURIComponent(id), {method:'DELETE'}); flash('API key revoked'); refreshAll(); } catch(e) { flash(e.message, true); } }
+async function saveStreamMode() { try { await api('/admin/api/settings', {method:'POST', body:JSON.stringify({default_stream_mode:sStream.value})}); flash('Default stream mode saved'); } catch(e) { flash(e.message, true); } }
+async function saveTmdb(clear) { try { await api('/admin/api/settings', {method:'POST', body:JSON.stringify({tmdb_api_key: clear?'':sTmdb.value.trim()})}); sTmdb.value=''; flash(clear?'TMDB key cleared':'TMDB key saved (0600)'); refreshAll(); } catch(e) { flash(e.message, true); } }
+async function saveDiscord(clear) { try { await api('/admin/api/settings', {method:'POST', body:JSON.stringify({discord_webhook: clear?'':sDiscord.value.trim()})}); sDiscord.value=''; flash(clear?'Discord cleared':'Discord saved (0600)'); refreshAll(); } catch(e) { flash(e.message, true); } }
+async function testDiscord() { try { await api('/admin/api/test-discord', {method:'POST'}); flash('Test embed sent to Discord'); } catch(e) { flash(e.message, true); } }
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+if (TOKEN) showApp();
+</script>
+</body>
+</html>

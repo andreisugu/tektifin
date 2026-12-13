@@ -1,0 +1,41 @@
+server_name: Tektifin
+listen_addr: 127.0.0.1:8096
+public_url: http://192.0.2.10:8096
+data_dir: /var/lib/tektifin
+
+# Storage Option A (Local filesystem): set media_dir to serve files directly via zero-copy sendfile.
+# When media_dir is set, WebDAV settings and stream signing are not required.
+# media_dir: /srv/media
+
+# Storage Option B (WebDAV + optional HMAC signed 302 edge): leave media_dir empty and configure secrets.yml.
+secrets_path: /etc/tektifin/secrets.yml
+stream_secret_path: /etc/tektifin/stream.secret
+stream_base_url: http://198.51.100.10:8080
+lan_stream_base_url: http://192.168.1.1:8080
+stream_ttl_seconds: 21600
+default_stream_mode: auto
+
+scan_interval_minutes: 30
+hide_public_users: false
+
+# Optional network & browser security settings (defaults shown):
+# trusted_proxies:
+#   - 127.0.0.1/32
+#   - "::1/128"
+# lan_cidrs:
+#   - 192.168.0.0/16
+# cors_allowed_origins: [] # Empty keeps "*" for native Jellyfin mobile/TV clients
+
+libraries:
+  - name: Anime
+    collection_type: tvshows
+    prefix: Anime
+    is_anime: true
+  - name: Shows
+    collection_type: tvshows
+    prefix: Shows
+    is_anime: false
+  - name: Movies
+    collection_type: movies
+    prefix: Movies
+    is_anime: false

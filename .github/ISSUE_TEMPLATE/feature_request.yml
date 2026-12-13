@@ -1,0 +1,25 @@
+name: Feature or client-parity request
+description: Propose a Jellyfin 10.10 client-parity addition or frugal enhancement
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tektifin intentionally stays **zero-transcode**, **zero-FFmpeg**, **pure Go (`CGO_ENABLED=0`)**, and inside a **~128 MiB RAM** budget.
+        Check [`docs/jellyfin-parity.md`](../../blob/main/docs/jellyfin-parity.md) before opening a request.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case or client behavior
+      description: What client app or workflow needs this, and what Jellyfin 10.10 endpoint/behavior is expected?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed frugal solution
+      description: How can this work cleanly without transcoding, server-side image resizing, or heavy memory/CPU overhead?
+    validations:
+      required: true

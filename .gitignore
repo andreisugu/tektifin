@@ -1,0 +1,13 @@
+/tekt
+/tekt-*
+dist/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.tmp
+coverage.out
+secrets.yml
+stream.secret
+*.local.yml
+.DS_Store

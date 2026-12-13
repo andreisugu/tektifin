@@ -1,0 +1,18 @@
+services:
+  tektifin:
+    build: .
+    container_name: tektifin
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    environment:
+      - GOMEMLIMIT=48MiB
+      - GOGC=25
+    # Ensure ./config and ./data are writable by the container user (distroless nonroot = 65532:65532),
+    # or set `user: "1000:1000"` to match your host UID/GID.
+    volumes:
+      - ./config:/config
+      - ./data:/data
+      # Mount your local media root read-only when using `media_dir: /media`
+      - /path/to/media:/media:ro
+    mem_limit: 128m

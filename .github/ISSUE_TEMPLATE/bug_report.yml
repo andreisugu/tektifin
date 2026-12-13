@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a bug, client compatibility issue, or regression in Tektifin
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please never paste real passwords, tokens, API keys, or private IPs.
+
+  - type: input
+    id: version
+    attributes:
+      label: Tektifin version
+      description: Output of `tekt version`
+      placeholder: "tekt 1.6.2"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: storage
+    attributes:
+      label: Storage backend
+      options:
+        - Local filesystem (media_dir)
+        - WebDAV (proxy mode)
+        - WebDAV + HMAC signed edge redirect (302)
+    validations:
+      required: true
+
+  - type: input
+    id: client
+    attributes:
+      label: Client app & platform
+      placeholder: "e.g. Built-in Web UI (Firefox), Fladder (iOS), Findroid (Android), Infuse (tvOS), Kodi"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug, expected behavior, and exact steps to reproduce.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or HTTP response
+      description: Redacted `journalctl -u tektifin` lines, browser console errors, or failing API route/status.
+      render: shell
