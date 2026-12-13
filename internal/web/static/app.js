@@ -1,10 +1,11 @@
-// Tektifin v1.4.0 — Obsidian Impact Glass Embedded Web UI (Zero Build Step, Zero Server Transcoding)
+// Tektifin v1.7.0 — Obsidian Liquid Glass & Dynamic Ambient Embedded Web UI (Zero Build Step, Zero Server Transcoding)
 (function (global) {
   'use strict';
 
   const TICKS_PER_SEC = 10000000;
   const STORAGE_KEY = 'tektifin_web_session_v1';
   const DEVICE_KEY = 'tektifin_web_device_id';
+  const DENSITY_KEY = 'tektifin_grid_density';
   const LEGACY_STORAGE_KEY = 'finlite_web_session_v1';
   const LEGACY_DEVICE_KEY = 'finlite_web_device_id';
 
@@ -116,6 +117,32 @@
     return '';
   }
 
+  function logoImgUrl(item) {
+    if (!item || !item.ImageTags || !item.ImageTags.Logo) return '';
+    return '/Items/' + item.Id + '/Images/Logo?tag=' + encodeURIComponent(item.ImageTags.Logo);
+  }
+
+  function extractItemRGB(item) {
+    if (!item || !item.ImageBlurHashes || !global.FinBlurHash || typeof global.FinBlurHash.extractColor !== 'function') return '';
+    const kinds = ['Backdrop', 'Primary'];
+    for (const k of kinds) {
+      const map = item.ImageBlurHashes[k];
+      if (!map) continue;
+      const vals = Object.values(map);
+      if (vals.length && vals[0]) {
+        const col = global.FinBlurHash.extractColor(vals[0]);
+        if (col && col.css) return col.css;
+        if (typeof col === 'string' && col) return col;
+      }
+    }
+    return '';
+  }
+
+  function setAmbientFromItem(item) {
+    const rgb = item ? extractItemRGB(item) : '';
+    document.documentElement.style.setProperty('--ambient-rgb', rgb || '232, 168, 73');
+  }
+
   // ============================================================
   // Jellyfin 10.10 REST Client (FinAPI)
   // ============================================================
@@ -134,7 +161,7 @@
 
     authHeader() {
       const dev = navigator.userAgent.includes('Mobile') ? 'Mobile Browser' : 'Web Browser';
-      let h = 'MediaBrowser Client="Tektifin Web", Device="' + dev + '", DeviceId="' + this.deviceId + '", Version="1.4.0"';
+      let h = 'MediaBrowser Client="Tektifin Web", Device="' + dev + '", DeviceId="' + this.deviceId + '", Version="1.7.0"';
       if (this.token) h += ', Token="' + this.token + '"';
       return h;
     }
@@ -217,6 +244,10 @@
       return this.req('GET', '/Users/' + this.user.Id + '/Items/Latest' + q);
     }
     getRecommendations() { return this.req('GET', '/Movies/Recommendations'); }
+    getSuggestions(limit = 16) { return this.req('GET', '/Users/' + this.user.Id + '/Suggestions?Limit=' + limit); }
+    getLocalTrailers(id) { return this.req('GET', '/Users/' + this.user.Id + '/Items/' + id + '/LocalTrailers'); }
+    getSpecialFeatures(id) { return this.req('GET', '/Users/' + this.user.Id + '/Items/' + id + '/SpecialFeatures'); }
+    getThemeSongs(id) { return this.req('GET', '/Users/' + this.user.Id + '/Items/' + id + '/ThemeSongs'); }
     getUpcoming(limit = 40) { return this.req('GET', '/Shows/Upcoming?Limit=' + limit); }
     getFilters(parentId) { return this.req('GET', '/Items/Filters' + (parentId ? '?ParentId=' + encodeURIComponent(parentId) : '')); }
     queryItems(params) {
@@ -253,9 +284,11 @@
     downloadRemoteSubtitle(id, token) { return this.req('POST', '/Items/' + id + '/RemoteSearch/Subtitles/' + encodeURIComponent(token)); }
     listPlaylists() { return this.req('GET', '/Playlists'); }
     createPlaylist(name, ids) { return this.req('POST', '/Playlists', { Name: name, Ids: ids || [] }); }
+    updatePlaylist(id, name, overview) { return this.req('POST', '/Playlists/' + id, { Name: name, Overview: overview || '' }); }
     getPlaylistItems(id) { return this.req('GET', '/Playlists/' + id + '/Items'); }
     addPlaylistItems(id, ids) { return this.req('POST', '/Playlists/' + id + '/Items?ids=' + encodeURIComponent(ids.join(','))); }
     removePlaylistItems(id, ids) { return this.req('DELETE', '/Playlists/' + id + '/Items?entryIds=' + encodeURIComponent(ids.join(','))); }
+    movePlaylistItem(plId, itemId, newIndex) { return this.req('POST', '/Playlists/' + plId + '/Items/' + encodeURIComponent(itemId) + '/Move/' + newIndex); }
     listCollections() { return this.req('GET', '/Collections'); }
     createCollection(name, ids) { return this.req('POST', '/Collections?name=' + encodeURIComponent(name) + (ids && ids.length ? '&ids=' + encodeURIComponent(ids.join(',')) : '')); }
     getCollectionItems(id) { return this.req('GET', '/Collections/' + id + '/Items'); }
@@ -309,9 +342,29 @@
     const ud = item.UserData || {};
     const pct = ud.PlayedPercentage || (ud.PlaybackPositionTicks && item.RunTimeTicks ? (ud.PlaybackPositionTicks / item.RunTimeTicks) * 100 : 0);
     const remStr = wide ? fmtRemaining(item) : '';
+    const cardRgb = extractItemRGB(item);
+
+    let wideEyebrow = '';
+    let wideSub = '';
+    if (wide) {
+      if (opts.eyebrow) {
+        wideEyebrow = opts.eyebrow;
+        wideSub = item.RunTimeTicks ? fmtDuration(item.RunTimeTicks) : '';
+      } else if (isEp) {
+        const code = item.ParentIndexNumber != null && item.IndexNumber != null
+          ? 'S' + String(item.ParentIndexNumber).padStart(2, '0') + 'E' + String(item.IndexNumber).padStart(2, '0')
+          : '';
+        wideEyebrow = [code, remStr].filter(Boolean).join(' · ');
+        wideSub = item.Name || '';
+      } else {
+        wideEyebrow = [item.ProductionYear || '', remStr || (item.RunTimeTicks ? fmtDuration(item.RunTimeTicks) : '')].filter(Boolean).join(' · ');
+        wideSub = item.CommunityRating ? '★ ' + item.CommunityRating.toFixed(1) : '';
+      }
+    }
 
     const card = document.createElement('div');
     card.className = 'card' + (wide ? ' card-wide' : '');
+    if (cardRgb) card.style.setProperty('--card-rgb', cardRgb);
     card.innerHTML = `
       <div class="card-art" ${bh ? 'style="background-image:url(' + bh + ');background-size:cover"' : ''}>
         ${!imgUrl ? '<div class="card-fallback">' + ico('film', 'ico-lg') + '<span>' + esc(title) + '</span></div>' : '<img loading="lazy" alt="' + esc(title) + '">'}
@@ -323,13 +376,21 @@
         <div class="card-badge-tr">
           ${opts.dismissible ? '<button class="card-dismiss" type="button" title="Remove from Continue Watching" aria-label="Remove from Continue Watching">' + ico('close', 'ico-sm') + '</button>' : ''}
         </div>
-        ${remStr ? '<div class="card-badge-br"><span class="card-pill">' + esc(remStr) + '</span></div>' : ''}
+        ${wide ? `
+          <div class="card-wide-caption">
+            ${wideEyebrow ? '<div class="card-wide-eyebrow">' + esc(wideEyebrow) + '</div>' : ''}
+            <div class="card-wide-title" title="${esc(title)}">${esc(title)}</div>
+            ${wideSub ? '<div class="card-wide-sub">' + esc(wideSub) + '</div>' : ''}
+          </div>
+        ` : ''}
         ${pct > 1 && pct < 96 ? '<div class="card-prog"><div style="width:' + Math.min(100, pct).toFixed(1) + '%"></div></div>' : ''}
       </div>
-      <div class="card-info">
-        <div class="card-title" title="${esc(title)}">${esc(title)}</div>
-        <div class="card-sub">${subHtml}</div>
-      </div>
+      ${wide ? '' : `
+        <div class="card-info">
+          <div class="card-title" title="${esc(title)}">${esc(title)}</div>
+          <div class="card-sub">${subHtml}</div>
+        </div>
+      `}
     `;
 
     const img = card.querySelector('img');
@@ -362,7 +423,7 @@
     }
 
     card.onclick = () => {
-      if (opts.playOnClick && isPlayable) {
+      if (opts.playOnClick && (isPlayable || item.Type === 'Trailer' || item.Type === 'Video')) {
         App.playItem(item.Id);
       } else if (isEp && !opts.openSeries) {
         App.playItem(item.Id);
@@ -383,6 +444,8 @@
       const canR = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 8;
       btnL.classList.toggle('can-scroll', canL);
       btnR.classList.toggle('can-scroll', canR);
+      wrap.classList.toggle('fade-l', canL);
+      wrap.classList.toggle('fade-r', canR);
     };
     btnL.onclick = () => rail.scrollBy({ left: -Math.max(280, rail.clientWidth * 0.8), behavior: 'smooth' });
     btnR.onclick = () => rail.scrollBy({ left: Math.max(280, rail.clientWidth * 0.8), behavior: 'smooth' });
@@ -447,6 +510,12 @@
     browseState: {},
     _routeSeq: 0,
     _cmdOpen: false,
+    _ws: null,
+    _wsKeepAlive: null,
+    _wsReconnect: null,
+    _wsAttempt: 0,
+    _wsRefreshTimer: null,
+    _themeAudio: null,
 
     async boot() {
       try {
@@ -460,6 +529,7 @@
           await this.api.getViews();
           this.mountShell();
           this._bindHashChange();
+          this.connectSocket();
           this.route();
           return;
         } catch (_) {
@@ -467,6 +537,108 @@
         }
       }
       this.renderLogin();
+    },
+
+    stopThemeAudio() {
+      if (this._themeAudio) {
+        try {
+          this._themeAudio.pause();
+          this._themeAudio.src = '';
+        } catch (_) {}
+        this._themeAudio = null;
+      }
+    },
+
+    _syncWsDot(live) {
+      const dot = document.getElementById('ws-dot');
+      if (!dot) return;
+      dot.classList.toggle('live', !!live);
+      dot.title = live ? 'Live sync connected' : 'Reconnecting live sync...';
+    },
+
+    connectSocket() {
+      this.disconnectSocket();
+      if (!this.api.token || typeof global.WebSocket === 'undefined') return;
+      const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const url = proto + location.host + '/socket?api_key=' + encodeURIComponent(this.api.token) + '&deviceId=' + encodeURIComponent(this.api.deviceId);
+      let ws;
+      try {
+        ws = new global.WebSocket(url);
+      } catch (_) {
+        return;
+      }
+      this._ws = ws;
+
+      const scheduleRefresh = (reason) => {
+        if (this.player && !this.player.closed) return;
+        clearTimeout(this._wsRefreshTimer);
+        this._wsRefreshTimer = setTimeout(() => {
+          if (this.player && !this.player.closed) return;
+          const h = location.hash || '#/home';
+          if (reason === 'library') toast('Library updated');
+          if (h === '#/home' || h === '' || h === '#') {
+            this.renderHome(this._routeSeq);
+          } else if (reason === 'userdata' && h === '#/favorites') {
+            this.renderFavorites(this._routeSeq);
+          }
+        }, 1200);
+      };
+
+      ws.onopen = () => {
+        if (this._ws !== ws) return;
+        this._wsAttempt = 0;
+        this._syncWsDot(true);
+      };
+
+      ws.onmessage = (ev) => {
+        if (this._ws !== ws || !ev.data) return;
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.MessageType === 'ForceKeepAlive') {
+            const sec = Math.max(15, Math.floor((Number(msg.Data) || 60) / 2));
+            clearInterval(this._wsKeepAlive);
+            this._wsKeepAlive = setInterval(() => {
+              if (this._ws === ws && ws.readyState === 1) {
+                try { ws.send(JSON.stringify({ MessageType: 'KeepAlive' })); } catch (_) {}
+              }
+            }, sec * 1000);
+          } else if (msg.MessageType === 'UserDataChanged') {
+            scheduleRefresh('userdata');
+          } else if (msg.MessageType === 'LibraryChanged') {
+            scheduleRefresh('library');
+          }
+        } catch (_) {}
+      };
+
+      ws.onclose = () => {
+        if (this._ws !== ws) return;
+        this._ws = null;
+        clearInterval(this._wsKeepAlive);
+        this._wsKeepAlive = null;
+        this._syncWsDot(false);
+        if (!this.api.token) return;
+        const delay = Math.min(30000, 2000 * Math.pow(2, Math.min(4, this._wsAttempt++)));
+        this._wsReconnect = setTimeout(() => this.connectSocket(), delay);
+      };
+
+      ws.onerror = () => {
+        try { ws.close(); } catch (_) {}
+      };
+    },
+
+    disconnectSocket() {
+      clearInterval(this._wsKeepAlive);
+      this._wsKeepAlive = null;
+      clearTimeout(this._wsReconnect);
+      this._wsReconnect = null;
+      clearTimeout(this._wsRefreshTimer);
+      this._wsRefreshTimer = null;
+      if (this._ws) {
+        const old = this._ws;
+        this._ws = null;
+        try { old.onclose = null; old.onerror = null; old.onmessage = null; old.close(); } catch (_) {}
+      }
+      this._syncWsDot(false);
     },
 
     _bindHashChange() {
@@ -497,6 +669,9 @@
     // ============================================================
     async renderLogin() {
       clearInterval(this.heroTimer);
+      this.disconnectSocket();
+      this.stopThemeAudio();
+      setAmbientFromItem(null);
       this.closeCommandPalette();
       document.body.classList.remove('drawer-open', 'player-open', 'modal-open');
       const app = document.getElementById('app');
@@ -506,6 +681,8 @@
 
       app.innerHTML = `
         <div class="login-page">
+          <div class="login-orb login-orb-a"></div>
+          <div class="login-orb login-orb-b"></div>
           <div class="film-grain"></div>
           <div class="login-card">
             <div class="login-brand">
@@ -577,6 +754,7 @@
           await this.api.getViews();
           this.mountShell();
           this._bindHashChange();
+          this.connectSocket();
           this.go('#/home');
         } catch (e) {
           btn.disabled = false;
@@ -607,45 +785,48 @@
       ).join('');
 
       app.innerHTML = `
-        <header class="topbar" id="topbar">
-          <div class="nav-left">
-            <a class="nav-logo" href="#/home">
-              <span class="brand-mark">${brandMark(30)}</span>
-              <span>${esc(serverName)}</span>
-            </a>
-            <nav class="nav-links desk-only" id="nav-links" aria-label="Primary">
-              <a class="nav-link" data-nav="home" href="#/home">Home</a>
-              ${libLinks}
-              ${hasCols ? '<a class="nav-link nav-sec-desk" data-nav="collections" href="#/collections">Collections</a>' : ''}
-              <a class="nav-link nav-sec-desk" data-nav="playlists" href="#/playlists">Playlists</a>
-              <a class="nav-link" data-nav="favorites" href="#/favorites">Favorites</a>
-              <a class="nav-link nav-sec-desk" data-nav="upcoming" href="#/upcoming">Upcoming</a>
-            </nav>
-            <div class="menu-wrap nav-more-wrap desk-only">
-              <button class="nav-link" id="nav-more-btn" type="button">More ${ico('chevD', 'ico-sm')}</button>
-              <div class="dropdown-menu left" id="nav-more-menu">
-                ${hasCols ? '<a class="dropdown-item" data-nav="collections" href="#/collections">' + ico('library', 'ico-sm') + '<span>Collections</span></a>' : ''}
-                <a class="dropdown-item" data-nav="playlists" href="#/playlists">${ico('chapters', 'ico-sm')}<span>Playlists</span></a>
-                <a class="dropdown-item" data-nav="upcoming" href="#/upcoming">${ico('calendar', 'ico-sm')}<span>Upcoming</span></a>
+        <div class="topbar-wrap">
+          <header class="topbar" id="topbar">
+            <div class="nav-left">
+              <a class="nav-logo" href="#/home">
+                <span class="brand-mark">${brandMark(30)}</span>
+                <span>${esc(serverName)}</span>
+              </a>
+              <nav class="nav-links desk-only" id="nav-links" aria-label="Primary">
+                <a class="nav-link" data-nav="home" href="#/home">Home</a>
+                ${libLinks}
+                ${hasCols ? '<a class="nav-link nav-sec-desk" data-nav="collections" href="#/collections">Collections</a>' : ''}
+                <a class="nav-link nav-sec-desk" data-nav="playlists" href="#/playlists">Playlists</a>
+                <a class="nav-link" data-nav="favorites" href="#/favorites">Favorites</a>
+                <a class="nav-link nav-sec-desk" data-nav="upcoming" href="#/upcoming">Upcoming</a>
+              </nav>
+              <div class="menu-wrap nav-more-wrap desk-only">
+                <button class="nav-link" id="nav-more-btn" type="button">More ${ico('chevD', 'ico-sm')}</button>
+                <div class="dropdown-menu left" id="nav-more-menu">
+                  ${hasCols ? '<a class="dropdown-item" data-nav="collections" href="#/collections">' + ico('library', 'ico-sm') + '<span>Collections</span></a>' : ''}
+                  <a class="dropdown-item" data-nav="playlists" href="#/playlists">${ico('chapters', 'ico-sm')}<span>Playlists</span></a>
+                  <a class="dropdown-item" data-nav="upcoming" href="#/upcoming">${ico('calendar', 'ico-sm')}<span>Upcoming</span></a>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="nav-right">
-            <button class="cmd-trigger desk-only" id="btn-cmd-open" type="button" aria-label="Search library">
-              ${ico('search', 'ico-sm')}
-              <span class="cmd-trigger-text">Search titles...</span>
-              <span class="kbd">/</span>
-            </button>
-            <button class="btn btn-ghost btn-icon desk-only" id="btn-qc" type="button" title="TV Quick Connect" aria-label="TV Quick Connect">${ico('tv')}</button>
-            ${isAdmin ? '<a class="btn btn-ghost btn-icon desk-only" id="btn-admin-top" href="/admin" title="Admin Control Panel" aria-label="Admin Control Panel">' + ico('shield') + '</a>' : ''}
-            <button class="btn btn-ghost btn-icon mob-only" id="btn-mob-search" type="button" aria-label="Search">${ico('search')}</button>
-            <button class="btn btn-ghost btn-icon mob-only" id="btn-mob-menu" type="button" aria-label="Menu">${ico('menu')}</button>
-            <button class="user-pill" id="btn-account" type="button" aria-label="Account">
-              ${avatarHtml(u, 'avatar-sm')}
-              <span class="user-name">${esc(u ? u.Name : '')}</span>
-            </button>
-          </div>
-        </header>
+            <div class="nav-right">
+              <button class="cmd-trigger desk-only" id="btn-cmd-open" type="button" aria-label="Search library">
+                ${ico('search', 'ico-sm')}
+                <span class="cmd-trigger-text">Search titles...</span>
+                <span class="kbd">/</span>
+              </button>
+              <button class="btn btn-ghost btn-icon desk-only" id="btn-qc" type="button" title="TV Quick Connect" aria-label="TV Quick Connect">${ico('tv')}</button>
+              ${isAdmin ? '<a class="btn btn-ghost btn-icon desk-only" id="btn-admin-top" href="/admin" title="Admin Control Panel" aria-label="Admin Control Panel">' + ico('shield') + '</a>' : ''}
+              <button class="btn btn-ghost btn-icon mob-only" id="btn-mob-search" type="button" aria-label="Search">${ico('search')}</button>
+              <button class="btn btn-ghost btn-icon mob-only" id="btn-mob-menu" type="button" aria-label="Menu">${ico('menu')}</button>
+              <span class="ws-dot desk-only ${this._ws && this._ws.readyState === 1 ? 'live' : ''}" id="ws-dot" title="Realtime sync"></span>
+              <button class="user-pill" id="btn-account" type="button" aria-label="Account">
+                ${avatarHtml(u, 'avatar-sm')}
+                <span class="user-name">${esc(u ? u.Name : '')}</span>
+              </button>
+            </div>
+          </header>
+        </div>
 
         <div class="drawer-backdrop" id="drawer-backdrop"></div>
         <aside class="mobile-drawer" id="mobile-drawer" aria-label="Navigation menu">
@@ -956,6 +1137,7 @@
     route() {
       const seq = ++this._routeSeq;
       clearInterval(this.heroTimer);
+      this.stopThemeAudio();
       if (this.player && !this.player.closed) {
         this.player.close();
       }
@@ -990,16 +1172,18 @@
 
       try {
         const realLibs = this.api.views.filter((v) => v.CollectionType !== 'boxsets');
-        const [resumeRes, nextUpRes, recsRes, ...latestLists] = await Promise.all([
+        const [resumeRes, nextUpRes, recsRes, suggRes, ...latestLists] = await Promise.all([
           this.api.getResume(16).catch(() => ({ Items: [] })),
           this.api.getNextUp(16).catch(() => ({ Items: [] })),
           this.api.getRecommendations().catch(() => []),
+          this.api.getSuggestions(16).catch(() => ({ Items: [] })),
           ...realLibs.map((l) => this.api.getLatest(l.Id, 16).catch(() => [])),
         ]);
         if (seq !== this._routeSeq) return;
 
         const resumeItems = (resumeRes && resumeRes.Items) || [];
         const nextUpItems = (nextUpRes && nextUpRes.Items) || [];
+        const suggItems = (suggRes && suggRes.Items) || [];
 
         const heroPool = [];
         const seenHero = new Set();
@@ -1015,7 +1199,7 @@
 
         root.innerHTML = '';
 
-        // 1. Cross-Fading Editorial Hero
+        // 1. Cross-Fading Editorial Hero with Dynamic Ambient Glow & ClearLogo
         if (heroItems.length) {
           const heroEl = document.createElement('section');
           heroEl.className = 'hero';
@@ -1024,6 +1208,7 @@
               <div class="hero-layer active" id="hero-layer-a"></div>
               <div class="hero-layer" id="hero-layer-b"></div>
             </div>
+            <div class="hero-ambient"></div>
             <div class="film-grain"></div>
             <div class="hero-scrim"></div>
             <div class="hero-inner" id="hero-inner"></div>
@@ -1036,6 +1221,7 @@
           let useA = true;
           let hIdx = 0;
           let heroPaused = false;
+          let slideSeq = 0;
 
           heroEl.addEventListener('mouseenter', () => { heroPaused = true; heroEl.classList.add('paused'); });
           heroEl.addEventListener('mouseleave', () => { heroPaused = false; heroEl.classList.remove('paused'); });
@@ -1056,8 +1242,11 @@
           }, { passive: true });
 
           const paintHero = (idx) => {
+            const mySlide = ++slideSeq;
             const it = heroItems[idx];
+            setAmbientFromItem(it);
             const bgUrl = backdropImgUrl(it);
+            const logoUrl = logoImgUrl(it);
             const bh = getBlurHashData(it, 'Backdrop', 32, 18) || getBlurHashData(it, 'Primary', 24, 36);
             const incoming = useA ? layerA : layerB;
             const outgoing = useA ? layerB : layerA;
@@ -1073,6 +1262,13 @@
             const genres = (it.Genres || []).slice(0, 3).join(' · ');
             const isFav = !!(it.UserData && it.UserData.IsFavorite);
             const numLabel = String(idx + 1).padStart(2, '0') + ' / ' + String(heroItems.length).padStart(2, '0');
+            const metaBits = [
+              it.ProductionYear ? '<span class="mono">' + it.ProductionYear + '</span>' : '',
+              it.CommunityRating ? '<span class="badge badge-star">&#9733; ' + it.CommunityRating.toFixed(1) + '</span>' : '',
+              it.OfficialRating ? '<span class="badge">' + esc(it.OfficialRating) + '</span>' : '',
+              it.RunTimeTicks ? '<span class="mono">' + fmtDuration(it.RunTimeTicks) + '</span>' : '',
+              genres ? '<span>' + esc(genres) + '</span>' : '',
+            ].filter(Boolean);
 
             innerEl.innerHTML = `
               <div class="hero-body">
@@ -1080,18 +1276,17 @@
                   <span class="hero-kicker-dot"></span>
                   <span>Featured · ${numLabel} · ${esc(it.Type === 'Movie' ? 'Film' : 'Series')}</span>
                 </div>
-                <h1 class="hero-title">${esc(it.Name)}</h1>
-                <div class="hero-meta">
-                  ${it.ProductionYear ? '<span class="mono">' + it.ProductionYear + '</span>' : ''}
-                  ${it.CommunityRating ? '<span class="badge badge-star">&#9733; ' + it.CommunityRating.toFixed(1) + '</span>' : ''}
-                  ${it.OfficialRating ? '<span class="badge">' + esc(it.OfficialRating) + '</span>' : ''}
-                  ${it.RunTimeTicks ? '<span class="mono">' + fmtDuration(it.RunTimeTicks) + '</span>' : ''}
-                  ${genres ? '<span>' + esc(genres) + '</span>' : ''}
+                <div id="hero-title-slot">
+                  ${logoUrl
+                    ? '<img class="hero-logo" id="hero-logo-img" src="' + esc(logoUrl) + '" alt="' + esc(it.Name) + '">'
+                    : '<h1 class="hero-title">' + esc(it.Name) + '</h1>'}
                 </div>
+                <div class="hero-meta">${metaBits.join('<span class="hero-meta-dot"></span>')}</div>
                 ${it.Overview ? '<p class="hero-overview">' + esc(it.Overview) + '</p>' : ''}
                 <div class="hero-actions">
                   <button class="btn btn-primary" id="hero-play" type="button">${ico('play', 'ico-sm')}<span>${it.Type === 'Movie' ? 'Play Film' : 'Watch Series'}</span></button>
                   <button class="btn btn-secondary" id="hero-info" type="button">${ico('info', 'ico-sm')}<span>Details</span></button>
+                  <span id="hero-trailer-slot" style="display:contents"></span>
                   <button class="btn btn-secondary btn-icon ${isFav ? 'is-fav' : ''}" id="hero-fav" type="button" title="${isFav ? 'Remove favorite' : 'Add to favorites'}" aria-label="Toggle favorite">${isFav ? ico('heartFill', 'ico-sm') : ico('heart', 'ico-sm')}</button>
                 </div>
               </div>
@@ -1107,6 +1302,14 @@
                 </div>
               ` : ''}
             `;
+
+            const logoImg = innerEl.querySelector('#hero-logo-img');
+            if (logoImg) {
+              logoImg.onerror = () => {
+                const slot = innerEl.querySelector('#hero-title-slot');
+                if (slot) slot.innerHTML = '<h1 class="hero-title">' + esc(it.Name) + '</h1>';
+              };
+            }
 
             innerEl.querySelector('#hero-play').onclick = () => {
               if (it.Type === 'Movie') this.playItem(it.Id);
@@ -1125,6 +1328,20 @@
                 toast(nextFav ? 'Added to Favorites' : 'Removed from Favorites');
               };
             }
+
+            this.api.getLocalTrailers(it.Id).then((trList) => {
+              if (seq !== this._routeSeq || mySlide !== slideSeq) return;
+              const trailer = Array.isArray(trList) && trList[0];
+              const slot = innerEl.querySelector('#hero-trailer-slot');
+              if (!trailer || !slot) return;
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'btn btn-secondary';
+              btn.innerHTML = ico('film', 'ico-sm') + '<span>Trailer</span>';
+              btn.onclick = () => this.playItem(trailer.Id);
+              slot.replaceWith(btn);
+            }).catch(() => {});
+
             const prevB = innerEl.querySelector('#hero-prev');
             const nextB = innerEl.querySelector('#hero-next');
             if (prevB) prevB.onclick = () => { hIdx = (hIdx - 1 + heroItems.length) % heroItems.length; paintHero(hIdx); restartTimer(); };
@@ -1152,11 +1369,12 @@
           paintHero(0);
           restartTimer();
         } else {
+          setAmbientFromItem(null);
           this._setTopbarSolid(true);
         }
 
         const wrap = document.createElement('div');
-        wrap.className = 'container';
+        wrap.className = heroItems.length ? 'container home-rails' : 'container';
         root.appendChild(wrap);
 
         // 2. Continue Watching
@@ -1180,6 +1398,11 @@
           }
         }
 
+        // 6. Discover / Suggestions
+        if (suggItems.length) {
+          renderRail(wrap, 'Discover', suggItems);
+        }
+
         if (!wrap.children.length) {
           wrap.innerHTML = '<div class="empty-state" style="margin-top:42px"><h3>Your library is empty</h3><p>Configure media libraries in <a href="/admin" style="color:var(--amber-hi);text-decoration:underline">/admin</a> and run a scan.</p></div>';
         }
@@ -1196,6 +1419,7 @@
     async renderLibrary(libId, seq) {
       this.setActiveNav('lib:' + libId);
       this._setTopbarSolid(true);
+      setAmbientFromItem(null);
       const lib = this.api.views.find((v) => v.Id === libId) || { Id: libId, Name: 'Library' };
       const root = document.getElementById('view-root');
 
@@ -1205,6 +1429,9 @@
         isHD: false, is4K: false, hasSubs: false, minRating: '',
       };
       this.browseState[libId] = st;
+
+      let density = localStorage.getItem(DENSITY_KEY) || 'cozy';
+      if (density !== 'compact' && density !== 'wide') density = 'cozy';
 
       const sortOptsHtml = `
         <option value="SortName:Ascending">Title (A–Z)</option>
@@ -1217,11 +1444,18 @@
       const activeFilterCount = () =>
         [st.genre, st.year, st.filter, st.minRating, st.isHD, st.is4K, st.hasSubs].filter(Boolean).length;
 
+      const densityCls = density === 'compact' ? ' density-compact' : (density === 'wide' ? ' density-wide' : '');
+
       root.innerHTML = `
         <div class="container">
           <div class="page-header">
             <h1 class="page-title">${esc(lib.Name)} <span class="page-count" id="lib-count"></span></h1>
             <div class="page-header-actions">
+              <div class="seg-group desk-only" id="lib-density" role="group" aria-label="Grid density">
+                <button class="seg-btn ${density === 'compact' ? 'active' : ''}" data-den="compact" type="button">Compact</button>
+                <button class="seg-btn ${density === 'cozy' ? 'active' : ''}" data-den="cozy" type="button">Cozy</button>
+                <button class="seg-btn ${density === 'wide' ? 'active' : ''}" data-den="wide" type="button">Wide</button>
+              </div>
               <button class="btn btn-secondary btn-sm" id="lib-surprise" type="button" title="Jump to a random title in this library">${ico('shuffle', 'ico-sm')}<span>Surprise Me</span></button>
             </div>
           </div>
@@ -1252,11 +1486,61 @@
               <button class="btn btn-ghost btn-sm" id="f-reset" type="button">Reset</button>
             </div>
           </div>
+          <div class="active-filters" id="lib-active-filters"></div>
           <div class="az-bar" id="lib-az"></div>
-          <div class="poster-grid" id="lib-grid">${gridSkeletonHtml(14)}</div>
+          <div class="poster-grid${densityCls}" id="lib-grid">${gridSkeletonHtml(14)}</div>
           <div style="text-align:center;margin-top:28px" id="lib-more-wrap"></div>
         </div>
       `;
+
+      const grid = document.getElementById('lib-grid');
+      const denGroup = document.getElementById('lib-density');
+      if (denGroup) {
+        denGroup.querySelectorAll('[data-den]').forEach((b) => {
+          b.onclick = () => {
+            density = b.dataset.den;
+            localStorage.setItem(DENSITY_KEY, density);
+            denGroup.querySelectorAll('[data-den]').forEach((x) => x.classList.toggle('active', x.dataset.den === density));
+            grid.classList.toggle('density-compact', density === 'compact');
+            grid.classList.toggle('density-wide', density === 'wide');
+          };
+        });
+      }
+
+      const renderActivePills = () => {
+        const box = document.getElementById('lib-active-filters');
+        if (!box) return;
+        const pills = [];
+        if (st.genre) pills.push({ label: 'Genre: ' + st.genre, clear: () => { st.genre = ''; document.getElementById('f-genre').value = ''; } });
+        if (st.year) pills.push({ label: 'Year: ' + st.year, clear: () => { st.year = ''; document.getElementById('f-year').value = ''; } });
+        if (st.filter) {
+          const map = { IsUnplayed: 'Unplayed', IsPlayed: 'Played', IsFavorite: 'Favorites' };
+          pills.push({ label: map[st.filter] || st.filter, clear: () => { st.filter = ''; document.getElementById('f-status').value = ''; } });
+        }
+        if (st.minRating) pills.push({ label: '★ ' + st.minRating + '+', clear: () => { st.minRating = ''; document.getElementById('f-rating').value = ''; } });
+        if (st.isHD) pills.push({ label: 'HD', clear: () => { st.isHD = false; document.getElementById('f-hd').classList.remove('active'); } });
+        if (st.is4K) pills.push({ label: '4K', clear: () => { st.is4K = false; document.getElementById('f-4k').classList.remove('active'); } });
+        if (st.hasSubs) pills.push({ label: 'Subtitles', clear: () => { st.hasSubs = false; document.getElementById('f-subs').classList.remove('active'); } });
+        if (st.letter) pills.push({ label: 'Starts with: ' + st.letter, clear: () => {
+          st.letter = '';
+          const azEl = document.getElementById('lib-az');
+          if (azEl) azEl.querySelectorAll('.az-btn').forEach((x, idx) => x.classList.toggle('active', idx === 0));
+        } });
+        box.innerHTML = '';
+        for (const p of pills) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'af-pill';
+          btn.innerHTML = '<span>' + esc(p.label) + '</span>' + ico('close', 'ico-xs');
+          btn.onclick = () => {
+            p.clear();
+            syncMobFilterBtn();
+            renderActivePills();
+            loadPage(true);
+          };
+          box.appendChild(btn);
+        }
+      };
 
       const syncMobFilterBtn = () => {
         const cnt = activeFilterCount();
@@ -1266,6 +1550,7 @@
         if (btn) btn.classList.toggle('is-active', cnt > 0);
       };
       syncMobFilterBtn();
+      renderActivePills();
       const mobTog = document.getElementById('f-mob-toggle');
       const filterBar = document.getElementById('lib-filters');
       if (mobTog && filterBar) {
@@ -1320,6 +1605,7 @@
           st.letter = ch;
           az.querySelectorAll('.az-btn').forEach((x) => x.classList.remove('active'));
           b.classList.add('active');
+          renderActivePills();
           loadPage(true);
         };
         az.appendChild(b);
@@ -1339,7 +1625,6 @@
       let startIdx = 0;
       let loadSeq = 0;
       const PAGE_SIZE = 60;
-      const grid = document.getElementById('lib-grid');
       const moreWrap = document.getElementById('lib-more-wrap');
       const countEl = document.getElementById('lib-count');
 
@@ -1405,13 +1690,13 @@
       };
       sortSel.onchange = () => applySort(sortSel.value);
       if (sortMobSel) sortMobSel.onchange = () => applySort(sortMobSel.value);
-      genreSel.onchange = () => { st.genre = genreSel.value; syncMobFilterBtn(); loadPage(true); };
-      yearSel.onchange = () => { st.year = yearSel.value; syncMobFilterBtn(); loadPage(true); };
-      statusSel.onchange = () => { st.filter = statusSel.value; syncMobFilterBtn(); loadPage(true); };
-      ratingSel.onchange = () => { st.minRating = ratingSel.value; syncMobFilterBtn(); loadPage(true); };
-      document.getElementById('f-hd').onclick = (e) => { st.isHD = !st.isHD; e.currentTarget.classList.toggle('active', st.isHD); syncMobFilterBtn(); loadPage(true); };
-      document.getElementById('f-4k').onclick = (e) => { st.is4K = !st.is4K; e.currentTarget.classList.toggle('active', st.is4K); syncMobFilterBtn(); loadPage(true); };
-      document.getElementById('f-subs').onclick = (e) => { st.hasSubs = !st.hasSubs; e.currentTarget.classList.toggle('active', st.hasSubs); syncMobFilterBtn(); loadPage(true); };
+      genreSel.onchange = () => { st.genre = genreSel.value; syncMobFilterBtn(); renderActivePills(); loadPage(true); };
+      yearSel.onchange = () => { st.year = yearSel.value; syncMobFilterBtn(); renderActivePills(); loadPage(true); };
+      statusSel.onchange = () => { st.filter = statusSel.value; syncMobFilterBtn(); renderActivePills(); loadPage(true); };
+      ratingSel.onchange = () => { st.minRating = ratingSel.value; syncMobFilterBtn(); renderActivePills(); loadPage(true); };
+      document.getElementById('f-hd').onclick = (e) => { st.isHD = !st.isHD; e.currentTarget.classList.toggle('active', st.isHD); syncMobFilterBtn(); renderActivePills(); loadPage(true); };
+      document.getElementById('f-4k').onclick = (e) => { st.is4K = !st.is4K; e.currentTarget.classList.toggle('active', st.is4K); syncMobFilterBtn(); renderActivePills(); loadPage(true); };
+      document.getElementById('f-subs').onclick = (e) => { st.hasSubs = !st.hasSubs; e.currentTarget.classList.toggle('active', st.hasSubs); syncMobFilterBtn(); renderActivePills(); loadPage(true); };
       document.getElementById('f-reset').onclick = () => {
         Object.assign(st, { sortBy: 'SortName', sortOrder: 'Ascending', genre: '', year: '', filter: '', letter: '', isHD: false, is4K: false, hasSubs: false, minRating: '' });
         this.renderLibrary(libId, seq);
@@ -1440,41 +1725,78 @@
           return;
         }
 
+        setAmbientFromItem(item);
         const isMovie = item.Type === 'Movie';
         const isAdmin = this.api.user?.Policy?.IsAdministrator;
         const posterUrl = primaryImgUrl(item, false);
         const bgUrl = backdropImgUrl(item);
+        const logoUrl = logoImgUrl(item);
         const ud = item.UserData || {};
         const resumeSec = ud.PlaybackPositionTicks > 5 * TICKS_PER_SEC ? ud.PlaybackPositionTicks / TICKS_PER_SEC : 0;
         const resumePct = resumeSec && item.RunTimeTicks ? Math.min(99, (ud.PlaybackPositionTicks / item.RunTimeTicks) * 100) : 0;
 
         let selectedSource = (item.MediaSources && item.MediaSources[0]) || null;
+        let specsExpanded = false;
         const renderTechSlate = (src) => {
           if (!src || !src.MediaStreams) return '';
           const vs = src.MediaStreams.find((s) => s.Type === 'Video');
           const as = src.MediaStreams.filter((s) => s.Type === 'Audio');
           const ss = src.MediaStreams.filter((s) => s.Type === 'Subtitle');
+          const ribbonBits = [];
           const cells = [];
           if (vs) {
             const res = vs.Height >= 2000 ? '4K UHD' : (vs.Height ? vs.Height + 'p' : '');
             const fps = vs.AverageFrameRate ? vs.AverageFrameRate.toFixed(vs.AverageFrameRate % 1 ? 2 : 0) + ' fps' : '';
+            const range = vs.VideoRangeType && vs.VideoRangeType !== 'SDR' ? vs.VideoRangeType : (vs.VideoRange && vs.VideoRange !== 'SDR' ? vs.VideoRange : '');
+            if (res) ribbonBits.push('<b>' + esc(res) + '</b>');
+            if (vs.Codec) ribbonBits.push(esc(vs.Codec.toUpperCase()));
+            if (range) ribbonBits.push('<span class="badge badge-hdr">' + esc(range) + '</span>');
             cells.push(`<div class="tech-cell"><div class="tech-cell-label">Video</div><div class="tech-cell-val">${esc([res, vs.Codec?.toUpperCase(), vs.VideoRangeType || vs.VideoRange, vs.BitDepth ? vs.BitDepth + '-bit' : '', fps].filter(Boolean).join(' · '))}</div></div>`);
           }
           if (as.length) {
+            const a0 = as[0];
+            ribbonBits.push(esc([(a0.Codec || '').toUpperCase(), a0.ChannelLayout || ''].filter(Boolean).join(' ')));
             cells.push(`<div class="tech-cell"><div class="tech-cell-label">Audio (${as.length})</div><div class="tech-cell-val">${esc(as.slice(0, 3).map((a) => (a.Language || 'und').toUpperCase() + ' ' + (a.Codec || '').toUpperCase() + (a.ChannelLayout ? ' ' + a.ChannelLayout : '')).join(', '))}</div></div>`);
           }
           if (ss.length) {
+            ribbonBits.push(ss.length + ' CC');
             cells.push(`<div class="tech-cell"><div class="tech-cell-label">Subtitles</div><div class="tech-cell-val">${ss.length} track${ss.length === 1 ? '' : 's'}</div></div>`);
           }
           if (src.Size) {
+            ribbonBits.push(esc((src.Container || '').toUpperCase() + ' · ' + fmtBytes(src.Size)));
             cells.push(`<div class="tech-cell"><div class="tech-cell-label">Container</div><div class="tech-cell-val">${esc((src.Container || '').toUpperCase() + ' · ' + fmtBytes(src.Size))}</div></div>`);
           }
-          return cells.length ? '<div class="tech-slate">' + cells.join('') + '</div>' : '';
+          if (!cells.length) return '';
+          return `
+            <div class="spec-ribbon-wrap">
+              <div class="spec-ribbon">
+                ${ribbonBits.join('<span class="spec-sep">·</span>')}
+                <button class="spec-toggle" id="det-specs-toggle" type="button" aria-expanded="${specsExpanded ? 'true' : 'false'}">${specsExpanded ? 'Hide Specs' : 'Specs'}</button>
+              </div>
+              <div class="tech-slate${specsExpanded ? '' : ' collapsed'}" id="det-tech-slate">${cells.join('')}</div>
+            </div>
+          `;
+        };
+        const mountTechSlate = () => {
+          const box = document.getElementById('det-tech');
+          if (!box || !isMovie) return;
+          box.innerHTML = renderTechSlate(selectedSource);
+          const tog = box.querySelector('#det-specs-toggle');
+          const slate = box.querySelector('#det-tech-slate');
+          if (tog && slate) {
+            tog.onclick = () => {
+              specsExpanded = !specsExpanded;
+              slate.classList.toggle('collapsed', !specsExpanded);
+              tog.textContent = specsExpanded ? 'Hide Specs' : 'Specs';
+              tog.setAttribute('aria-expanded', specsExpanded ? 'true' : 'false');
+            };
+          }
         };
 
         root.innerHTML = `
           <section class="detail-hero">
             ${bgUrl ? '<div class="detail-backdrop" style="background-image:url(\'' + esc(bgUrl) + '\')"></div>' : ''}
+            <div class="detail-ambient"></div>
             <div class="film-grain"></div>
             <div class="detail-backdrop-scrim"></div>
             <div class="container">
@@ -1484,7 +1806,11 @@
                 </div>
                 <div class="detail-info">
                   <div class="detail-head-block">
-                    <h1 class="detail-title">${esc(item.Name)}</h1>
+                    <div id="det-title-slot">
+                      ${logoUrl
+                        ? '<img class="detail-logo" id="det-logo-img" src="' + esc(logoUrl) + '" alt="' + esc(item.Name) + '">'
+                        : '<h1 class="detail-title">' + esc(item.Name) + '</h1>'}
+                    </div>
                     ${item.OriginalTitle && item.OriginalTitle !== item.Name ? '<div class="detail-orig">' + esc(item.OriginalTitle) + '</div>' : ''}
                     <div class="detail-meta">
                       ${item.ProductionYear ? '<span class="badge">' + item.ProductionYear + '</span>' : ''}
@@ -1523,7 +1849,7 @@
                       </div>
                     ` : ''}
 
-                    <div class="detail-actions">
+                    <div class="detail-actions" id="det-actions">
                       <button class="btn btn-primary" id="det-play" type="button">${ico('play', 'ico-sm')}<span>${isMovie ? (resumeSec ? 'Resume (' + fmtTimeSec(resumeSec) + ')' : 'Play Film') : 'Play Next Episode'}</span></button>
                       ${isMovie && resumeSec ? '<button class="btn btn-secondary" id="det-restart" type="button">Start Over</button>' : ''}
                       <button class="btn btn-secondary ${ud.IsFavorite ? 'is-fav' : ''}" id="det-fav" type="button">${ud.IsFavorite ? ico('heartFill', 'ico-sm') : ico('heart', 'ico-sm')}<span>${ud.IsFavorite ? 'Favorited' : 'Favorite'}</span></button>
@@ -1531,6 +1857,7 @@
                       <button class="btn btn-secondary" id="det-playlist" type="button">${ico('plus', 'ico-sm')}<span>Playlist</span></button>
                       ${isMovie ? '<button class="btn btn-secondary" id="det-external" type="button">' + ico('external', 'ico-sm') + '<span>External</span></button>' : ''}
                       ${isMovie ? '<button class="btn btn-secondary" id="det-opensubs" type="button">' + ico('subs', 'ico-sm') + '<span>Subtitles</span></button>' : ''}
+                      <span id="det-theme-slot" style="display:contents"></span>
                       ${isAdmin ? `
                         <div class="menu-wrap">
                           <button class="btn btn-ghost btn-icon" id="det-more-btn" type="button" title="Admin actions" aria-label="More actions">${ico('more')}</button>
@@ -1542,7 +1869,7 @@
                         </div>
                       ` : ''}
                     </div>
-                    <div id="det-tech">${isMovie ? renderTechSlate(selectedSource) : ''}</div>
+                    <div id="det-tech"></div>
                   </div>
                 </div>
               </div>
@@ -1551,11 +1878,20 @@
           <div class="container" id="det-body"></div>
         `;
 
+        mountTechSlate();
+        const detLogo = document.getElementById('det-logo-img');
+        if (detLogo) {
+          detLogo.onerror = () => {
+            const slot = document.getElementById('det-title-slot');
+            if (slot) slot.innerHTML = '<h1 class="detail-title">' + esc(item.Name) + '</h1>';
+          };
+        }
+
         const verSel = document.getElementById('det-version');
         if (verSel) {
           verSel.onchange = () => {
             selectedSource = item.MediaSources.find((m) => m.Id === verSel.value) || selectedSource;
-            document.getElementById('det-tech').innerHTML = renderTechSlate(selectedSource);
+            mountTechSlate();
           };
         }
 
@@ -1650,6 +1986,53 @@
           wireRailArrows(pSec.querySelector('.rail-wrap'));
         }
 
+        // Lazy Theme Song toggle (opt-in click, stops cleanly on navigation or playback)
+        this.api.getThemeSongs(item.Id).then((tsRes) => {
+          if (seq !== this._routeSeq) return;
+          const songs = (tsRes && tsRes.Items) || [];
+          const song = songs[0];
+          const slot = document.getElementById('det-theme-slot');
+          if (!song || !slot) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'theme-pill';
+          btn.id = 'det-theme-btn';
+          btn.innerHTML = '<span class="eq-bars"><i></i><i></i><i></i></span><span>Theme</span>';
+          btn.onclick = () => {
+            if (this._themeAudio && !this._themeAudio.paused) {
+              this.stopThemeAudio();
+              btn.classList.remove('playing');
+              return;
+            }
+            this.stopThemeAudio();
+            const streamPath = (song.MediaSources && song.MediaSources[0] && song.MediaSources[0].DirectStreamUrl)
+              || ('/Audio/' + song.Id + '/stream?Static=true');
+            const audio = new Audio(this.api.authedUrl(streamPath));
+            audio.volume = 0.45;
+            audio.onended = () => { btn.classList.remove('playing'); if (this._themeAudio === audio) this._themeAudio = null; };
+            audio.onerror = () => { btn.classList.remove('playing'); toast('Could not play theme audio'); };
+            this._themeAudio = audio;
+            btn.classList.add('playing');
+            audio.play().catch(() => { btn.classList.remove('playing'); });
+          };
+          slot.replaceWith(btn);
+        }).catch(() => {});
+
+        const extrasHost = document.createElement('div');
+        body.appendChild(extrasHost);
+        Promise.all([
+          this.api.getLocalTrailers(item.Id).catch(() => []),
+          this.api.getSpecialFeatures(item.Id).catch(() => []),
+        ]).then(([trailers, specials]) => {
+          if (seq !== this._routeSeq) return;
+          if (Array.isArray(trailers) && trailers.length) {
+            renderRail(extrasHost, 'Trailers', trailers, { wide: true, playOnClick: true, eyebrow: 'TRAILER' });
+          }
+          if (Array.isArray(specials) && specials.length) {
+            renderRail(extrasHost, 'Extras & Featurettes', specials, { wide: true, playOnClick: true, eyebrow: 'EXTRA' });
+          }
+        });
+
         this.api.getSimilar(item.Id, 12).then((sim) => {
           if (seq !== this._routeSeq) return;
           if (sim && sim.Items && sim.Items.length) {
@@ -1704,6 +2087,8 @@
 
           const row = document.createElement('div');
           row.className = 'ep-row';
+          const multiSrc = ep.MediaSources && ep.MediaSources.length > 1;
+          let epSourceId = ep.MediaSources && ep.MediaSources[0] ? ep.MediaSources[0].Id : undefined;
           row.innerHTML = `
             <div class="ep-thumb">
               ${thumbUrl ? '<img loading="lazy" src="' + esc(thumbUrl) + '" alt="">' : '<div class="card-fallback"><span class="mono">' + esc(code) + '</span></div>'}
@@ -1724,6 +2109,7 @@
                 <span class="badge badge-ok ep-watched-pill" style="${ud.Played ? '' : 'display:none'}">${ico('check', 'ico-xs')} Watched</span>
               </div>
               ${ep.Overview ? '<div class="ep-overview">' + esc(ep.Overview) + '</div>' : ''}
+              ${multiSrc ? '<select class="select ep-ver-select" aria-label="Episode version">' + ep.MediaSources.map((ms) => '<option value="' + esc(ms.Id) + '">' + esc((ms.Name || 'Version') + (ms.Size ? ' · ' + fmtBytes(ms.Size) : '')) + '</option>').join('') + '</select>' : ''}
             </div>
             <div class="ep-actions">
               <button class="btn btn-primary btn-sm ep-play-btn" type="button">${ico('play', 'ico-sm')}<span>Play</span></button>
@@ -1731,10 +2117,16 @@
               <button class="btn btn-ghost btn-sm ep-ext-btn" type="button" title="External Player / Download" aria-label="External Player">${ico('external', 'ico-sm')}</button>
             </div>
           `;
-          row.querySelector('.ep-thumb').onclick = () => this.playItem(ep.Id);
-          row.querySelector('.ep-title').onclick = () => this.playItem(ep.Id);
-          row.querySelector('.ep-play-btn').onclick = () => this.playItem(ep.Id);
-          row.querySelector('.ep-ext-btn').onclick = () => this.openExternalPlayerModal(ep);
+          const epVerSel = row.querySelector('.ep-ver-select');
+          if (epVerSel) {
+            epVerSel.onchange = (ev) => { ev.stopPropagation(); epSourceId = epVerSel.value; };
+            epVerSel.onclick = (ev) => ev.stopPropagation();
+          }
+          const launchEp = () => this.playItem(ep.Id, epSourceId ? { mediaSourceId: epSourceId } : {});
+          row.querySelector('.ep-thumb').onclick = launchEp;
+          row.querySelector('.ep-title').onclick = launchEp;
+          row.querySelector('.ep-play-btn').onclick = launchEp;
+          row.querySelector('.ep-ext-btn').onclick = () => this.openExternalPlayerModal(ep, epSourceId);
           const markBtn = row.querySelector('.ep-mark-btn');
           const watchedPill = row.querySelector('.ep-watched-pill');
           let epPlayed = !!ud.Played;
@@ -1754,7 +2146,9 @@
         b.type = 'button';
         b.className = 'chip' + (s.Id === activeSeason.Id ? ' active' : '');
         b.dataset.sid = s.Id;
-        b.textContent = s.Name + (s.ChildCount ? ' (' + s.ChildCount + ')' : '');
+        const unw = s.UserData && s.UserData.UnplayedItemCount > 0;
+        const dotHtml = s.ChildCount ? '<span class="season-dot' + (unw ? ' unwatched' : '') + '"></span>' : '';
+        b.innerHTML = dotHtml + '<span>' + esc(s.Name + (s.ChildCount ? ' (' + s.ChildCount + ')' : '')) + '</span>';
         b.onclick = () => loadSeason(s);
         tabs.appendChild(b);
       }
@@ -1779,6 +2173,7 @@
     async renderCollections(seq) {
       this.setActiveNav('collections');
       this._setTopbarSolid(true);
+      setAmbientFromItem(null);
       const root = document.getElementById('view-root');
       const isAdmin = this.api.user?.Policy?.IsAdministrator;
       root.innerHTML = `
@@ -1813,6 +2208,7 @@
 
     async renderBoxSetDetail(col, seq) {
       this._setTopbarSolid(true);
+      setAmbientFromItem(col);
       const root = document.getElementById('view-root');
       const isAdmin = this.api.user?.Policy?.IsAdministrator;
       const res = await this.api.getCollectionItems(col.Id);
@@ -1847,6 +2243,7 @@
     async renderPlaylists(seq) {
       this.setActiveNav('playlists');
       this._setTopbarSolid(true);
+      setAmbientFromItem(null);
       const root = document.getElementById('view-root');
       root.innerHTML = `
         <div class="container">
@@ -1878,6 +2275,7 @@
 
     async renderPlaylistDetail(pl, seq) {
       this._setTopbarSolid(true);
+      setAmbientFromItem(null);
       const root = document.getElementById('view-root');
       const res = await this.api.getPlaylistItems(pl.Id);
       if (seq !== this._routeSeq) return;
@@ -1886,11 +2284,22 @@
         <div class="container">
           <div class="page-header">
             <h1 class="page-title">${esc(pl.Name)} <span class="page-count">${items.length} titles</span></h1>
-            <button class="btn btn-danger btn-sm" id="del-pl" type="button">${ico('trash', 'ico-sm')}<span>Delete Playlist</span></button>
+            <div class="page-header-actions">
+              <button class="btn btn-secondary btn-sm" id="rename-pl" type="button">${ico('edit', 'ico-sm')}<span>Rename</span></button>
+              <button class="btn btn-danger btn-sm" id="del-pl" type="button">${ico('trash', 'ico-sm')}<span>Delete Playlist</span></button>
+            </div>
           </div>
-          <div class="poster-grid" id="pl-items"></div>
+          <div class="pl-queue" id="pl-items"></div>
         </div>
       `;
+      document.getElementById('rename-pl').onclick = () => {
+        this.openPromptModal('Rename Playlist', 'Playlist name', 'Save Name', async (name) => {
+          await this.api.updatePlaylist(pl.Id, name, pl.Overview || '');
+          pl.Name = name;
+          toast('Playlist renamed');
+          this.renderPlaylistDetail(pl, this._routeSeq);
+        }, pl.Name);
+      };
       document.getElementById('del-pl').onclick = () => {
         this.openConfirmModal('Delete Playlist', 'Delete playlist "' + pl.Name + '"?', 'Delete', async () => {
           await this.api.deleteItem(pl.Id);
@@ -1898,9 +2307,66 @@
           this.go('#/playlists');
         });
       };
-      const grid = document.getElementById('pl-items');
-      if (!items.length) grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><h3>This playlist is empty</h3><p>Add titles from any film or series detail page.</p></div>';
-      items.forEach((it) => grid.appendChild(buildCard(it)));
+      const queue = document.getElementById('pl-items');
+      if (!items.length) {
+        queue.innerHTML = '<div class="empty-state"><h3>This playlist is empty</h3><p>Add titles from any film or series detail page.</p></div>';
+        return;
+      }
+      items.forEach((it, idx) => {
+        const entryId = it.PlaylistItemId || it.Id;
+        const imgUrl = primaryImgUrl(it, true);
+        const sub = it.Type === 'Episode'
+          ? [it.SeriesName, it.ParentIndexNumber != null && it.IndexNumber != null ? 'S' + String(it.ParentIndexNumber).padStart(2, '0') + 'E' + String(it.IndexNumber).padStart(2, '0') : ''].filter(Boolean).join(' · ')
+          : [it.ProductionYear, it.RunTimeTicks ? fmtDuration(it.RunTimeTicks) : ''].filter(Boolean).join(' · ');
+        const row = document.createElement('div');
+        row.className = 'pl-row';
+        row.innerHTML = `
+          <div class="pl-idx">${String(idx + 1).padStart(2, '0')}</div>
+          <div class="pl-art">${imgUrl ? '<img loading="lazy" src="' + esc(imgUrl) + '" alt="">' : '<div class="card-fallback">' + ico('film', 'ico-sm') + '</div>'}</div>
+          <div class="pl-info">
+            <div class="pl-name">${esc(it.Name)}</div>
+            <div class="pl-sub">${esc(sub || it.Type || '')}</div>
+          </div>
+          <div class="pl-controls">
+            <button class="btn btn-ghost btn-icon pl-up" type="button" title="Move up" aria-label="Move up" ${idx === 0 ? 'disabled' : ''}>${ico('arrowUp', 'ico-sm')}</button>
+            <button class="btn btn-ghost btn-icon pl-down" type="button" title="Move down" aria-label="Move down" ${idx === items.length - 1 ? 'disabled' : ''}>${ico('arrowDown', 'ico-sm')}</button>
+            <button class="btn btn-secondary btn-icon pl-play" type="button" title="Play" aria-label="Play">${ico('play', 'ico-sm')}</button>
+            <button class="btn btn-ghost btn-icon pl-rem" type="button" title="Remove from playlist" aria-label="Remove">${ico('close', 'ico-sm')}</button>
+          </div>
+        `;
+        const openIt = () => {
+          if (it.Type === 'Episode') this.playItem(it.Id);
+          else this.go('#/item/' + it.Id);
+        };
+        row.querySelector('.pl-art').onclick = openIt;
+        row.querySelector('.pl-info').onclick = openIt;
+        row.querySelector('.pl-play').onclick = () => {
+          if (it.Type === 'Series') this.playNextForSeries(it.Id);
+          else this.playItem(it.Id);
+        };
+        row.querySelector('.pl-up').onclick = async () => {
+          if (idx <= 0) return;
+          try {
+            await this.api.movePlaylistItem(pl.Id, entryId, idx - 1);
+            this.renderPlaylistDetail(pl, this._routeSeq);
+          } catch (e) { toast(e.message); }
+        };
+        row.querySelector('.pl-down').onclick = async () => {
+          if (idx >= items.length - 1) return;
+          try {
+            await this.api.movePlaylistItem(pl.Id, entryId, idx + 1);
+            this.renderPlaylistDetail(pl, this._routeSeq);
+          } catch (e) { toast(e.message); }
+        };
+        row.querySelector('.pl-rem').onclick = async () => {
+          try {
+            await this.api.removePlaylistItems(pl.Id, [entryId]);
+            toast('Removed from playlist');
+            this.renderPlaylistDetail(pl, this._routeSeq);
+          } catch (e) { toast(e.message); }
+        };
+        queue.appendChild(row);
+      });
     },
 
     async renderFavorites(seq) {
@@ -1911,6 +2377,7 @@
     async renderUpcoming(seq) {
       this.setActiveNav('upcoming');
       this._setTopbarSolid(true);
+      setAmbientFromItem(null);
       const root = document.getElementById('view-root');
       root.innerHTML = '<div class="container"><div class="page-header"><h1 class="page-title">Upcoming Episodes</h1></div><div id="up-list"><div style="padding:36px;text-align:center"><div class="spinner" style="margin:0 auto"></div></div></div></div>';
       try {
@@ -1956,6 +2423,7 @@
 
     async renderFilteredPage(title, extraParams, seq) {
       this._setTopbarSolid(true);
+      setAmbientFromItem(null);
       const root = document.getElementById('view-root');
       root.innerHTML = `
         <div class="container">
@@ -1986,6 +2454,7 @@
     // LAUNCH CINEMA PLAYER
     // ============================================================
     playItem(itemId, opts = {}) {
+      this.stopThemeAudio();
       this.closeCommandPalette();
       this.closeModal();
       if (this.player && !this.player.closed) {
@@ -2028,12 +2497,12 @@
       if (!this._cmdOpen) document.body.classList.remove('modal-open');
     },
 
-    openPromptModal(title, placeholder, submitLabel, onSubmit) {
+    openPromptModal(title, placeholder, submitLabel, onSubmit, initialValue) {
       this.openModal(title, `
         <form id="m-prompt-form">
           <div class="field">
             <label for="m-prompt-in">Name</label>
-            <input class="input" id="m-prompt-in" required placeholder="${esc(placeholder)}">
+            <input class="input" id="m-prompt-in" required placeholder="${esc(placeholder)}" value="${esc(initialValue || '')}">
           </div>
           <div class="form-err" id="m-prompt-err"></div>
           <div class="modal-actions">
@@ -2043,7 +2512,7 @@
         </form>
       `, (body, close) => {
         const inp = body.querySelector('#m-prompt-in');
-        setTimeout(() => inp.focus(), 20);
+        setTimeout(() => { inp.focus(); if (initialValue) inp.select(); }, 20);
         body.querySelector('#m-prompt-cancel').onclick = close;
         body.querySelector('#m-prompt-form').onsubmit = async (e) => {
           e.preventDefault();

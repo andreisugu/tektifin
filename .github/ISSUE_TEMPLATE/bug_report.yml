@@ -12,7 +12,7 @@ body:
     attributes:
       label: Tektifin version
       description: Output of `tekt version`
-      placeholder: "tekt 1.6.2"
+      placeholder: "tekt 1.7.0"
     validations:
       required: true
 

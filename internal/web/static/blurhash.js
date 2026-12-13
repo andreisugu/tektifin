@@ -108,6 +108,57 @@
   }
 
   const cache = new Map();
+  const colorCache = new Map();
+
+  // Extracts a rich, cinema-balanced RGB triplet from a BlurHash string (zero network/CORS cost)
+  // for ambient Hero/Detail glows while clamping luminance so text contrast stays crisp.
+  function extractColor(hash) {
+    if (!hash || hash.length < 6) return null;
+    if (colorCache.has(hash)) return colorCache.get(hash);
+    try {
+      const px = decodeBlurHash(hash, 8, 8);
+      if (!px) return null;
+      let bestScore = -1;
+      let br = 232, bg = 168, bb = 73;
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i], g = px[i + 1], b = px[i + 2];
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        const sat = max === 0 ? 0 : (max - min) / max;
+        // Prefer chromatic midtones over washed-out whites or dead blacks
+        const lumScore = 1 - Math.abs(lum - 0.48) * 1.45;
+        const score = sat * 1.35 + Math.max(0, lumScore) * 0.65;
+        if (score > bestScore) {
+          bestScore = score;
+          br = r; bg = g; bb = b;
+        }
+      }
+      // If artwork is effectively monochrome/very dark, softly blend toward warm cinema amber
+      const max = Math.max(br, bg, bb);
+      const min = Math.min(br, bg, bb);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      if (sat < 0.14 || max < 42) {
+        br = Math.round(br * 0.35 + 232 * 0.65);
+        bg = Math.round(bg * 0.35 + 168 * 0.65);
+        bb = Math.round(bb * 0.35 + 73 * 0.65);
+      } else {
+        // Lift dim chromatic tones slightly so ambient blooms stay luminous on obsidian
+        const lift = max < 140 ? 150 / Math.max(1, max) : 1;
+        br = Math.min(245, Math.round(br * lift));
+        bg = Math.min(245, Math.round(bg * lift));
+        bb = Math.min(245, Math.round(bb * lift));
+      }
+      const res = { r: br, g: bg, b: bb, css: br + ', ' + bg + ', ' + bb };
+      if (colorCache.size > 300) {
+        colorCache.delete(colorCache.keys().next().value);
+      }
+      colorCache.set(hash, res);
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
 
   function renderToDataURL(hash, w, h) {
     if (!hash) return '';
@@ -135,5 +186,5 @@
     }
   }
 
-  global.FinBlurHash = { decode: decodeBlurHash, toDataURL: renderToDataURL };
+  global.FinBlurHash = { decode: decodeBlurHash, toDataURL: renderToDataURL, extractColor: extractColor };
 })(window);

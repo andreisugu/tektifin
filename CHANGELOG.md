@@ -4,6 +4,18 @@ All notable changes to Tektifin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-13
+
+### Added
+- **Obsidian Liquid Glass & Dynamic Ambient Web UI (`v1.7.0`):** Zero-build-step, zero-CDN embedded frontend redesign featuring detached floating liquid-glass navigation pills (desktop topbar + mobile dock), feathered horizontal rail masks, full-bleed Hero-to-rail dissolve, corner-play artwork cards with per-card hover glow, widescreen frosted caption cards, and Login studio ambient orbs.
+- **Zero-Network Dynamic Artwork Ambient Lighting:** Added `FinBlurHash.extractColor(hash)` to extract cinema-balanced dominant RGB tones directly from embedded BlurHash strings (`--ambient-rgb` and `--card-rgb`) with zero image fetches or CORS overhead.
+- **ClearLogo Artwork:** Automatic `/Items/{id}/Images/Logo` rendering on Hero slides and Item Detail headers with graceful fallback to typographic titles.
+- **Live `/socket` WebSocket Sync:** Connected the Web UI to Tektifin's RFC 6455 `/socket` hub (`ForceKeepAlive`/`KeepAlive`, live emerald sync indicator, debounced `UserDataChanged` & `LibraryChanged` refreshes, exponential backoff).
+- **Trailers, Extras, Theme Songs & Discover:** Surfaced `/LocalTrailers` on Hero & Detail, `/SpecialFeatures` rails, opt-in `/ThemeSongs` ambient audio toggle (`/Audio/{id}/stream`) with animated equalizer bars, and a `Discover` (`/Suggestions`) Home rail.
+- **Cinema Player Liquid-Glass Dock & Trickplay Scrubbing:** Redesigned the player HUD around a detached floating liquid-glass dock (`.fp-dock`) with pre-generated `.trickplay` sprite-sheet hover/drag scrub previews.
+- **Library & Playlist Power Tools:** Added sticky frosted Library filter toolbar, persistent `Compact` / `Cozy` / `Wide` grid density toggle, one-click removable active filter chips, season progress dots, multi-version episode source selectors, and Playlist rename + ordered Up/Down/Remove queue management.
+- **Admin Console Alignment:** Harmonized `/admin` with the Obsidian Liquid Glass header, translucent frosted cards, and pill controls.
+
 ## [1.6.2] - 2026-12-13
 
 ### Security

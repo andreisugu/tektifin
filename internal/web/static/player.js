@@ -1,4 +1,4 @@
-// Tektifin v1.4.0 Cinema Zero-Server-CPU Video Player + Bespoke Icon System
+// Tektifin v1.7.0 Cinema Zero-Server-CPU Video Player + Bespoke Icon System
 // 4-Tier Adaptive Browser Playback Engine:
 //   Tier 1: Direct <video> fast path (MP4/WebM/native fallback) via direct CORS stream
 //   Tier 2: Pure-JS MKV -> fMP4 Live MSE Remuxer Worker (multi-audio, Cues seeking, live embedded subs)
@@ -75,6 +75,9 @@
     spark: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>',
     trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
     film: '<rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/>',
+    edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+    arrowUp: '<polyline points="18 15 12 9 6 15"/>',
+    arrowDown: '<polyline points="6 9 12 15 18 9"/>',
   };
 
   function svgIcon(name, cls) {
@@ -186,6 +189,10 @@
       this.playSessionId = '';
       this.closed = false;
       this.wakeLock = null;
+      this._trickSpec = null;
+      this._trickLoaded = new Set();
+      this._trickPending = new Set();
+      this._trickFailed = new Set();
 
       this._onKeyDown = (e) => this._handleKey(e);
       this._onUnload = () => this._reportStoppedBeacon();
@@ -230,6 +237,10 @@
         this.segments = (segResp && segResp.Items) || [];
         this.chapters = (item && item.Chapters) || [];
         this.durationSec = item.RunTimeTicks ? item.RunTimeTicks / TICKS_PER_SEC : 0;
+        this._trickLoaded = new Set();
+        this._trickPending = new Set();
+        this._trickFailed = new Set();
+        this._trickSpec = this._resolveTrickplay();
 
         this.pendingStartSec = typeof opts.startSec === 'number'
           ? opts.startSec
@@ -397,7 +408,7 @@
       });
       if (this.closed) return;
 
-      this.worker = new Worker('/web/mkv-worker.js?v=1.4.2');
+      this.worker = new Worker('/web/mkv-worker.js?v=1.7.0');
       this.worker.onmessage = (ev) => this._handleWorkerMessage(ev.data);
       this.worker.onerror = (ev) => {
         if (this.closed) return;
@@ -1453,36 +1464,41 @@
             </div>
 
             <div class="fp-bottom">
-              <div class="fp-timeline-wrap" id="fp-timeline">
-                <div class="fp-hover-tip" id="fp-hover-tip">0:00</div>
-                <div class="fp-track">
-                  <div class="fp-prog-buf" id="fp-prog-buf"></div>
-                  <div class="fp-prog-fill" id="fp-prog-fill"></div>
-                  <div class="fp-chap-ticks" id="fp-chap-ticks"></div>
-                  <div class="fp-prog-thumb" id="fp-prog-thumb"></div>
-                </div>
-              </div>
-
-              <div class="fp-controls">
-                <div class="fp-ctrl-left">
-                  <button class="fp-icon-btn fp-desk-only" type="button" id="fp-play" title="Play/Pause (Space)" aria-label="Play or Pause">${svgIcon('play')}</button>
-                  <button class="fp-icon-btn fp-desk-only" type="button" id="fp-rw" title="Back 10s (Left)" aria-label="Back 10 seconds">${svgIcon('rw10')}</button>
-                  <button class="fp-icon-btn fp-desk-only" type="button" id="fp-ff" title="Forward 10s (Right)" aria-label="Forward 10 seconds">${svgIcon('ff10')}</button>
-                  <button class="fp-icon-btn fp-desk-only" type="button" id="fp-prev-ep" style="display:none" title="Previous Episode" aria-label="Previous Episode">${svgIcon('prevEp')}</button>
-                  <button class="fp-icon-btn fp-desk-only" type="button" id="fp-next-ep" style="display:none" title="Next Episode (N)" aria-label="Next Episode">${svgIcon('nextEp')}</button>
-                  <div class="fp-vol-wrap">
-                    <button class="fp-icon-btn" type="button" id="fp-mute" title="Mute (M)" aria-label="Mute">${svgIcon('volHigh')}</button>
-                    <input class="fp-desk-only" type="range" id="fp-vol" min="0" max="1" step="0.02" value="1" aria-label="Volume">
+              <div class="fp-dock">
+                <div class="fp-timeline-wrap" id="fp-timeline">
+                  <div class="fp-hover-tip" id="fp-hover-tip">
+                    <div class="fp-trick-thumb" id="fp-trick-thumb" style="display:none"></div>
+                    <div class="fp-hover-label" id="fp-hover-label">0:00</div>
                   </div>
-                  <button class="fp-time-label" type="button" id="fp-time-label" title="Toggle remaining time">0:00 / 0:00</button>
+                  <div class="fp-track">
+                    <div class="fp-prog-buf" id="fp-prog-buf"></div>
+                    <div class="fp-prog-fill" id="fp-prog-fill"></div>
+                    <div class="fp-chap-ticks" id="fp-chap-ticks"></div>
+                    <div class="fp-prog-thumb" id="fp-prog-thumb"></div>
+                  </div>
                 </div>
-                <div class="fp-ctrl-right">
-                  <button class="fp-pill-btn" type="button" id="fp-btn-chap" title="Chapters" aria-label="Chapters">${svgIcon('chapters', 'ico-sm')}<span class="fp-lbl-md">Chapters</span></button>
-                  <button class="fp-pill-btn" type="button" id="fp-btn-audio" title="Audio Tracks" aria-label="Audio Tracks">${svgIcon('audio', 'ico-sm')}<span class="fp-lbl-md">Audio</span></button>
-                  <button class="fp-pill-btn" type="button" id="fp-btn-subs" title="Subtitles (C)" aria-label="Subtitles">${svgIcon('subs', 'ico-sm')}<span class="fp-lbl-md">CC</span></button>
-                  <button class="fp-pill-btn" type="button" id="fp-btn-set" title="Settings" aria-label="Settings">${svgIcon('settings', 'ico-sm')}</button>
-                  <button class="fp-icon-btn fp-desk-only" type="button" id="fp-pip" title="Picture-in-Picture (P)" aria-label="Picture-in-Picture">${svgIcon('pip')}</button>
-                  <button class="fp-icon-btn" type="button" id="fp-fs" title="Fullscreen (F)" aria-label="Fullscreen">${svgIcon('fullscreen')}</button>
+
+                <div class="fp-controls">
+                  <div class="fp-ctrl-left">
+                    <button class="fp-icon-btn fp-desk-only" type="button" id="fp-play" title="Play/Pause (Space)" aria-label="Play or Pause">${svgIcon('play')}</button>
+                    <button class="fp-icon-btn fp-desk-only" type="button" id="fp-rw" title="Back 10s (Left)" aria-label="Back 10 seconds">${svgIcon('rw10')}</button>
+                    <button class="fp-icon-btn fp-desk-only" type="button" id="fp-ff" title="Forward 10s (Right)" aria-label="Forward 10 seconds">${svgIcon('ff10')}</button>
+                    <button class="fp-icon-btn fp-desk-only" type="button" id="fp-prev-ep" style="display:none" title="Previous Episode" aria-label="Previous Episode">${svgIcon('prevEp')}</button>
+                    <button class="fp-icon-btn fp-desk-only" type="button" id="fp-next-ep" style="display:none" title="Next Episode (N)" aria-label="Next Episode">${svgIcon('nextEp')}</button>
+                    <div class="fp-vol-wrap">
+                      <button class="fp-icon-btn" type="button" id="fp-mute" title="Mute (M)" aria-label="Mute">${svgIcon('volHigh')}</button>
+                      <input class="fp-desk-only" type="range" id="fp-vol" min="0" max="1" step="0.02" value="1" aria-label="Volume">
+                    </div>
+                    <button class="fp-time-label" type="button" id="fp-time-label" title="Toggle remaining time">0:00 / 0:00</button>
+                  </div>
+                  <div class="fp-ctrl-right">
+                    <button class="fp-pill-btn" type="button" id="fp-btn-chap" title="Chapters" aria-label="Chapters">${svgIcon('chapters', 'ico-sm')}<span class="fp-lbl-md">Chapters</span></button>
+                    <button class="fp-pill-btn" type="button" id="fp-btn-audio" title="Audio Tracks" aria-label="Audio Tracks">${svgIcon('audio', 'ico-sm')}<span class="fp-lbl-md">Audio</span></button>
+                    <button class="fp-pill-btn" type="button" id="fp-btn-subs" title="Subtitles (C)" aria-label="Subtitles">${svgIcon('subs', 'ico-sm')}<span class="fp-lbl-md">CC</span></button>
+                    <button class="fp-pill-btn" type="button" id="fp-btn-set" title="Settings" aria-label="Settings">${svgIcon('settings', 'ico-sm')}</button>
+                    <button class="fp-icon-btn fp-desk-only" type="button" id="fp-pip" title="Picture-in-Picture (P)" aria-label="Picture-in-Picture">${svgIcon('pip')}</button>
+                    <button class="fp-icon-btn" type="button" id="fp-fs" title="Fullscreen (F)" aria-label="Fullscreen">${svgIcon('fullscreen')}</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1495,6 +1511,25 @@
       this.subOverlay = div.querySelector('#fp-sub-overlay');
       this._wireDOMEvents();
       this._pokeHud();
+    }
+
+    _resolveTrickplay() {
+      const tp = this.item && this.item.Trickplay;
+      if (!tp || typeof tp !== 'object') return null;
+      const byWidth = (this.mediaSource && tp[this.mediaSource.Id]) || tp[this.item.Id] || Object.values(tp)[0];
+      if (!byWidth || typeof byWidth !== 'object') return null;
+      const keys = Object.keys(byWidth).filter((k) => byWidth[k] && byWidth[k].Width > 0);
+      if (!keys.length) return null;
+      keys.sort((a, b) => Math.abs((byWidth[a].Width || 0) - 320) - Math.abs((byWidth[b].Width || 0) - 320));
+      const widthKey = keys[0];
+      const raw = byWidth[widthKey];
+      return {
+        widthKey,
+        cols: Math.max(1, raw.TileWidth || 1),
+        rows: Math.max(1, raw.TileHeight || 1),
+        thumbCount: raw.ThumbnailCount || 0,
+        intervalMs: raw.Interval > 0 ? raw.Interval : 10000,
+      };
     }
 
     _flashSeek(label, side) {
@@ -1652,21 +1687,80 @@
         this._toggleFullscreen();
       });
 
-      // Unified Mouse + Touch Timeline Scrubbing
+      // Unified Mouse + Touch Timeline Scrubbing (with Trickplay Preview)
       const tl = r.querySelector('#fp-timeline');
       const tip = r.querySelector('#fp-hover-tip');
+      const tipLabel = r.querySelector('#fp-hover-label');
+      const trickThumb = r.querySelector('#fp-trick-thumb');
       const posToSec = (ev) => {
         const rect = tl.getBoundingClientRect();
         const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
         return { frac, sec: frac * (this.durationSec || v.duration || 0), rect };
+      };
+      const applyTrickplayThumb = (sec) => {
+        if (!trickThumb || !this._trickSpec || !this.item) {
+          if (trickThumb) trickThumb.style.display = 'none';
+          tip.classList.remove('has-thumb');
+          return false;
+        }
+        const sp = this._trickSpec;
+        const perSheet = sp.cols * sp.rows;
+        let idx = Math.max(0, Math.floor((sec * 1000) / sp.intervalMs));
+        if (sp.thumbCount > 0 && idx >= sp.thumbCount) idx = sp.thumbCount - 1;
+        const sheetIdx = Math.floor(idx / perSheet);
+        const inSheet = idx % perSheet;
+        const col = inSheet % sp.cols;
+        const row = Math.floor(inSheet / sp.cols);
+        const sheetUrl = this.api.authedUrl('/Videos/' + this.item.Id + '/Trickplay/' + encodeURIComponent(sp.widthKey) + '/' + sheetIdx + '.jpg');
+        if (this._trickFailed.has(sheetUrl)) {
+          trickThumb.style.display = 'none';
+          tip.classList.remove('has-thumb');
+          return false;
+        }
+        const thumbW = 168;
+        const thumbH = 94;
+        const paint = (c, rw, url) => {
+          trickThumb.style.backgroundImage = 'url("' + url + '")';
+          trickThumb.style.backgroundSize = (sp.cols * thumbW) + 'px ' + (sp.rows * thumbH) + 'px';
+          trickThumb.style.backgroundPosition = '-' + (c * thumbW) + 'px -' + (rw * thumbH) + 'px';
+          trickThumb.style.display = 'block';
+          tip.classList.add('has-thumb');
+        };
+        if (this._trickLoaded.has(sheetUrl)) {
+          paint(col, row, sheetUrl);
+          return true;
+        }
+        if (typeof global.Image === 'function' && !this._trickPending.has(sheetUrl)) {
+          this._trickPending.add(sheetUrl);
+          const probe = new global.Image();
+          probe.onload = () => {
+            this._trickPending.delete(sheetUrl);
+            this._trickLoaded.add(sheetUrl);
+            if (!this.closed && tip.classList.contains('visible')) paint(col, row, sheetUrl);
+          };
+          probe.onerror = () => {
+            this._trickPending.delete(sheetUrl);
+            this._trickFailed.add(sheetUrl);
+            if (!this.closed) {
+              trickThumb.style.display = 'none';
+              tip.classList.remove('has-thumb');
+            }
+          };
+          probe.src = sheetUrl;
+        }
+        return false;
       };
       const showTip = (frac, sec, rect) => {
         let chap = '';
         for (const c of this.chapters) {
           if (sec >= c.StartPositionTicks / TICKS_PER_SEC) chap = c.Name;
         }
-        tip.textContent = chap ? fmtTime(sec) + ' · ' + chap : fmtTime(sec);
-        const px = Math.max(52, Math.min(rect.width - 52, frac * rect.width));
+        const label = chap ? fmtTime(sec) + ' · ' + chap : fmtTime(sec);
+        if (tipLabel) tipLabel.textContent = label;
+        else tip.textContent = label;
+        const hasThumb = applyTrickplayThumb(sec);
+        const halfW = hasThumb ? 96 : 52;
+        const px = Math.max(halfW, Math.min(rect.width - halfW, frac * rect.width));
         tip.style.left = px + 'px';
         tip.classList.add('visible');
       };
