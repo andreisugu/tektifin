@@ -32,10 +32,12 @@ type ScanStatus struct {
 // Scanner walks WebDAV libraries incrementally, probes new videos via Range,
 // and enriches Series/Episodes/Movies via keyless APIs + optional TMDB.
 type Scanner struct {
-	store    *store.Store
-	dav      storage.Backend
-	fetcher  *Fetcher
-	notifyFn func(added []string)
+	store     *store.Store
+	dav       storage.Backend
+	fetcher   *Fetcher
+	notifyFn  func(added []string)
+	changeFn  LibraryChangeFunc
+	mediaRoot string
 
 	mu     sync.Mutex
 	status ScanStatus
@@ -56,6 +58,23 @@ func (sc *Scanner) SetNotifyFunc(fn func(added []string)) {
 	sc.notifyFn = fn
 }
 
+// SetChangeFunc registers an optional callback invoked with the item IDs a scan
+// added, refreshed or pruned. It fires once per finished scan that changed rows.
+func (sc *Scanner) SetChangeFunc(fn LibraryChangeFunc) {
+	sc.changeFn = fn
+}
+
+// SetMediaRoot records the local media_dir so absolute host paths handed to
+// ScanPaths ("/mnt/media/Shows/Foo.mkv") collapse onto library-relative ones.
+func (sc *Scanner) SetMediaRoot(root string) {
+	root = strings.TrimSpace(root)
+	root = strings.ReplaceAll(root, "\\", "/")
+	if root = path.Clean(root); root == "." || root == "/" {
+		root = ""
+	}
+	sc.mediaRoot = root
+}
+
 // Status returns a snapshot of current/last scan progress.
 func (sc *Scanner) Status() ScanStatus {
 	sc.mu.Lock()
@@ -70,17 +89,9 @@ func (sc *Scanner) TriggerAsync(forceMetadata bool) bool {
 
 // TriggerAsyncOpts launches a scan with optional forceMetadata and forceReprobe (e.g. MKV chapters backfill).
 func (sc *Scanner) TriggerAsyncOpts(forceMetadata, forceReprobe bool) bool {
-	sc.mu.Lock()
-	if sc.status.Running {
-		sc.mu.Unlock()
+	if !sc.beginScan() {
 		return false
 	}
-	sc.status = ScanStatus{
-		Running:   true,
-		Phase:     "starting",
-		StartedAt: time.Now().UTC(),
-	}
-	sc.mu.Unlock()
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
@@ -99,18 +110,56 @@ func (sc *Scanner) ScanSync(ctx context.Context, forceMetadata bool) error {
 
 // ScanSyncOpts executes a synchronous scan with optional forceMetadata and forceReprobe.
 func (sc *Scanner) ScanSyncOpts(ctx context.Context, forceMetadata, forceReprobe bool) error {
+	if !sc.beginScan() {
+		return ErrScanRunning
+	}
+	return sc.runLocked(ctx, forceMetadata, forceReprobe)
+}
+
+// beginScan claims the single scan slot, resetting the per-run counters. It
+// returns false when a full or targeted scan already holds it.
+func (sc *Scanner) beginScan() bool {
 	sc.mu.Lock()
+	defer sc.mu.Unlock()
 	if sc.status.Running {
-		sc.mu.Unlock()
-		return fmt.Errorf("scan already running")
+		return false
 	}
 	sc.status = ScanStatus{
 		Running:   true,
 		Phase:     "starting",
 		StartedAt: time.Now().UTC(),
 	}
+	return true
+}
+
+// completeRun publishes the final status, the last-scan metadata and the change
+// and notification callbacks. notify is false for a first scan of an empty
+// library, where every title is "new" but nothing is worth announcing.
+func (sc *Scanner) completeRun(runErr error, delta *scanDelta, notify bool) {
+	sc.mu.Lock()
+	sc.status.Running = false
+	sc.status.FinishedAt = time.Now().UTC()
+	if runErr != nil {
+		sc.status.LastError = runErr.Error()
+		sc.status.Phase = "error"
+	} else {
+		sc.status.Phase = "idle"
+	}
+	summary := fmt.Sprintf("files=%d probed=%d meta=%d removed=%d",
+		sc.status.ScannedFiles, sc.status.ProbedFiles, sc.status.MetadataFetched, sc.status.RemovedItems)
 	sc.mu.Unlock()
-	return sc.runLocked(ctx, forceMetadata, forceReprobe)
+	_ = sc.store.SetMeta("last_scan_at", time.Now().UTC().Format(time.RFC3339))
+	_ = sc.store.SetMeta("last_scan_summary", summary)
+	log.Printf("[scanner] finished: %s (err=%v)", summary, runErr)
+	if delta == nil {
+		return
+	}
+	if sc.changeFn != nil && len(delta.addedIDs)+len(delta.updatedIDs)+len(delta.removedIDs) > 0 {
+		sc.changeFn(delta.addedIDs, delta.updatedIDs, delta.removedIDs)
+	}
+	if notify && len(delta.addedTitles) > 0 && sc.notifyFn != nil {
+		go sc.notifyFn(delta.addedTitles)
+	}
 }
 
 func (sc *Scanner) setPhase(phase string) {
@@ -122,29 +171,10 @@ func (sc *Scanner) setPhase(phase string) {
 func (sc *Scanner) runLocked(ctx context.Context, forceMetadata, forceReprobe bool) error {
 	preCounts, _ := sc.store.GetCounts()
 	wasEmpty := preCounts.SeriesCount == 0 && preCounts.MovieCount == 0
-	var newlyAdded []string
+	delta := &scanDelta{}
 
 	var runErr error
-	defer func() {
-		sc.mu.Lock()
-		sc.status.Running = false
-		sc.status.FinishedAt = time.Now().UTC()
-		if runErr != nil {
-			sc.status.LastError = runErr.Error()
-			sc.status.Phase = "error"
-		} else {
-			sc.status.Phase = "idle"
-		}
-		summary := fmt.Sprintf("files=%d probed=%d meta=%d removed=%d",
-			sc.status.ScannedFiles, sc.status.ProbedFiles, sc.status.MetadataFetched, sc.status.RemovedItems)
-		sc.mu.Unlock()
-		_ = sc.store.SetMeta("last_scan_at", time.Now().UTC().Format(time.RFC3339))
-		_ = sc.store.SetMeta("last_scan_summary", summary)
-		log.Printf("[scanner] finished: %s (err=%v)", summary, runErr)
-		if !wasEmpty && len(newlyAdded) > 0 && sc.notifyFn != nil {
-			go sc.notifyFn(newlyAdded)
-		}
-	}()
+	defer func() { sc.completeRun(runErr, delta, !wasEmpty) }()
 
 	libs, err := sc.store.ListLibraries()
 	if err != nil {
@@ -158,20 +188,16 @@ func (sc *Scanner) runLocked(ctx context.Context, forceMetadata, forceReprobe bo
 			return runErr
 		}
 		sc.setPhase("scanning " + lib.Name)
+		var scanned *scanDelta
 		if lib.CollectionType == "movies" {
-			added, err := sc.scanMoviesLibrary(ctx, lib, forceMetadata, forceReprobe)
-			newlyAdded = append(newlyAdded, added...)
-			if err != nil {
-				log.Printf("[scanner] library %s error: %v", lib.Name, err)
-				runErr = err
-			}
+			scanned, err = sc.scanMoviesLibrary(ctx, lib, forceMetadata, forceReprobe)
 		} else {
-			added, err := sc.scanShowsLibrary(ctx, lib, forceMetadata, forceReprobe)
-			newlyAdded = append(newlyAdded, added...)
-			if err != nil {
-				log.Printf("[scanner] library %s error: %v", lib.Name, err)
-				runErr = err
-			}
+			scanned, err = sc.scanShowsLibrary(ctx, lib, forceMetadata, forceReprobe)
+		}
+		delta.merge(scanned)
+		if err != nil {
+			log.Printf("[scanner] library %s error: %v", lib.Name, err)
+			runErr = err
 		}
 	}
 	return runErr
@@ -225,8 +251,88 @@ func preserveUnderFolder(existing map[string]*store.Item, seenIDs map[string]boo
 	}
 }
 
-func (sc *Scanner) scanShowsLibrary(ctx context.Context, lib store.Library, forceMetadata, forceReprobe bool) ([]string, error) {
-	var addedTitles []string
+// scanDelta records the rows a scan added, refreshed and pruned, so change
+// callbacks and ScanResult need no second diff of the whole library.
+type scanDelta struct {
+	addedTitles []string
+	addedIDs    []string
+	updatedIDs  []string
+	removedIDs  []string
+}
+
+func (d *scanDelta) markAdded(id string) {
+	if id != "" {
+		d.addedIDs = append(d.addedIDs, id)
+	}
+}
+
+func (d *scanDelta) markUpdated(id string) {
+	if id != "" {
+		d.updatedIDs = append(d.updatedIDs, id)
+	}
+}
+
+func (d *scanDelta) markRemoved(id string) {
+	if id != "" {
+		d.removedIDs = append(d.removedIDs, id)
+	}
+}
+
+func (d *scanDelta) merge(other *scanDelta) {
+	if other == nil {
+		return
+	}
+	d.addedTitles = append(d.addedTitles, other.addedTitles...)
+	d.addedIDs = append(d.addedIDs, other.addedIDs...)
+	d.updatedIDs = append(d.updatedIDs, other.updatedIDs...)
+	d.removedIDs = append(d.removedIDs, other.removedIDs...)
+}
+
+// pruneScoped deletes the rows of existing that the scan did not mark as seen.
+// existing is the caller's scope: a full library scan passes every stored row, a
+// targeted scan passes only the rows inside the scanned movie/series/season, so
+// pruning can never reach an unrelated title.
+func (sc *Scanner) pruneScoped(existing map[string]*store.Item, seenIDs map[string]bool, delta *scanDelta) {
+	var staleIDs []string
+	for id := range existing {
+		if !seenIDs[id] {
+			staleIDs = append(staleIDs, id)
+		}
+	}
+	sc.deleteScoped(staleIDs, delta)
+}
+
+// deleteScoped removes rows from SQLite and records them for change callbacks.
+func (sc *Scanner) deleteScoped(ids []string, delta *scanDelta) {
+	if len(ids) == 0 {
+		return
+	}
+	sort.Strings(ids)
+	_ = sc.store.DeleteItems(ids)
+	sc.mu.Lock()
+	sc.status.RemovedItems += len(ids)
+	sc.mu.Unlock()
+	if delta == nil {
+		return
+	}
+	for _, id := range ids {
+		delta.markRemoved(id)
+	}
+}
+
+// showScanOutcome is what scanning one show folder changed. The caller owns the
+// prune and the enrichment so a full scan and a targeted series scan share every
+// per-folder rule and differ only in how much they list.
+type showScanOutcome struct {
+	series      *store.Item
+	delta       *scanDelta
+	enrich      bool
+	newEpisodes int
+	err         error
+}
+
+func (sc *Scanner) scanShowsLibrary(ctx context.Context, lib store.Library, forceMetadata, forceReprobe bool) (*scanDelta, error) {
+	delta := &scanDelta{}
 	existing, err := sc.store.ListItemsByLibrary(lib.ID)
 	if err != nil {
 		return nil, err
@@ -238,534 +344,602 @@ func (sc *Scanner) scanShowsLibrary(ctx context.Context, lib store.Library, forc
 		return nil, fmt.Errorf("list %s: %w", lib.Prefix, err)
 	}
 
-	var seriesToEnrich []*store.Item
-
 	// An unmounted NAS or an offline WebDAV share lists as an empty root. Pruning
 	// on that would delete the whole library and, through ON DELETE CASCADE, every
 	// watch-history row with it.
 	if len(showEntries) == 0 && len(existing) > 0 {
 		log.Printf("[scanner] refusing to prune %d existing items in %s: storage root returned 0 entries", len(existing), lib.Prefix)
-		return addedTitles, nil
+		return delta, nil
 	}
 
+	var seriesToEnrich []*store.Item
 	for _, showDir := range showEntries {
 		if !showDir.IsDir {
 			continue
 		}
 		if ctx.Err() != nil {
-			return addedTitles, ctx.Err()
+			return delta, ctx.Err()
 		}
-
-		seriesKey := lib.Prefix + "/" + showDir.Name
-		seriesID := store.DeterministicID("series:" + seriesKey)
-
-		children, err := sc.dav.ListDir(ctx, showDir.RelPath)
-		if err != nil {
-			// A NAS/WebDAV timeout must not look like "the show was deleted from
-			// disk": keep the whole subtree so the prune below cannot cascade.
-			log.Printf("[scanner] skip %s: %v", showDir.RelPath, err)
-			preserveSeriesItems(existing, seenIDs, seriesID)
-			continue
+		out := sc.scanShowFolder(ctx, lib, showDir, existing, seenIDs, forceMetadata, forceReprobe)
+		delta.merge(out.delta)
+		if out.err != nil {
+			return delta, out.err
 		}
-
-		var videos []discoveredVideo
-		var rootFiles []storage.Entry
-		var rootSubs []storage.Entry
-		var localArt localFolderAssets
-		var extras []discoveredExtra
-
-		for _, ch := range children {
-			if ch.IsDir {
-				// Trailers/Featurettes/... hang off the Series, never off a Season, so they
-				// are collected before season parsing. Specials/OVA/Extras deliberately stay
-				// out of this set: for a show they still map to Season 0.
-				if kind, ok := seriesExtraFolderKind(ch.Name); ok {
-					found, ferr := sc.discoverFolderExtras(ctx, ch, kind)
-					if ferr != nil {
-						preserveUnderFolder(existing, seenIDs, ch.RelPath)
-						continue
-					}
-					extras = append(extras, found...)
-					continue
-				}
-				if isThemeMusicFolder(ch.Name) {
-					found, ferr := sc.discoverThemeFolder(ctx, ch)
-					if ferr != nil {
-						preserveUnderFolder(existing, seenIDs, ch.RelPath)
-						continue
-					}
-					extras = append(extras, found...)
-					continue
-				}
-				sNum, ok := probe.ParseSeasonFolder(ch.Name)
-				if !ok {
-					sNum = 1
-				}
-				subEntries, err := sc.dav.ListDir(ctx, ch.RelPath)
-				if err != nil {
-					// Keep the season and its episodes: an unreadable folder is not
-					// an empty folder.
-					log.Printf("[scanner] skip %s: %v", ch.RelPath, err)
-					seasonID := store.DeterministicID(fmt.Sprintf("season:%s:S%d", seriesKey, sNum))
-					seenIDs[seriesID] = true
-					seenIDs[seasonID] = true
-					prefix := ch.RelPath + "/"
-					for id, it := range existing {
-						if it.SeriesID != seriesID && it.ID != seriesID && it.ParentID != seriesID {
-							continue
-						}
-						if it.SeasonNum == sNum || it.ParentID == seasonID || it.ID == seasonID || strings.HasPrefix(it.RelPath, prefix) {
-							seenIDs[id] = true
-						}
-					}
-					continue
-				}
-				var dirSubs []storage.Entry
-				for _, se := range subEntries {
-					if !se.IsDir {
-						if _, ok := probe.SubtitleCodec(se.Name); ok {
-							dirSubs = append(dirSubs, se)
-						}
-					}
-				}
-				for _, se := range subEntries {
-					if se.IsDir {
-						continue
-					}
-					if probe.IsVideoFile(se.Name) {
-						if isInlineTrailerName(se.Name) {
-							extras = append(extras, discoveredExtra{kind: "Trailer", entry: se})
-						} else {
-							videos = append(videos, discoveredVideo{entry: se, seasonNum: sNum, subs: dirSubs})
-						}
-						continue
-					}
-					classifySeasonFolderAsset(se, sNum, &localArt)
-				}
-			} else {
-				classifyLocalAsset(ch, &localArt)
-				switch {
-				case isThemeSongName(ch.Name):
-					extras = append(extras, discoveredExtra{kind: "ThemeSong", entry: ch})
-				case probe.IsVideoFile(ch.Name):
-					if isInlineTrailerName(ch.Name) {
-						extras = append(extras, discoveredExtra{kind: "Trailer", entry: ch})
-					} else {
-						rootFiles = append(rootFiles, ch)
-					}
-				default:
-					if _, ok := probe.SubtitleCodec(ch.Name); ok {
-						rootSubs = append(rootSubs, ch)
-					}
-				}
-			}
-		}
-		for _, rf := range rootFiles {
-			videos = append(videos, discoveredVideo{entry: rf, seasonNum: 1, subs: rootSubs})
-		}
-
-		if len(videos) == 0 {
-			continue
-		}
-
-		seenIDs[seriesID] = true
-		serItem := existing[seriesID]
-		seriesExisted := serItem != nil
-		seriesHadNewEp := false
-		if serItem == nil {
-			serItem = &store.Item{
-				ID:          seriesID,
-				LibraryID:   lib.ID,
-				ParentID:    lib.ID,
-				Kind:        "Series",
-				Name:        showDir.Name,
-				SortName:    store.SortName(showDir.Name),
-				RelPath:     showDir.RelPath,
-				ProviderIDs: map[string]string{},
-				CreatedAt:   unixOrNow(showDir.ModTime),
-			}
-			if err := sc.store.UpsertItem(serItem); err != nil {
-				log.Printf("[scanner] upsert series %s: %v", showDir.Name, err)
-				continue
-			}
-		}
-
-		// Videos sharing (season, episode, episode-range) are the same episode in
-		// different cuts/qualities: the largest file stays the playable Episode and the
-		// rest become MediaVersions, exactly like multi-version movie folders.
-		type episodeGroup struct {
-			seasonNum  int
-			episode    int
-			episodeEnd int
-			files      []discoveredVideo
-		}
-		var groups []*episodeGroup
-		groupByKey := make(map[string]*episodeGroup)
-		for _, dv := range videos {
-			epInfo := probe.ParseEpisodeFilename(dv.entry.Name, dv.seasonNum)
-			sNum := epInfo.Season
-			if sNum < 0 {
-				sNum = 1
-			}
-			// Unnumbered videos (specials/OVAs with no SxxExx) are keyed by path so
-			// several distinct unnumbered specials never collapse into one episode.
-			key := fmt.Sprintf("u|%d|%s", sNum, dv.entry.RelPath)
-			if epInfo.Episode > 0 {
-				key = fmt.Sprintf("e|%d|%d|%d", sNum, epInfo.Episode, epInfo.EpisodeEnd)
-			}
-			g, ok := groupByKey[key]
-			if !ok {
-				g = &episodeGroup{seasonNum: sNum, episode: epInfo.Episode, episodeEnd: epInfo.EpisodeEnd}
-				groupByKey[key] = g
-				groups = append(groups, g)
-			}
-			g.files = append(g.files, dv)
-		}
-		for _, g := range groups {
-			sort.Slice(g.files, func(i, j int) bool {
-				if g.files[i].entry.Size != g.files[j].entry.Size {
-					return g.files[i].entry.Size > g.files[j].entry.Size
-				}
-				return g.files[i].entry.RelPath < g.files[j].entry.RelPath
-			})
-		}
-		sort.Slice(groups, func(i, j int) bool {
-			a, b := groups[i], groups[j]
-			if a.seasonNum != b.seasonNum {
-				return a.seasonNum < b.seasonNum
-			}
-			if a.episode != b.episode {
-				return a.episode < b.episode
-			}
-			if a.episodeEnd != b.episodeEnd {
-				return a.episodeEnd < b.episodeEnd
-			}
-			return a.files[0].entry.RelPath < b.files[0].entry.RelPath
-		})
-
-		seasonsSeen := map[int]string{}
-		for _, g := range groups {
-			if ctx.Err() != nil {
-				return addedTitles, ctx.Err()
-			}
-			sNum := g.seasonNum
-			primary := g.files[0]
-			others := g.files[1:]
-			seasonID, ok := seasonsSeen[sNum]
-			if !ok {
-				seasonID = store.DeterministicID(fmt.Sprintf("season:%s:S%d", seriesKey, sNum))
-				seasonsSeen[sNum] = seasonID
-				seenIDs[seasonID] = true
-				seaItem := existing[seasonID]
-				if seaItem == nil {
-					seasonName := fmt.Sprintf("Season %d", sNum)
-					if sNum == 0 {
-						seasonName = "Specials"
-					}
-					seaItem = &store.Item{
-						ID:          seasonID,
-						LibraryID:   lib.ID,
-						ParentID:    seriesID,
-						SeriesID:    seriesID,
-						Kind:        "Season",
-						Name:        seasonName,
-						SortName:    fmt.Sprintf("season %03d", sNum),
-						SeasonNum:   sNum,
-						ProviderIDs: map[string]string{},
-						CreatedAt:   unixOrNow(primary.entry.ModTime),
-					}
-					_ = sc.store.UpsertItem(seaItem)
-				}
-				sc.applyLocalSeasonPoster(ctx, seaItem, sNum, localArt, forceMetadata)
-			}
-
-			epID := store.DeterministicID("episode:" + primary.entry.RelPath)
-			seenIDs[epID] = true
-
-			sc.mu.Lock()
-			sc.status.ScannedFiles += 1 + len(others)
-			sc.mu.Unlock()
-
-			mtime := primary.entry.ModTime.Unix()
-			prev := existing[epID]
-			needsProbe := forceReprobe || prev == nil || !prev.Probed || prev.SizeBytes != primary.entry.Size ||
-				(mtime > 0 && prev.MtimeUnix != mtime) || versionsDiffer(prev, others)
-
-			epItem := prev
-			if epItem == nil {
-				epInfo := probe.ParseEpisodeFilename(primary.entry.Name, primary.seasonNum)
-				seriesHadNewEp = true
-				addedTitles = append(addedTitles, fmt.Sprintf("%s S%02dE%02d", showDir.Name, sNum, g.episode))
-				epItem = &store.Item{
-					ID:            epID,
-					LibraryID:     lib.ID,
-					ParentID:      seasonID,
-					SeriesID:      seriesID,
-					SeasonID:      seasonID,
-					Kind:          "Episode",
-					Name:          epInfo.Title,
-					SortName:      fmt.Sprintf("s%02de%04d", sNum, g.episode),
-					RelPath:       primary.entry.RelPath,
-					SizeBytes:     primary.entry.Size,
-					MtimeUnix:     mtime,
-					SeasonNum:     sNum,
-					EpisodeNum:    g.episode,
-					EpisodeEndNum: g.episodeEnd,
-					Container:     strings.ToLower(strings.TrimPrefix(path.Ext(primary.entry.Name), ".")),
-					ProviderIDs:   map[string]string{},
-					CreatedAt:     unixOrNow(primary.entry.ModTime),
-				}
-			} else {
-				epItem.SizeBytes = primary.entry.Size
-				epItem.MtimeUnix = mtime
-				epItem.SeasonID = seasonID
-				epItem.ParentID = seasonID
-				epItem.SeasonNum = sNum
-				epItem.EpisodeNum = g.episode
-				epItem.EpisodeEndNum = g.episodeEnd
-			}
-
-			if needsProbe {
-				res, err := probe.Probe(ctx, sc.dav, primary.entry.RelPath, primary.entry.Size)
-				if err != nil {
-					log.Printf("[probe] %s: %v", primary.entry.RelPath, err)
-					epItem.Probed = true
-				} else {
-					epItem.Probed = true
-					if res.Container != "" {
-						epItem.Container = res.Container
-					}
-					if res.RuntimeTicks > 0 {
-						epItem.RuntimeTicks = res.RuntimeTicks
-					}
-					if len(res.Chapters) > 0 {
-						epItem.Chapters = res.Chapters
-					}
-					if len(res.Segments) > 0 {
-						epItem.Segments = res.Segments
-						epItem.SegmentsFetched = true
-					}
-					streams := attachSidecarSubs(primary.entry.Name, primary.subs, res.Streams)
-					_ = sc.store.UpsertItem(epItem)
-					_ = sc.store.ReplaceMediaStreams(epItem.ID, streams)
-				}
-
-				var versions []store.MediaVersion
-				for _, alt := range others {
-					mv := store.MediaVersion{
-						ID:        store.DeterministicID("version:" + alt.entry.RelPath),
-						Name:      strings.TrimSuffix(alt.entry.Name, path.Ext(alt.entry.Name)),
-						RelPath:   alt.entry.RelPath,
-						SizeBytes: alt.entry.Size,
-						MtimeUnix: alt.entry.ModTime.Unix(),
-						Container: strings.ToLower(strings.TrimPrefix(path.Ext(alt.entry.Name), ".")),
-					}
-					if vres, verr := probe.Probe(ctx, sc.dav, alt.entry.RelPath, alt.entry.Size); verr == nil && vres != nil {
-						if vres.Container != "" {
-							mv.Container = vres.Container
-						}
-						mv.RuntimeTicks = vres.RuntimeTicks
-						mv.Streams = attachSidecarSubs(alt.entry.Name, alt.subs, vres.Streams)
-					}
-					versions = append(versions, mv)
-				}
-				epItem.Versions = versions
-				sc.mu.Lock()
-				sc.status.ProbedFiles += 1 + len(others)
-				sc.mu.Unlock()
-			}
-			// Local <stem>.nfo and <stem>-thumb.jpg sidecars win over remote metadata.
-			sc.applyLocalEpisodeSidecars(ctx, epItem, primary.entry.Name, localArt, forceMetadata)
-			_ = sc.store.UpsertItem(epItem)
-		}
-
-		sc.persistLocalExtras(ctx, lib, seriesID, seriesID, extras, existing, seenIDs, forceReprobe)
-
-		// Apply local custom folder art & tvshow.nfo overrides immediately if present!
-		sc.applyLocalFolderAssets(ctx, serItem, localArt, forceMetadata)
-		// tvshow.nfo carries <mpaa>; hand it to the seasons and episodes already
-		// cached so the parental cap gates them.
-		sc.propagateParentalRating(serItem)
-
-		// A newly discovered episode must bubble its Series to the front of Latest /
-		// DateLastContentAdded, so bump the Series updated_at (UpsertItem stamps it).
-		if seriesHadNewEp && seriesExisted {
-			_ = sc.store.UpsertItem(serItem)
-		}
-
-		if forceMetadata || !serItem.MetadataFetched || serItem.PrimaryImageTag == "" {
-			seriesToEnrich = append(seriesToEnrich, serItem)
+		if out.series != nil && out.enrich {
+			seriesToEnrich = append(seriesToEnrich, out.series)
 		}
 	}
 
-	var staleIDs []string
-	for id := range existing {
-		if !seenIDs[id] {
-			staleIDs = append(staleIDs, id)
-		}
-	}
-	if len(staleIDs) > 0 {
-		_ = sc.store.DeleteItems(staleIDs)
-		sc.mu.Lock()
-		sc.status.RemovedItems += len(staleIDs)
-		sc.mu.Unlock()
-	}
+	sc.pruneScoped(existing, seenIDs, delta)
 
 	for _, ser := range seriesToEnrich {
 		if ctx.Err() != nil {
-			return addedTitles, ctx.Err()
+			return delta, ctx.Err()
 		}
 		sc.setPhase("metadata: " + ser.Name)
-		meta, err := sc.fetcher.FetchSeries(ctx, ser.Name, lib.IsAnime)
-		if err != nil {
-			log.Printf("[metadata] %s: %v", ser.Name, err)
-			ser.MetadataFetched = true
-			_ = sc.store.UpsertItem(ser)
-			continue
-		}
-
-		if meta.Overview != "" {
-			ser.Overview = meta.Overview
-		}
-		if meta.OriginalName != "" {
-			ser.OriginalTitle = meta.OriginalName
-		}
-		if meta.Year > 0 {
-			ser.Year = meta.Year
-		}
-		if meta.PremiereDate != "" {
-			ser.PremiereDate = meta.PremiereDate
-		}
-		if len(meta.Genres) > 0 {
-			ser.Genres = meta.Genres
-		}
-		if len(meta.Studios) > 0 {
-			ser.Studios = meta.Studios
-		}
-		if len(meta.People) > 0 {
-			ser.People = meta.People
-		}
-		if meta.Rating > 0 {
-			ser.Rating = meta.Rating
-		}
-		if meta.Status != "" {
-			ser.Status = meta.Status
-		}
-		if meta.OfficialRating != "" && ser.OfficialRating == "" {
-			ser.OfficialRating = meta.OfficialRating
-		}
-		if len(meta.Tags) > 0 && len(ser.Tags) == 0 {
-			ser.Tags = meta.Tags
-		}
-		for k, v := range meta.ProviderIDs {
-			ser.ProviderIDs[k] = v
-		}
-		if meta.PosterURL != "" && (forceMetadata || ser.PrimaryImageTag == "") {
-			if tag, bh, err := sc.fetcher.CacheImage(ctx, ser.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
-				ser.PrimaryImageTag = tag
-				if bh != "" {
-					ser.PrimaryBlurHash = bh
-				}
-			}
-		}
-		if meta.BackdropURL != "" && (forceMetadata || ser.BackdropImageTag == "") {
-			if tag, bh, err := sc.fetcher.CacheImage(ctx, ser.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
-				ser.BackdropImageTag = tag
-				if bh != "" {
-					ser.BackdropBlurHash = bh
-				}
-			}
-		}
-		ser.MetadataFetched = true
-		_ = sc.store.UpsertItem(ser)
-		sc.propagateParentalRating(ser)
-
-		// Persist upcoming scheduled episodes for /Shows/Upcoming calendar (zero extra API calls!)
-		if len(meta.Upcoming) > 0 {
-			_ = sc.store.ReplaceUpcomingForSeries(ser.ID, ser.Name, meta.Upcoming)
-		}
-
-		// Store lazy Season poster URLs for distinct per-season art on demand
-		if len(meta.SeasonPosters) > 0 {
-			seas, _, err := sc.store.QueryItems(store.ItemFilter{
-				SeriesID:     ser.ID,
-				IncludeKinds: []string{"Season"},
-				Limit:        100,
-			})
-			if err == nil {
-				for _, sea := range seas {
-					if pu := meta.SeasonPosters[sea.SeasonNum]; pu != "" && sea.ThumbURL == "" {
-						sea.ThumbURL = pu
-						_ = sc.store.UpsertItem(sea)
-					}
-				}
-			}
-		}
-
-		// Store episode titles, synopses, airdates, AND lazy thumbnail URLs (zero upfront download!).
-		// Page in blocks of 500 so 1000+ episode anime/long-runners get full metadata.
-		if len(meta.Episodes) > 0 {
-			const episodePageSize = 500
-			offset := 0
-			for {
-				eps, total, err := sc.store.QueryItems(store.ItemFilter{
-					SeriesID:     ser.ID,
-					IncludeKinds: []string{"Episode"},
-					StartIndex:   offset,
-					Limit:        episodePageSize,
-				})
-				if err != nil || len(eps) == 0 {
-					break
-				}
-				for _, ep := range eps {
-					key := fmt.Sprintf("S%dE%d", ep.SeasonNum, ep.EpisodeNum)
-					em, ok := meta.Episodes[key]
-					if !ok {
-						continue
-					}
-					changed := false
-					if em.Title != "" && (strings.HasPrefix(ep.Name, "Episode ") || ep.Name == "") {
-						ep.Name = em.Title
-						changed = true
-					}
-					if em.Overview != "" && ep.Overview == "" {
-						ep.Overview = em.Overview
-						changed = true
-					}
-					if em.PremiereDate != "" && ep.PremiereDate == "" {
-						ep.PremiereDate = em.PremiereDate
-						changed = true
-					}
-					if em.RuntimeMin > 0 && ep.RuntimeTicks == 0 {
-						ep.RuntimeTicks = int64(em.RuntimeMin) * 60 * 10_000_000
-						changed = true
-					}
-					if em.ThumbURL != "" && ep.ThumbURL == "" {
-						ep.ThumbURL = em.ThumbURL
-						changed = true
-					}
-					if changed {
-						ep.MetadataFetched = true
-						_ = sc.store.UpsertItem(ep)
-					}
-				}
-				offset += len(eps)
-				if offset >= total || len(eps) < episodePageSize {
-					break
-				}
-			}
-		}
-
-		sc.mu.Lock()
-		sc.status.MetadataFetched++
-		sc.mu.Unlock()
+		sc.applySeriesMetadata(ctx, lib, ser, forceMetadata)
+		delta.markUpdated(ser.ID)
 	}
 
-	return addedTitles, nil
+	return delta, nil
 }
 
-func (sc *Scanner) scanMoviesLibrary(ctx context.Context, lib store.Library, forceMetadata, forceReprobe bool) ([]string, error) {
-	var addedTitles []string
+// scanShowFolder lists one show folder and scans it. A listing failure keeps the
+// whole subtree: a NAS/WebDAV timeout must not look like "the show was deleted
+// from disk", or the prune below cascades into the user_data of every episode.
+func (sc *Scanner) scanShowFolder(ctx context.Context, lib store.Library, showDir storage.Entry, existing map[string]*store.Item, seenIDs map[string]bool, forceMetadata, forceReprobe bool) showScanOutcome {
+	seriesID := store.DeterministicID("series:" + lib.Prefix + "/" + showDir.Name)
+	children, err := sc.dav.ListDir(ctx, showDir.RelPath)
+	if err != nil {
+		log.Printf("[scanner] skip %s: %v", showDir.RelPath, err)
+		preserveSeriesItems(existing, seenIDs, seriesID)
+		return showScanOutcome{delta: &scanDelta{}}
+	}
+	return sc.scanShowFolderChildren(ctx, lib, showDir, children, existing, seenIDs, forceMetadata, forceReprobe)
+}
+
+// scanShowFolderChildren scans exactly one show folder from an already fetched
+// listing: its seasons, episodes, multi-versions, extras, local art/NFO and
+// sidecar metadata. Every path it lists lives under showDir, so scanning one
+// series never reads a sibling show.
+func (sc *Scanner) scanShowFolderChildren(ctx context.Context, lib store.Library, showDir storage.Entry, children []storage.Entry, existing map[string]*store.Item, seenIDs map[string]bool, forceMetadata, forceReprobe bool) showScanOutcome {
+	out := showScanOutcome{delta: &scanDelta{}}
+
+	seriesKey := lib.Prefix + "/" + showDir.Name
+	seriesID := store.DeterministicID("series:" + seriesKey)
+
+	var videos []discoveredVideo
+	var rootFiles []storage.Entry
+	var rootSubs []storage.Entry
+	var localArt localFolderAssets
+	var extras []discoveredExtra
+
+	for _, ch := range children {
+		if ch.IsDir {
+			// Trailers/Featurettes/... hang off the Series, never off a Season, so they
+			// are collected before season parsing. Specials/OVA/Extras deliberately stay
+			// out of this set: for a show they still map to Season 0.
+			if kind, ok := seriesExtraFolderKind(ch.Name); ok {
+				found, ferr := sc.discoverFolderExtras(ctx, ch, kind)
+				if ferr != nil {
+					preserveUnderFolder(existing, seenIDs, ch.RelPath)
+					continue
+				}
+				extras = append(extras, found...)
+				continue
+			}
+			if isThemeMusicFolder(ch.Name) {
+				found, ferr := sc.discoverThemeFolder(ctx, ch)
+				if ferr != nil {
+					preserveUnderFolder(existing, seenIDs, ch.RelPath)
+					continue
+				}
+				extras = append(extras, found...)
+				continue
+			}
+			sNum, ok := probe.ParseSeasonFolder(ch.Name)
+			if !ok {
+				sNum = 1
+			}
+			subEntries, err := sc.dav.ListDir(ctx, ch.RelPath)
+			if err != nil {
+				// Keep the season and its episodes: an unreadable folder is not
+				// an empty folder.
+				log.Printf("[scanner] skip %s: %v", ch.RelPath, err)
+				seasonID := store.DeterministicID(fmt.Sprintf("season:%s:S%d", seriesKey, sNum))
+				seenIDs[seriesID] = true
+				seenIDs[seasonID] = true
+				prefix := ch.RelPath + "/"
+				for id, it := range existing {
+					if it.SeriesID != seriesID && it.ID != seriesID && it.ParentID != seriesID {
+						continue
+					}
+					if it.SeasonNum == sNum || it.ParentID == seasonID || it.ID == seasonID || strings.HasPrefix(it.RelPath, prefix) {
+						seenIDs[id] = true
+					}
+				}
+				continue
+			}
+			var dirSubs []storage.Entry
+			for _, se := range subEntries {
+				if !se.IsDir {
+					if _, ok := probe.SubtitleCodec(se.Name); ok {
+						dirSubs = append(dirSubs, se)
+					}
+				}
+			}
+			for _, se := range subEntries {
+				if se.IsDir {
+					continue
+				}
+				if probe.IsVideoFile(se.Name) {
+					if isInlineTrailerName(se.Name) {
+						extras = append(extras, discoveredExtra{kind: "Trailer", entry: se})
+					} else {
+						videos = append(videos, discoveredVideo{entry: se, seasonNum: sNum, subs: dirSubs})
+					}
+					continue
+				}
+				classifySeasonFolderAsset(se, sNum, &localArt)
+			}
+		} else {
+			classifyLocalAsset(ch, &localArt)
+			switch {
+			case isThemeSongName(ch.Name):
+				extras = append(extras, discoveredExtra{kind: "ThemeSong", entry: ch})
+			case probe.IsVideoFile(ch.Name):
+				if isInlineTrailerName(ch.Name) {
+					extras = append(extras, discoveredExtra{kind: "Trailer", entry: ch})
+				} else {
+					rootFiles = append(rootFiles, ch)
+				}
+			default:
+				if _, ok := probe.SubtitleCodec(ch.Name); ok {
+					rootSubs = append(rootSubs, ch)
+				}
+			}
+		}
+	}
+	for _, rf := range rootFiles {
+		videos = append(videos, discoveredVideo{entry: rf, seasonNum: 1, subs: rootSubs})
+	}
+
+	if len(videos) == 0 {
+		return out
+	}
+
+	seenIDs[seriesID] = true
+	serItem := existing[seriesID]
+	seriesExisted := serItem != nil
+	seriesHadNewEp := false
+	if serItem == nil {
+		serItem = &store.Item{
+			ID:          seriesID,
+			LibraryID:   lib.ID,
+			ParentID:    lib.ID,
+			Kind:        "Series",
+			Name:        showDir.Name,
+			SortName:    store.SortName(showDir.Name),
+			RelPath:     showDir.RelPath,
+			ProviderIDs: map[string]string{},
+			CreatedAt:   unixOrNow(showDir.ModTime),
+		}
+		if err := sc.store.UpsertItem(serItem); err != nil {
+			log.Printf("[scanner] upsert series %s: %v", showDir.Name, err)
+			return out
+		}
+		out.delta.markAdded(seriesID)
+	}
+	out.series = serItem
+
+	// Videos sharing (season, episode, episode-range) are the same episode in
+	// different cuts/qualities: the largest file stays the playable Episode and the
+	// rest become MediaVersions, exactly like multi-version movie folders.
+	seasonsSeen := map[int]string{}
+	for _, g := range groupEpisodeVideos(videos) {
+		if ctx.Err() != nil {
+			out.err = ctx.Err()
+			return out
+		}
+		sNum := g.seasonNum
+		seasonID, ok := seasonsSeen[sNum]
+		if !ok {
+			seasonID = sc.ensureSeason(ctx, lib, seriesKey, seriesID, sNum, g.files[0], existing, localArt, forceMetadata, out.delta)
+			seasonsSeen[sNum] = seasonID
+		}
+		seenIDs[seasonID] = true
+
+		epID := store.DeterministicID("episode:" + g.files[0].entry.RelPath)
+		seenIDs[epID] = true
+
+		if sc.saveEpisode(ctx, lib, seriesID, seasonID, g, existing, localArt, forceMetadata, forceReprobe, out.delta) {
+			seriesHadNewEp = true
+			out.newEpisodes++
+			out.delta.addedTitles = append(out.delta.addedTitles, fmt.Sprintf("%s S%02dE%02d", showDir.Name, sNum, g.episode))
+		}
+	}
+
+	sc.persistLocalExtras(ctx, lib, seriesID, seriesID, extras, existing, seenIDs, forceReprobe, out.delta)
+
+	// Apply local custom folder art & tvshow.nfo overrides immediately if present!
+	sc.applyLocalFolderAssets(ctx, serItem, localArt, forceMetadata)
+	// tvshow.nfo carries <mpaa>; hand it to the seasons and episodes already
+	// cached so the parental cap gates them.
+	sc.propagateParentalRating(serItem)
+
+	// A newly discovered episode must bubble its Series to the front of Latest /
+	// DateLastContentAdded, so bump the Series updated_at (UpsertItem stamps it).
+	if seriesHadNewEp && seriesExisted {
+		_ = sc.store.UpsertItem(serItem)
+		out.delta.markUpdated(seriesID)
+	}
+
+	out.enrich = forceMetadata || !serItem.MetadataFetched || serItem.PrimaryImageTag == ""
+	return out
+}
+
+// episodeGroup is one playable episode plus every alternate cut/quality of it.
+type episodeGroup struct {
+	seasonNum  int
+	episode    int
+	episodeEnd int
+	files      []discoveredVideo
+}
+
+// groupEpisodeVideos collapses videos sharing (season, episode, episode-range) and
+// sorts the groups into natural season/episode order.
+func groupEpisodeVideos(videos []discoveredVideo) []*episodeGroup {
+	var groups []*episodeGroup
+	groupByKey := make(map[string]*episodeGroup)
+	for _, dv := range videos {
+		epInfo := probe.ParseEpisodeFilename(dv.entry.Name, dv.seasonNum)
+		sNum := epInfo.Season
+		if sNum < 0 {
+			sNum = 1
+		}
+		// Unnumbered videos (specials/OVAs with no SxxExx) are keyed by path so
+		// several distinct unnumbered specials never collapse into one episode.
+		key := fmt.Sprintf("u|%d|%s", sNum, dv.entry.RelPath)
+		if epInfo.Episode > 0 {
+			key = fmt.Sprintf("e|%d|%d|%d", sNum, epInfo.Episode, epInfo.EpisodeEnd)
+		}
+		g, ok := groupByKey[key]
+		if !ok {
+			g = &episodeGroup{seasonNum: sNum, episode: epInfo.Episode, episodeEnd: epInfo.EpisodeEnd}
+			groupByKey[key] = g
+			groups = append(groups, g)
+		}
+		g.files = append(g.files, dv)
+	}
+	for _, g := range groups {
+		sort.Slice(g.files, func(i, j int) bool {
+			if g.files[i].entry.Size != g.files[j].entry.Size {
+				return g.files[i].entry.Size > g.files[j].entry.Size
+			}
+			return g.files[i].entry.RelPath < g.files[j].entry.RelPath
+		})
+	}
+	sort.Slice(groups, func(i, j int) bool {
+		a, b := groups[i], groups[j]
+		if a.seasonNum != b.seasonNum {
+			return a.seasonNum < b.seasonNum
+		}
+		if a.episode != b.episode {
+			return a.episode < b.episode
+		}
+		if a.episodeEnd != b.episodeEnd {
+			return a.episodeEnd < b.episodeEnd
+		}
+		return a.files[0].entry.RelPath < b.files[0].entry.RelPath
+	})
+	return groups
+}
+
+// ensureSeason upserts the Season row for sNum when it is missing and applies any
+// locally stored season poster, returning the season ID.
+func (sc *Scanner) ensureSeason(ctx context.Context, lib store.Library, seriesKey, seriesID string, sNum int, primary discoveredVideo, existing map[string]*store.Item, art localFolderAssets, forceMetadata bool, delta *scanDelta) string {
+	seasonID := store.DeterministicID(fmt.Sprintf("season:%s:S%d", seriesKey, sNum))
+	seaItem := existing[seasonID]
+	if seaItem == nil {
+		seasonName := fmt.Sprintf("Season %d", sNum)
+		if sNum == 0 {
+			seasonName = "Specials"
+		}
+		seaItem = &store.Item{
+			ID:          seasonID,
+			LibraryID:   lib.ID,
+			ParentID:    seriesID,
+			SeriesID:    seriesID,
+			Kind:        "Season",
+			Name:        seasonName,
+			SortName:    fmt.Sprintf("season %03d", sNum),
+			SeasonNum:   sNum,
+			ProviderIDs: map[string]string{},
+			CreatedAt:   unixOrNow(primary.entry.ModTime),
+		}
+		if err := sc.store.UpsertItem(seaItem); err == nil {
+			delta.markAdded(seasonID)
+		}
+	}
+	sc.applyLocalSeasonPoster(ctx, seaItem, sNum, art, forceMetadata)
+	return seasonID
+}
+
+// saveEpisode stores one episode group, probing only when the file changed or a
+// re-probe was requested, and reports whether the row is brand new.
+func (sc *Scanner) saveEpisode(ctx context.Context, lib store.Library, seriesID, seasonID string, g *episodeGroup, existing map[string]*store.Item, art localFolderAssets, forceMetadata, forceReprobe bool, delta *scanDelta) bool {
+	sNum := g.seasonNum
+	primary := g.files[0]
+	others := g.files[1:]
+
+	epID := store.DeterministicID("episode:" + primary.entry.RelPath)
+
+	sc.mu.Lock()
+	sc.status.ScannedFiles += 1 + len(others)
+	sc.mu.Unlock()
+
+	mtime := primary.entry.ModTime.Unix()
+	prev := existing[epID]
+	needsProbe := forceReprobe || prev == nil || !prev.Probed || prev.SizeBytes != primary.entry.Size ||
+		(mtime > 0 && prev.MtimeUnix != mtime) || versionsDiffer(prev, others)
+
+	isNew := prev == nil
+	epItem := prev
+	if epItem == nil {
+		epInfo := probe.ParseEpisodeFilename(primary.entry.Name, primary.seasonNum)
+		epItem = &store.Item{
+			ID:            epID,
+			LibraryID:     lib.ID,
+			ParentID:      seasonID,
+			SeriesID:      seriesID,
+			SeasonID:      seasonID,
+			Kind:          "Episode",
+			Name:          epInfo.Title,
+			SortName:      fmt.Sprintf("s%02de%04d", sNum, g.episode),
+			RelPath:       primary.entry.RelPath,
+			SizeBytes:     primary.entry.Size,
+			MtimeUnix:     mtime,
+			SeasonNum:     sNum,
+			EpisodeNum:    g.episode,
+			EpisodeEndNum: g.episodeEnd,
+			Container:     strings.ToLower(strings.TrimPrefix(path.Ext(primary.entry.Name), ".")),
+			ProviderIDs:   map[string]string{},
+			CreatedAt:     unixOrNow(primary.entry.ModTime),
+		}
+	} else {
+		epItem.SizeBytes = primary.entry.Size
+		epItem.MtimeUnix = mtime
+		epItem.SeasonID = seasonID
+		epItem.ParentID = seasonID
+		epItem.SeasonNum = sNum
+		epItem.EpisodeNum = g.episode
+		epItem.EpisodeEndNum = g.episodeEnd
+	}
+
+	if needsProbe {
+		res, err := probe.Probe(ctx, sc.dav, primary.entry.RelPath, primary.entry.Size)
+		if err != nil {
+			log.Printf("[probe] %s: %v", primary.entry.RelPath, err)
+			epItem.Probed = true
+		} else {
+			epItem.Probed = true
+			if res.Container != "" {
+				epItem.Container = res.Container
+			}
+			if res.RuntimeTicks > 0 {
+				epItem.RuntimeTicks = res.RuntimeTicks
+			}
+			if len(res.Chapters) > 0 {
+				epItem.Chapters = res.Chapters
+			}
+			if len(res.Segments) > 0 {
+				epItem.Segments = res.Segments
+				epItem.SegmentsFetched = true
+			}
+			streams := attachSidecarSubs(primary.entry.Name, primary.subs, res.Streams)
+			_ = sc.store.UpsertItem(epItem)
+			_ = sc.store.ReplaceMediaStreams(epItem.ID, streams)
+		}
+
+		var versions []store.MediaVersion
+		for _, alt := range others {
+			mv := store.MediaVersion{
+				ID:        store.DeterministicID("version:" + alt.entry.RelPath),
+				Name:      strings.TrimSuffix(alt.entry.Name, path.Ext(alt.entry.Name)),
+				RelPath:   alt.entry.RelPath,
+				SizeBytes: alt.entry.Size,
+				MtimeUnix: alt.entry.ModTime.Unix(),
+				Container: strings.ToLower(strings.TrimPrefix(path.Ext(alt.entry.Name), ".")),
+			}
+			if vres, verr := probe.Probe(ctx, sc.dav, alt.entry.RelPath, alt.entry.Size); verr == nil && vres != nil {
+				if vres.Container != "" {
+					mv.Container = vres.Container
+				}
+				mv.RuntimeTicks = vres.RuntimeTicks
+				mv.Streams = attachSidecarSubs(alt.entry.Name, alt.subs, vres.Streams)
+			}
+			versions = append(versions, mv)
+		}
+		epItem.Versions = versions
+		sc.mu.Lock()
+		sc.status.ProbedFiles += 1 + len(others)
+		sc.mu.Unlock()
+
+		if isNew {
+			delta.markAdded(epID)
+		} else {
+			delta.markUpdated(epID)
+		}
+	}
+	// Local <stem>.nfo and <stem>-thumb.jpg sidecars win over remote metadata.
+	sc.applyLocalEpisodeSidecars(ctx, epItem, primary.entry.Name, art, forceMetadata)
+	_ = sc.store.UpsertItem(epItem)
+	return isNew
+}
+
+// applySeriesMetadata fetches a show's remote metadata plus its season poster URLs,
+// episode titles/synopses/thumbnails and upcoming schedule. A failed lookup still
+// stamps MetadataFetched so the next scan does not retry the same dead name.
+func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, ser *store.Item, forceMetadata bool) {
+	meta, err := sc.fetcher.FetchSeries(ctx, ser.Name, lib.IsAnime)
+	if err != nil {
+		log.Printf("[metadata] %s: %v", ser.Name, err)
+		ser.MetadataFetched = true
+		_ = sc.store.UpsertItem(ser)
+		return
+	}
+
+	if meta.Overview != "" {
+		ser.Overview = meta.Overview
+	}
+	if meta.OriginalName != "" {
+		ser.OriginalTitle = meta.OriginalName
+	}
+	if meta.Year > 0 {
+		ser.Year = meta.Year
+	}
+	if meta.PremiereDate != "" {
+		ser.PremiereDate = meta.PremiereDate
+	}
+	if len(meta.Genres) > 0 {
+		ser.Genres = meta.Genres
+	}
+	if len(meta.Studios) > 0 {
+		ser.Studios = meta.Studios
+	}
+	if len(meta.People) > 0 {
+		ser.People = meta.People
+	}
+	if meta.Rating > 0 {
+		ser.Rating = meta.Rating
+	}
+	if meta.Status != "" {
+		ser.Status = meta.Status
+	}
+	if meta.OfficialRating != "" && ser.OfficialRating == "" {
+		ser.OfficialRating = meta.OfficialRating
+	}
+	if len(meta.Tags) > 0 && len(ser.Tags) == 0 {
+		ser.Tags = meta.Tags
+	}
+	for k, v := range meta.ProviderIDs {
+		ser.ProviderIDs[k] = v
+	}
+	if meta.PosterURL != "" && (forceMetadata || ser.PrimaryImageTag == "") {
+		if tag, bh, err := sc.fetcher.CacheImage(ctx, ser.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
+			ser.PrimaryImageTag = tag
+			if bh != "" {
+				ser.PrimaryBlurHash = bh
+			}
+		}
+	}
+	if meta.BackdropURL != "" && (forceMetadata || ser.BackdropImageTag == "") {
+		if tag, bh, err := sc.fetcher.CacheImage(ctx, ser.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
+			ser.BackdropImageTag = tag
+			if bh != "" {
+				ser.BackdropBlurHash = bh
+			}
+		}
+	}
+	ser.MetadataFetched = true
+	_ = sc.store.UpsertItem(ser)
+	sc.propagateParentalRating(ser)
+
+	// Persist upcoming scheduled episodes for /Shows/Upcoming calendar (zero extra API calls!)
+	if len(meta.Upcoming) > 0 {
+		_ = sc.store.ReplaceUpcomingForSeries(ser.ID, ser.Name, meta.Upcoming)
+	}
+
+	// Store lazy Season poster URLs for distinct per-season art on demand
+	if len(meta.SeasonPosters) > 0 {
+		seas, _, err := sc.store.QueryItems(store.ItemFilter{
+			SeriesID:     ser.ID,
+			IncludeKinds: []string{"Season"},
+			Limit:        100,
+		})
+		if err == nil {
+			for _, sea := range seas {
+				if pu := meta.SeasonPosters[sea.SeasonNum]; pu != "" && sea.ThumbURL == "" {
+					sea.ThumbURL = pu
+					_ = sc.store.UpsertItem(sea)
+				}
+			}
+		}
+	}
+
+	// Store episode titles, synopses, airdates, AND lazy thumbnail URLs (zero upfront download!).
+	// Page in blocks of 500 so 1000+ episode anime/long-runners get full metadata.
+	if len(meta.Episodes) > 0 {
+		const episodePageSize = 500
+		offset := 0
+		for {
+			eps, total, err := sc.store.QueryItems(store.ItemFilter{
+				SeriesID:     ser.ID,
+				IncludeKinds: []string{"Episode"},
+				StartIndex:   offset,
+				Limit:        episodePageSize,
+			})
+			if err != nil || len(eps) == 0 {
+				break
+			}
+			for _, ep := range eps {
+				key := fmt.Sprintf("S%dE%d", ep.SeasonNum, ep.EpisodeNum)
+				em, ok := meta.Episodes[key]
+				if !ok {
+					continue
+				}
+				changed := false
+				if em.Title != "" && (strings.HasPrefix(ep.Name, "Episode ") || ep.Name == "") {
+					ep.Name = em.Title
+					changed = true
+				}
+				if em.Overview != "" && ep.Overview == "" {
+					ep.Overview = em.Overview
+					changed = true
+				}
+				if em.PremiereDate != "" && ep.PremiereDate == "" {
+					ep.PremiereDate = em.PremiereDate
+					changed = true
+				}
+				if em.RuntimeMin > 0 && ep.RuntimeTicks == 0 {
+					ep.RuntimeTicks = int64(em.RuntimeMin) * 60 * 10_000_000
+					changed = true
+				}
+				if em.ThumbURL != "" && ep.ThumbURL == "" {
+					ep.ThumbURL = em.ThumbURL
+					changed = true
+				}
+				if changed {
+					ep.MetadataFetched = true
+					_ = sc.store.UpsertItem(ep)
+				}
+			}
+			offset += len(eps)
+			if offset >= total || len(eps) < episodePageSize {
+				break
+			}
+		}
+	}
+
+	sc.mu.Lock()
+	sc.status.MetadataFetched++
+	sc.mu.Unlock()
+}
+
+// movieCandidate is one movie folder (or loose movie file) whose videos,
+// multi-versions, extras and local assets are ready to be stored.
+type movieCandidate struct {
+	primary     storage.Entry
+	extras      []storage.Entry // Multi-version grouping
+	localExtras []discoveredExtra
+	folderName  string
+	subs        []storage.Entry
+	nfoPath     string
+	localArt    localFolderAssets
+}
+
+func (sc *Scanner) scanMoviesLibrary(ctx context.Context, lib store.Library, forceMetadata, forceReprobe bool) (*scanDelta, error) {
+	delta := &scanDelta{}
 	existing, err := sc.store.ListItemsByLibrary(lib.ID)
 	if err != nil {
 		return nil, err
@@ -782,19 +956,8 @@ func (sc *Scanner) scanMoviesLibrary(ctx context.Context, lib store.Library, for
 	// watch-history row with it.
 	if len(entries) == 0 && len(existing) > 0 {
 		log.Printf("[scanner] refusing to prune %d existing items in %s: storage root returned 0 entries", len(existing), lib.Prefix)
-		return addedTitles, nil
+		return delta, nil
 	}
-
-	type movieCandidate struct {
-		primary     storage.Entry
-		extras      []storage.Entry // Multi-version grouping
-		localExtras []discoveredExtra
-		folderName  string
-		subs        []storage.Entry
-		nfoPath     string
-		localArt    localFolderAssets
-	}
-	var cands []movieCandidate
 
 	var rootSubs []storage.Entry
 	for _, e := range entries {
@@ -805,78 +968,19 @@ func (sc *Scanner) scanMoviesLibrary(ctx context.Context, lib store.Library, for
 		}
 	}
 
+	var cands []movieCandidate
 	for _, e := range entries {
 		if e.IsDir {
-			subEntries, err := sc.dav.ListDir(ctx, e.RelPath)
-			if err != nil {
-				// Transient failure, not a removal: keep the movie row and every
-				// extra filed under this folder so the prune cannot cascade into
-				// user_data.
-				log.Printf("[scanner] skip %s: %v", e.RelPath, err)
-				preserveUnderFolder(existing, seenIDs, e.RelPath)
+			mc, berr := sc.buildMovieCandidate(ctx, e, existing, seenIDs)
+			if berr != nil {
 				continue
 			}
-			var subs []storage.Entry
-			var nfoPath string
-			var vids []storage.Entry
-			var lArt localFolderAssets
-			var lExtras []discoveredExtra
-			for _, se := range subEntries {
-				if se.IsDir {
-					if kind, ok := movieExtraFolderKind(se.Name); ok {
-						found, ferr := sc.discoverFolderExtras(ctx, se, kind)
-						if ferr != nil {
-							preserveUnderFolder(existing, seenIDs, se.RelPath)
-							continue
-						}
-						lExtras = append(lExtras, found...)
-					} else if isThemeMusicFolder(se.Name) {
-						found, ferr := sc.discoverThemeFolder(ctx, se)
-						if ferr != nil {
-							preserveUnderFolder(existing, seenIDs, se.RelPath)
-							continue
-						}
-						lExtras = append(lExtras, found...)
-					}
-					continue
-				}
-				classifyLocalAsset(se, &lArt)
-				switch {
-				case isThemeSongName(se.Name):
-					lExtras = append(lExtras, discoveredExtra{kind: "ThemeSong", entry: se})
-				case probe.IsVideoFile(se.Name):
-					// "Dune (2021)-trailer.mkv" is a trailer, never an alternate movie version.
-					if isInlineTrailerName(se.Name) {
-						lExtras = append(lExtras, discoveredExtra{kind: "Trailer", entry: se})
-					} else {
-						vids = append(vids, se)
-					}
-				default:
-					if _, ok := probe.SubtitleCodec(se.Name); ok {
-						subs = append(subs, se)
-					} else if strings.EqualFold(path.Ext(se.Name), ".nfo") {
-						nfoPath = se.RelPath
-					}
-				}
+			if mc != nil {
+				cands = append(cands, *mc)
 			}
-			if len(vids) > 0 {
-				// Largest file becomes primary; additional files become grouped MediaSources
-				for i := 1; i < len(vids); i++ {
-					for j := i; j > 0 && vids[j].Size > vids[j-1].Size; j-- {
-						vids[j], vids[j-1] = vids[j-1], vids[j]
-					}
-				}
-				cands = append(cands, movieCandidate{
-					primary:     vids[0],
-					extras:      vids[1:],
-					localExtras: lExtras,
-					folderName:  e.Name,
-					subs:        subs,
-					nfoPath:     nfoPath,
-					localArt:    lArt,
-				})
-			}
-		} else if probe.IsVideoFile(e.Name) {
+			continue
+		}
+		if probe.IsVideoFile(e.Name) {
 			if isInlineTrailerName(e.Name) {
 				continue
 			}
@@ -884,193 +988,278 @@ func (sc *Scanner) scanMoviesLibrary(ctx context.Context, lib store.Library, for
 		}
 	}
 
-	for _, mc := range cands {
+	for i := range cands {
 		if ctx.Err() != nil {
-			return addedTitles, ctx.Err()
+			return delta, ctx.Err()
 		}
-		id := store.DeterministicID("movie:" + mc.primary.RelPath)
-		seenIDs[id] = true
+		sc.persistMovie(ctx, lib, &cands[i], existing, seenIDs, forceMetadata, forceReprobe, delta)
+	}
+
+	sc.pruneScoped(existing, seenIDs, delta)
+	return delta, nil
+}
+
+// buildMovieCandidate lists one movie folder and groups its video files, extras,
+// subtitles, .nfo and local artwork. A nil candidate with a nil error means the
+// folder holds no playable video; a listing failure keeps the stored rows.
+func (sc *Scanner) buildMovieCandidate(ctx context.Context, dir storage.Entry, existing map[string]*store.Item, seenIDs map[string]bool) (*movieCandidate, error) {
+	subEntries, err := sc.dav.ListDir(ctx, dir.RelPath)
+	if err != nil {
+		// Transient failure, not a removal: keep the movie row and every
+		// extra filed under this folder so the prune cannot cascade into
+		// user_data.
+		log.Printf("[scanner] skip %s: %v", dir.RelPath, err)
+		preserveUnderFolder(existing, seenIDs, dir.RelPath)
+		return nil, err
+	}
+	return sc.buildMovieCandidateFrom(ctx, dir, subEntries, existing, seenIDs), nil
+}
+
+// buildMovieCandidateFrom groups an already fetched movie folder listing.
+func (sc *Scanner) buildMovieCandidateFrom(ctx context.Context, dir storage.Entry, subEntries []storage.Entry, existing map[string]*store.Item, seenIDs map[string]bool) *movieCandidate {
+	var subs []storage.Entry
+	var nfoPath string
+	var vids []storage.Entry
+	var lArt localFolderAssets
+	var lExtras []discoveredExtra
+	for _, se := range subEntries {
+		if se.IsDir {
+			if kind, ok := movieExtraFolderKind(se.Name); ok {
+				found, ferr := sc.discoverFolderExtras(ctx, se, kind)
+				if ferr != nil {
+					preserveUnderFolder(existing, seenIDs, se.RelPath)
+					continue
+				}
+				lExtras = append(lExtras, found...)
+			} else if isThemeMusicFolder(se.Name) {
+				found, ferr := sc.discoverThemeFolder(ctx, se)
+				if ferr != nil {
+					preserveUnderFolder(existing, seenIDs, se.RelPath)
+					continue
+				}
+				lExtras = append(lExtras, found...)
+			}
+			continue
+		}
+		classifyLocalAsset(se, &lArt)
+		switch {
+		case isThemeSongName(se.Name):
+			lExtras = append(lExtras, discoveredExtra{kind: "ThemeSong", entry: se})
+		case probe.IsVideoFile(se.Name):
+			// "Dune (2021)-trailer.mkv" is a trailer, never an alternate movie version.
+			if isInlineTrailerName(se.Name) {
+				lExtras = append(lExtras, discoveredExtra{kind: "Trailer", entry: se})
+			} else {
+				vids = append(vids, se)
+			}
+		default:
+			if _, ok := probe.SubtitleCodec(se.Name); ok {
+				subs = append(subs, se)
+			} else if strings.EqualFold(path.Ext(se.Name), ".nfo") {
+				nfoPath = se.RelPath
+			}
+		}
+	}
+	if len(vids) == 0 {
+		return nil
+	}
+	// Largest file becomes primary; additional files become grouped MediaSources
+	for i := 1; i < len(vids); i++ {
+		for j := i; j > 0 && vids[j].Size > vids[j-1].Size; j-- {
+			vids[j], vids[j-1] = vids[j-1], vids[j]
+		}
+	}
+	return &movieCandidate{
+		primary:     vids[0],
+		extras:      vids[1:],
+		localExtras: lExtras,
+		folderName:  dir.Name,
+		subs:        subs,
+		nfoPath:     nfoPath,
+		localArt:    lArt,
+	}
+}
+
+// persistMovie stores one movie together with its versions, extras, local assets
+// and (when needed) remote metadata.
+func (sc *Scanner) persistMovie(ctx context.Context, lib store.Library, mc *movieCandidate, existing map[string]*store.Item, seenIDs map[string]bool, forceMetadata, forceReprobe bool, delta *scanDelta) {
+	id := store.DeterministicID("movie:" + mc.primary.RelPath)
+	seenIDs[id] = true
+
+	sc.mu.Lock()
+	sc.status.ScannedFiles += 1 + len(mc.extras)
+	sc.mu.Unlock()
+
+	title, year := probe.ParseMovieTitleYear(mc.folderName)
+	mtime := mc.primary.ModTime.Unix()
+	prev := existing[id]
+	needsProbe := forceReprobe || prev == nil || !prev.Probed || prev.SizeBytes != mc.primary.Size || (mtime > 0 && prev.MtimeUnix != mtime) || len(prev.Versions) != len(mc.extras)
+
+	it := prev
+	if it == nil {
+		delta.addedTitles = append(delta.addedTitles, title)
+		delta.markAdded(id)
+		it = &store.Item{
+			ID:          id,
+			LibraryID:   lib.ID,
+			ParentID:    lib.ID,
+			Kind:        "Movie",
+			Name:        title,
+			SortName:    store.SortName(title),
+			RelPath:     mc.primary.RelPath,
+			SizeBytes:   mc.primary.Size,
+			MtimeUnix:   mtime,
+			Year:        year,
+			Container:   strings.ToLower(strings.TrimPrefix(path.Ext(mc.primary.Name), ".")),
+			ProviderIDs: map[string]string{},
+			CreatedAt:   unixOrNow(mc.primary.ModTime),
+		}
+	} else {
+		it.SizeBytes = mc.primary.Size
+		it.MtimeUnix = mtime
+	}
+
+	if needsProbe {
+		res, err := probe.Probe(ctx, sc.dav, mc.primary.RelPath, mc.primary.Size)
+		if err != nil {
+			log.Printf("[probe] movie %s: %v", mc.primary.RelPath, err)
+			it.Probed = true
+		} else {
+			it.Probed = true
+			if res.Container != "" {
+				it.Container = res.Container
+			}
+			if res.RuntimeTicks > 0 {
+				it.RuntimeTicks = res.RuntimeTicks
+			}
+			if len(res.Chapters) > 0 {
+				it.Chapters = res.Chapters
+			}
+			if len(res.Segments) > 0 {
+				it.Segments = res.Segments
+				it.SegmentsFetched = true
+			}
+			streams := attachSidecarSubs(mc.primary.Name, mc.subs, res.Streams)
+			_ = sc.store.UpsertItem(it)
+			_ = sc.store.ReplaceMediaStreams(it.ID, streams)
+		}
+
+		var versions []store.MediaVersion
+		for _, ex := range mc.extras {
+			vres, verr := probe.Probe(ctx, sc.dav, ex.RelPath, ex.Size)
+			mv := store.MediaVersion{
+				ID:        store.DeterministicID("version:" + ex.RelPath),
+				Name:      strings.TrimSuffix(ex.Name, path.Ext(ex.Name)),
+				RelPath:   ex.RelPath,
+				SizeBytes: ex.Size,
+				MtimeUnix: ex.ModTime.Unix(),
+				Container: strings.ToLower(strings.TrimPrefix(path.Ext(ex.Name), ".")),
+			}
+			if verr == nil && vres != nil {
+				if vres.Container != "" {
+					mv.Container = vres.Container
+				}
+				mv.RuntimeTicks = vres.RuntimeTicks
+				mv.Streams = attachSidecarSubs(ex.Name, mc.subs, vres.Streams)
+			}
+			versions = append(versions, mv)
+		}
+		it.Versions = versions
 
 		sc.mu.Lock()
-		sc.status.ScannedFiles += 1 + len(mc.extras)
+		sc.status.ProbedFiles += 1 + len(mc.extras)
 		sc.mu.Unlock()
 
-		title, year := probe.ParseMovieTitleYear(mc.folderName)
-		mtime := mc.primary.ModTime.Unix()
-		prev := existing[id]
-		needsProbe := forceReprobe || prev == nil || !prev.Probed || prev.SizeBytes != mc.primary.Size || (mtime > 0 && prev.MtimeUnix != mtime) || len(prev.Versions) != len(mc.extras)
-
-		it := prev
-		if it == nil {
-			addedTitles = append(addedTitles, title)
-			it = &store.Item{
-				ID:          id,
-				LibraryID:   lib.ID,
-				ParentID:    lib.ID,
-				Kind:        "Movie",
-				Name:        title,
-				SortName:    store.SortName(title),
-				RelPath:     mc.primary.RelPath,
-				SizeBytes:   mc.primary.Size,
-				MtimeUnix:   mtime,
-				Year:        year,
-				Container:   strings.ToLower(strings.TrimPrefix(path.Ext(mc.primary.Name), ".")),
-				ProviderIDs: map[string]string{},
-				CreatedAt:   unixOrNow(mc.primary.ModTime),
-			}
-		} else {
-			it.SizeBytes = mc.primary.Size
-			it.MtimeUnix = mtime
+		if prev != nil {
+			delta.markUpdated(id)
 		}
+	}
+	_ = sc.store.UpsertItem(it)
 
-		if needsProbe {
-			res, err := probe.Probe(ctx, sc.dav, mc.primary.RelPath, mc.primary.Size)
-			if err != nil {
-				log.Printf("[probe] movie %s: %v", mc.primary.RelPath, err)
-				it.Probed = true
-			} else {
-				it.Probed = true
-				if res.Container != "" {
-					it.Container = res.Container
-				}
-				if res.RuntimeTicks > 0 {
-					it.RuntimeTicks = res.RuntimeTicks
-				}
-				if len(res.Chapters) > 0 {
-					it.Chapters = res.Chapters
-				}
-				if len(res.Segments) > 0 {
-					it.Segments = res.Segments
-					it.SegmentsFetched = true
-				}
-				streams := attachSidecarSubs(mc.primary.Name, mc.subs, res.Streams)
-				_ = sc.store.UpsertItem(it)
-				_ = sc.store.ReplaceMediaStreams(it.ID, streams)
-			}
+	sc.persistLocalExtras(ctx, lib, it.ID, "", mc.localExtras, existing, seenIDs, forceReprobe, delta)
 
-			var versions []store.MediaVersion
-			for _, ex := range mc.extras {
-				vres, verr := probe.Probe(ctx, sc.dav, ex.RelPath, ex.Size)
-				mv := store.MediaVersion{
-					ID:        store.DeterministicID("version:" + ex.RelPath),
-					Name:      strings.TrimSuffix(ex.Name, path.Ext(ex.Name)),
-					RelPath:   ex.RelPath,
-					SizeBytes: ex.Size,
-					MtimeUnix: ex.ModTime.Unix(),
-					Container: strings.ToLower(strings.TrimPrefix(path.Ext(ex.Name), ".")),
-				}
-				if verr == nil && vres != nil {
-					if vres.Container != "" {
-						mv.Container = vres.Container
-					}
-					mv.RuntimeTicks = vres.RuntimeTicks
-					mv.Streams = attachSidecarSubs(ex.Name, mc.subs, vres.Streams)
-				}
-				versions = append(versions, mv)
-			}
-			it.Versions = versions
+	sc.applyLocalFolderAssets(ctx, it, mc.localArt, forceMetadata)
 
-			sc.mu.Lock()
-			sc.status.ProbedFiles += 1 + len(mc.extras)
-			sc.mu.Unlock()
+	if forceMetadata || !it.MetadataFetched || it.PrimaryImageTag == "" {
+		sc.setPhase("metadata: " + it.Name)
+		var nfoBytes []byte
+		if mc.nfoPath != "" {
+			nfoBytes, _ = sc.dav.ReadSmallFile(ctx, mc.nfoPath, 256*1024)
 		}
-		_ = sc.store.UpsertItem(it)
-
-		sc.persistLocalExtras(ctx, lib, it.ID, "", mc.localExtras, existing, seenIDs, forceReprobe)
-
-		sc.applyLocalFolderAssets(ctx, it, mc.localArt, forceMetadata)
-
-		if forceMetadata || !it.MetadataFetched || it.PrimaryImageTag == "" {
-			sc.setPhase("metadata: " + it.Name)
-			var nfoBytes []byte
-			if mc.nfoPath != "" {
-				nfoBytes, _ = sc.dav.ReadSmallFile(ctx, mc.nfoPath, 256*1024)
-			}
-			meta, err := sc.fetcher.FetchMovie(ctx, it.Name, it.Year, nfoBytes)
-			if err != nil {
-				log.Printf("[metadata] movie %s: %v", it.Name, err)
-				it.MetadataFetched = true
-				_ = sc.store.UpsertItem(it)
-				continue
-			}
-			if meta.Title != "" {
-				it.Name = meta.Title
-				it.SortName = store.SortName(meta.Title)
-			}
-			if meta.OriginalName != "" {
-				it.OriginalTitle = meta.OriginalName
-			}
-			if meta.Overview != "" {
-				it.Overview = meta.Overview
-			}
-			if meta.Tagline != "" {
-				it.Tagline = meta.Tagline
-			}
-			if meta.Year > 0 {
-				it.Year = meta.Year
-			}
-			if meta.PremiereDate != "" {
-				it.PremiereDate = meta.PremiereDate
-			}
-			if len(meta.Genres) > 0 {
-				it.Genres = meta.Genres
-			}
-			if len(meta.Studios) > 0 {
-				it.Studios = meta.Studios
-			}
-			if len(meta.People) > 0 {
-				it.People = meta.People
-			}
-			if meta.OfficialRating != "" {
-				it.OfficialRating = meta.OfficialRating
-			}
-			if len(meta.Tags) > 0 {
-				it.Tags = meta.Tags
-			}
-			if meta.Rating > 0 {
-				it.Rating = meta.Rating
-			}
-			for k, v := range meta.ProviderIDs {
-				it.ProviderIDs[k] = v
-			}
-			if meta.PosterURL != "" && (forceMetadata || it.PrimaryImageTag == "") {
-				if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
-					it.PrimaryImageTag = tag
-					if bh != "" {
-						it.PrimaryBlurHash = bh
-					}
-				}
-			}
-			if meta.BackdropURL != "" && (forceMetadata || it.BackdropImageTag == "") {
-				if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
-					it.BackdropImageTag = tag
-					if bh != "" {
-						it.BackdropBlurHash = bh
-					}
-				}
-			}
+		meta, err := sc.fetcher.FetchMovie(ctx, it.Name, it.Year, nfoBytes)
+		if err != nil {
+			log.Printf("[metadata] movie %s: %v", it.Name, err)
 			it.MetadataFetched = true
 			_ = sc.store.UpsertItem(it)
-
-			sc.mu.Lock()
-			sc.status.MetadataFetched++
-			sc.mu.Unlock()
+			return
 		}
-	}
-
-	var staleIDs []string
-	for id := range existing {
-		if !seenIDs[id] {
-			staleIDs = append(staleIDs, id)
+		if meta.Title != "" {
+			it.Name = meta.Title
+			it.SortName = store.SortName(meta.Title)
 		}
-	}
-	if len(staleIDs) > 0 {
-		_ = sc.store.DeleteItems(staleIDs)
+		if meta.OriginalName != "" {
+			it.OriginalTitle = meta.OriginalName
+		}
+		if meta.Overview != "" {
+			it.Overview = meta.Overview
+		}
+		if meta.Tagline != "" {
+			it.Tagline = meta.Tagline
+		}
+		if meta.Year > 0 {
+			it.Year = meta.Year
+		}
+		if meta.PremiereDate != "" {
+			it.PremiereDate = meta.PremiereDate
+		}
+		if len(meta.Genres) > 0 {
+			it.Genres = meta.Genres
+		}
+		if len(meta.Studios) > 0 {
+			it.Studios = meta.Studios
+		}
+		if len(meta.People) > 0 {
+			it.People = meta.People
+		}
+		if meta.OfficialRating != "" {
+			it.OfficialRating = meta.OfficialRating
+		}
+		if len(meta.Tags) > 0 {
+			it.Tags = meta.Tags
+		}
+		if meta.Rating > 0 {
+			it.Rating = meta.Rating
+		}
+		for k, v := range meta.ProviderIDs {
+			it.ProviderIDs[k] = v
+		}
+		if meta.PosterURL != "" && (forceMetadata || it.PrimaryImageTag == "") {
+			if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
+				it.PrimaryImageTag = tag
+				if bh != "" {
+					it.PrimaryBlurHash = bh
+				}
+			}
+		}
+		if meta.BackdropURL != "" && (forceMetadata || it.BackdropImageTag == "") {
+			if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
+				it.BackdropImageTag = tag
+				if bh != "" {
+					it.BackdropBlurHash = bh
+				}
+			}
+		}
+		it.MetadataFetched = true
+		_ = sc.store.UpsertItem(it)
+
 		sc.mu.Lock()
-		sc.status.RemovedItems += len(staleIDs)
+		sc.status.MetadataFetched++
 		sc.mu.Unlock()
+
+		if prev != nil {
+			delta.markUpdated(id)
+		}
 	}
-	return addedTitles, nil
 }
 
 // discoveredExtra is a local Trailer/Extra/ThemeSong file found next to (or under)
@@ -1231,7 +1420,7 @@ func versionsDiffer(prev *store.Item, others []discoveredVideo) bool {
 // persistLocalExtras stores discovered trailers/extras/theme songs as Item rows under
 // their parent (a Movie or Series) so /Trailers, /SpecialFeatures and theme endpoints
 // can serve them with zero transcode and zero extra network calls.
-func (sc *Scanner) persistLocalExtras(ctx context.Context, lib store.Library, parentID, seriesID string, extras []discoveredExtra, existing map[string]*store.Item, seenIDs map[string]bool, forceReprobe bool) {
+func (sc *Scanner) persistLocalExtras(ctx context.Context, lib store.Library, parentID, seriesID string, extras []discoveredExtra, existing map[string]*store.Item, seenIDs map[string]bool, forceReprobe bool, delta *scanDelta) {
 	for _, ex := range extras {
 		prefix := "extra:"
 		switch ex.kind {
@@ -1252,6 +1441,7 @@ func (sc *Scanner) persistLocalExtras(ctx context.Context, lib store.Library, pa
 		prev := existing[id]
 		it := prev
 		if it == nil {
+			delta.markAdded(id)
 			it = &store.Item{
 				ID:          id,
 				LibraryID:   lib.ID,
@@ -1306,6 +1496,9 @@ func (sc *Scanner) persistLocalExtras(ctx context.Context, lib store.Library, pa
 			sc.mu.Lock()
 			sc.status.ProbedFiles++
 			sc.mu.Unlock()
+			if prev != nil {
+				delta.markUpdated(id)
+			}
 		}
 		_ = sc.store.UpsertItem(it)
 	}
