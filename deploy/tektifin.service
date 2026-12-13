@@ -1,0 +1,33 @@
+[Unit]
+Description=Tektifin Ultra-Lightweight Jellyfin 10.10 Direct-Play Media Server
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tektifin
+Group=tektifin
+ExecStart=/usr/local/bin/tekt serve -config /etc/tektifin/config.yml
+Restart=on-failure
+RestartSec=3
+
+# Aggressive Go runtime & cgroup memory budgets for 1 GB freeVM
+Environment=GOMEMLIMIT=48MiB
+Environment=GOGC=25
+MemoryHigh=96M
+MemoryMax=128M
+
+# Sandboxing & hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/tektifin /etc/tektifin
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

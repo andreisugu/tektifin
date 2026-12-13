@@ -1,0 +1,1225 @@
+package jellyfin
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/andreisugu/tektifin/internal/store"
+)
+
+// --- Collections (BoxSet) ---
+
+func (h *Handler) handleCreateCollection(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	q := r.URL.Query()
+	name := queryAny(q, "name", "Name")
+	ids := splitCSV(queryAny(q, "ids", "Ids"))
+	overview := ""
+	if name == "" {
+		var body struct {
+			Name     string   `json:"Name"`
+			Overview string   `json:"Overview"`
+			Ids      []string `json:"Ids"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&body) == nil {
+			name = body.Name
+			overview = body.Overview
+			if len(body.Ids) > 0 {
+				ids = body.Ids
+			}
+		}
+	}
+	col, err := h.store.CreateCollection(name, overview, ids)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"Id": col.ID})
+}
+
+func (h *Handler) handleListCollections(w http.ResponseWriter, r *http.Request) {
+	cols, _ := h.store.ListCollections()
+	dtos := make([]BaseItemDto, 0, len(cols))
+	for _, c := range cols {
+		dtos = append(dtos, toCollectionDto(c, h.serverID))
+	}
+	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+}
+
+func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, colID string) {
+	u := currentUser(r)
+	if !u.IsAdmin && r.Method != http.MethodGet {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		items, _ := h.store.GetCollectionItems(colID, u.ID)
+		dtos := make([]BaseItemDto, 0, len(items))
+		for _, it := range items {
+			if !h.canAccessItem(u, it) {
+				continue
+			}
+			dtos = append(dtos, toBaseItemDtoForUser(it, h.serverID, false, u, nil))
+		}
+		writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+	case http.MethodPost:
+		ids := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
+		_ = h.store.AddCollectionItems(colID, ids)
+		w.WriteHeader(http.StatusNoContent)
+	case http.MethodDelete:
+		ids := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
+		_ = h.store.RemoveCollectionItems(colID, ids)
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+// --- HideFromResume (Dismiss from Continue Watching without marking played) ---
+
+func (h *Handler) handleHideFromResume(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	hide := !strings.EqualFold(queryAny(r.URL.Query(), "hide", "Hide"), "false")
+	if err := h.store.SetHideFromResume(u.ID, itemID, hide); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if it, err := h.store.GetItem(itemID, u.ID, false); err == nil {
+		h.pushUserDataChanged(u.ID, it.UserData, it.ID, it.Kind)
+		writeJSON(w, http.StatusOK, toUserDataDto(it))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- Self-Service User Password Change ---
+
+func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request, targetUID string) {
+	caller := currentUser(r)
+	targetUID = store.NormalizeID(targetUID)
+	if targetUID != caller.ID && !caller.IsAdmin {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	var body struct {
+		CurrentPw string `json:"CurrentPw"`
+		NewPw     string `json:"NewPw"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	skipCurrent := caller.IsAdmin && targetUID != caller.ID
+	if err := h.store.ChangeOwnPassword(targetUID, body.CurrentPw, body.NewPw, skipCurrent); err != nil {
+		if errors.Is(err, store.ErrAuthFailed) {
+			http.Error(w, "Current password is incorrect", http.StatusUnauthorized)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- Admin User Management (POST /Users/New, DELETE /Users/{uid}, POST /Users/{uid}/Policy) ---
+
+// handleCreateUser provisions an account from Jellyfin's native "add user" wizard.
+func (h *Handler) handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	var body struct {
+		Name     string `json:"Name"`
+		Password string `json:"Password"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	if name == "" {
+		http.Error(w, "name is required", http.StatusBadRequest)
+		return
+	}
+	if len(body.Password) < 4 {
+		http.Error(w, "password must be at least 4 characters", http.StatusBadRequest)
+		return
+	}
+	created, err := h.store.CreateUser(name, body.Password, false, h.cfg.GetDefaultStreamMode())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, http.StatusOK, h.userDto(created))
+}
+
+func (h *Handler) handleDeleteUser(w http.ResponseWriter, r *http.Request, targetUID string) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	// Deleting the calling account would end the admin's own session mid-request,
+	// so Jellyfin refuses it too.
+	if store.NormalizeID(targetUID) == u.ID {
+		http.Error(w, "cannot delete your own account", http.StatusBadRequest)
+		return
+	}
+	if err := h.store.DeleteUser(targetUID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "delete failed", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleUpdateUserPolicy applies Jellyfin's UserPolicy payload: the admin flag,
+// folder access and parental rating. Playback policy fields are inert because
+// Tektifin never transcodes.
+func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request, targetUID string) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	target, err := h.store.GetUserByID(targetUID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		IsAdministrator   *bool     `json:"IsAdministrator"`
+		EnableAllFolders  *bool     `json:"EnableAllFolders"`
+		EnabledFolders    *[]string `json:"EnabledFolders"`
+		MaxParentalRating *int      `json:"MaxParentalRating"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	// An admin locking themselves out of the admin UI cannot be undone from the
+	// client, so self-demotion is rejected.
+	if target.ID == u.ID && body.IsAdministrator != nil && !*body.IsAdministrator {
+		http.Error(w, "cannot remove your own administrator privileges", http.StatusBadRequest)
+		return
+	}
+	isAdmin := target.IsAdmin
+	if body.IsAdministrator != nil {
+		isAdmin = *body.IsAdministrator
+	}
+	if err := h.store.UpdateUserSettings(target.ID, isAdmin, target.StreamMode); err != nil {
+		http.Error(w, "update failed", http.StatusInternalServerError)
+		return
+	}
+	// An empty folder list means every library is enabled.
+	enabledLibs := target.EnabledLibraries
+	switch {
+	case body.EnableAllFolders != nil && *body.EnableAllFolders:
+		enabledLibs = []string{}
+	case body.EnabledFolders != nil:
+		enabledLibs = *body.EnabledFolders
+	}
+	maxRating := target.MaxParentalRating
+	if body.MaxParentalRating != nil {
+		maxRating = *body.MaxParentalRating
+	}
+	if err := h.store.UpdateUserPermissions(target.ID, enabledLibs, maxRating); err != nil {
+		http.Error(w, "update failed", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- Custom User Avatars (GET / POST / DELETE /Users/{uid}/Images/Primary) ---
+
+func (h *Handler) handleGetUserImage(w http.ResponseWriter, r *http.Request, uid string) {
+	if h.fetcher == nil {
+		http.NotFound(w, r)
+		return
+	}
+	p := h.fetcher.ImageFilePath("user_"+store.NormalizeID(uid), "Primary")
+	if p == "" {
+		http.NotFound(w, r)
+		return
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	ct := "image/jpeg"
+	if strings.HasSuffix(p, ".png") {
+		ct = "image/png"
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	http.ServeContent(w, r, path.Base(p), fi.ModTime(), f)
+}
+
+func (h *Handler) handleUploadUserImage(w http.ResponseWriter, r *http.Request, targetUID string) {
+	caller := currentUser(r)
+	targetUID = store.NormalizeID(targetUID)
+	if targetUID != caller.ID && !caller.IsAdmin {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	if h.fetcher == nil {
+		http.Error(w, "image cache unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 2*1024*1024))
+	if err != nil || len(raw) < 32 {
+		http.Error(w, "invalid avatar image", http.StatusBadRequest)
+		return
+	}
+	// Jellyfin clients send either raw bytes or a base64 payload.
+	tag, _, err := h.fetcher.CacheImageBytes("user_"+targetUID, "Primary", decodeImageUpload(raw))
+	if err != nil {
+		http.Error(w, "failed saving avatar: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	_ = h.store.SetUserAvatarTag(targetUID, tag)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleDeleteUserImage(w http.ResponseWriter, r *http.Request, targetUID string) {
+	caller := currentUser(r)
+	targetUID = store.NormalizeID(targetUID)
+	if targetUID != caller.ID && !caller.IsAdmin {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	if h.fetcher != nil {
+		h.fetcher.DeleteImage("user_"+targetUID, "Primary")
+	}
+	_ = h.store.SetUserAvatarTag(targetUID, "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- Logged-In Devices Manager (/Devices) ---
+
+func (h *Handler) handleListDevices(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	devs, _ := h.store.ListDevices(u.ID, u.IsAdmin)
+	items := make([]map[string]any, 0, len(devs))
+	for _, d := range devs {
+		did := d.DeviceID
+		if did == "" {
+			did = d.Token[:minInt(16, len(d.Token))]
+		}
+		name := d.Device
+		if name == "" {
+			name = "Unknown Device"
+		}
+		app := d.Client
+		if app == "" {
+			app = "Jellyfin Client"
+		}
+		items = append(items, map[string]any{
+			"Id":               did,
+			"Name":             name,
+			"AppName":          app,
+			"AppVersion":       d.Version,
+			"LastUserName":     d.Username,
+			"LastUserId":       d.UserID,
+			"DateLastActivity": formatISO(d.LastSeenAt),
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"Items": items, "TotalRecordCount": len(items), "StartIndex": 0})
+}
+
+func (h *Handler) handleDeleteDevice(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	id := queryAny(r.URL.Query(), "id", "Id")
+	if err := h.store.DeleteDevice(id, u.ID, u.IsAdmin); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- In-App Metadata Edit, Single-Item Refresh & Remote "Identify" ---
+
+func (h *Handler) handleUpdateItemMetadata(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	it, err := h.store.GetItem(itemID, "", false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Name            string            `json:"Name"`
+		OriginalTitle   string            `json:"OriginalTitle"`
+		SortName        string            `json:"SortName"`
+		Overview        string            `json:"Overview"`
+		Taglines        []string          `json:"Taglines"`
+		ProductionYear  *int              `json:"ProductionYear"`
+		CommunityRating *float64          `json:"CommunityRating"`
+		OfficialRating  string            `json:"OfficialRating"`
+		Genres          []string          `json:"Genres"`
+		Tags            []string          `json:"Tags"`
+		ProviderIds     map[string]string `json:"ProviderIds"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(body.Name) != "" {
+		it.Name = strings.TrimSpace(body.Name)
+		it.SortName = store.SortName(it.Name)
+	}
+	if body.SortName != "" {
+		it.SortName = body.SortName
+	}
+	if body.OriginalTitle != "" {
+		it.OriginalTitle = body.OriginalTitle
+	}
+	if body.Overview != "" {
+		it.Overview = body.Overview
+	}
+	if len(body.Taglines) > 0 {
+		it.Tagline = body.Taglines[0]
+	}
+	if body.ProductionYear != nil {
+		it.Year = *body.ProductionYear
+	}
+	if body.CommunityRating != nil {
+		it.Rating = *body.CommunityRating
+	}
+	if body.OfficialRating != "" {
+		it.OfficialRating = body.OfficialRating
+	}
+	if body.Genres != nil {
+		it.Genres = body.Genres
+	}
+	if body.Tags != nil {
+		it.Tags = body.Tags
+	}
+	if body.ProviderIds != nil {
+		it.ProviderIDs = body.ProviderIds
+	}
+	if err := h.store.UpsertItem(it); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	// Editing a Series' rating must reach the Seasons and Episodes already cached,
+	// or the parental cap keeps gating them on the old level.
+	if it.Kind == "Series" && body.OfficialRating != "" {
+		_ = h.store.PropagateSeriesParentalRating(it.ID, it.OfficialRating)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleRefreshItem(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	if !u.IsAdmin || h.scanner == nil {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	h.runBackground(2*time.Minute, func(ctx context.Context) {
+		_ = h.scanner.RefreshSingleItem(ctx, itemID, true, true)
+		// New artwork or metadata changes the tile sets, so drop the memo.
+		h.trickplayCacheInvalidate(itemID)
+		// The refreshed metadata and artwork are only visible to clients that
+		// refetch, so announce the item once the scan finishes.
+		h.ws.BroadcastLibraryChanged([]string{}, []string{itemID}, []string{})
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleRemoteSearch(w http.ResponseWriter, r *http.Request, kind string) {
+	if h.fetcher == nil {
+		writeJSON(w, http.StatusOK, []any{})
+		return
+	}
+	var body struct {
+		SearchInfo struct {
+			Name string `json:"Name"`
+			Year int    `json:"Year"`
+		} `json:"SearchInfo"`
+		ItemId string `json:"ItemId"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	q := strings.TrimSpace(body.SearchInfo.Name)
+	isAnime := false
+	if body.ItemId != "" {
+		if it, err := h.store.GetItem(body.ItemId, "", false); err == nil {
+			if q == "" {
+				q = it.Name
+			}
+			if lib, err := h.store.GetLibrary(it.LibraryID); err == nil {
+				isAnime = lib.IsAnime
+			}
+		}
+	}
+	if kind == "movie" {
+		res, _ := h.fetcher.SearchRemoteMovies(r.Context(), q, body.SearchInfo.Year)
+		writeJSON(w, http.StatusOK, res)
+		return
+	}
+	res, _ := h.fetcher.SearchRemoteSeries(r.Context(), q, isAnime)
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (h *Handler) handleRemoteSearchApply(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	it, err := h.store.GetItem(itemID, "", false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct {
+		Name           string            `json:"Name"`
+		ProductionYear int               `json:"ProductionYear"`
+		Overview       string            `json:"Overview"`
+		ImageUrl       string            `json:"ImageUrl"`
+		ProviderIds    map[string]string `json:"ProviderIds"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&body); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if body.Name != "" {
+		it.Name = body.Name
+		it.SortName = store.SortName(body.Name)
+	}
+	if body.ProductionYear > 0 {
+		it.Year = body.ProductionYear
+	}
+	if body.Overview != "" {
+		it.Overview = body.Overview
+	}
+	for k, v := range body.ProviderIds {
+		if v != "" {
+			it.ProviderIDs[k] = v
+		}
+	}
+	if body.ImageUrl != "" && h.fetcher != nil {
+		if tag, bh, err := h.fetcher.CacheImage(r.Context(), it.ID, "Primary", body.ImageUrl); err == nil && tag != "" {
+			it.PrimaryImageTag = tag
+			if bh != "" {
+				it.PrimaryBlurHash = bh
+			}
+		}
+	}
+	it.MetadataFetched = true
+	_ = h.store.UpsertItem(it)
+
+	// Trigger full background metadata enrichment under the newly identified name!
+	if h.scanner != nil {
+		itemID := it.ID
+		h.runBackground(30*time.Second, func(ctx context.Context) {
+			_ = h.scanner.RefreshSingleItem(ctx, itemID, true, false)
+			h.trickplayCacheInvalidate(itemID)
+		})
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- Ancestors, Upcoming Calendar, Media/Updated Webhook & Clean Offline Download ---
+
+func (h *Handler) handleAncestors(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	chain, lib, err := h.store.GetAncestors(itemID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	// The chain walks up from the item, so it inherits the item's own restriction;
+	// the library row would otherwise name a library the caller cannot see.
+	if len(chain) > 0 && !h.canAccessItem(u, chain[0]) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	if lib != nil && !u.CanAccessLibrary(lib.ID) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	out := make([]BaseItemDto, 0, len(chain)+1)
+	for _, it := range chain {
+		out = append(out, toBaseItemDtoForUser(it, h.serverID, false, u, nil))
+	}
+	if lib != nil {
+		out = append(out, toLibraryDto(*lib, h.serverID))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) handleUpcoming(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	limit := queryInt(r.URL.Query(), 30, "limit", "Limit")
+	ups, _ := h.store.ListUpcomingEpisodes(u.EnabledLibraries, limit, u.MaxParentalRating)
+	dtos := make([]BaseItemDto, 0, len(ups))
+	for _, up := range ups {
+		dtos = append(dtos, toUpcomingEpisodeDto(up, h.serverID))
+	}
+	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+}
+
+func (h *Handler) handleMediaUpdated(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	if h.scanner != nil {
+		h.scanner.TriggerAsync(false)
+	}
+	// Tell connected clients to refetch: the scan runs async, so there are no item
+	// IDs to report yet, but a bare LibraryChanged is what makes Jellyfin apps
+	// refresh their grids without a manual reload.
+	h.ws.BroadcastLibraryChanged([]string{}, []string{}, []string{})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	it, err := h.store.GetItem(itemID, u.ID, false)
+	if err != nil || it.RelPath == "" {
+		http.NotFound(w, r)
+		return
+	}
+	if !h.canAccessItem(u, it) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	filename := path.Base(it.RelPath)
+	// Native clients (Fladder/Findroid) support 302 direct download from the WebDAV edge OR Range proxy with Content-Disposition
+	if h.resolveStreamMode(r, u) == "redirect" && h.dav.CanSignStream() && r.URL.Query().Get("attachment") != "1" {
+		baseURL := h.cfg.StreamBaseURL
+		if h.shouldUseLANRedirect(r, u) {
+			if lan := h.cfg.GetLANStreamBaseURL(); lan != "" {
+				baseURL = lan
+			}
+		}
+		if signedURL, err := h.dav.SignStreamURLWithBase(baseURL, it.RelPath, time.Now().UTC()); err == nil {
+			w.Header().Set("Location", signedURL)
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusFound)
+			return
+		}
+	}
+	safeName := strings.ReplaceAll(filename, `"`, "'")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, safeName))
+	_ = h.dav.ProxyStream(w, r, it.RelPath, mimeForContainer(it.Container))
+}
+
+// --- Item UserData (pre-10.9 and current Jellyfin shapes) ---
+
+// isUserDataRoute matches the three route shapes Jellyfin clients use to read
+// one item's playback state for one user.
+func isUserDataRoute(lowSegs []string) bool {
+	switch {
+	case len(lowSegs) == 2 && lowSegs[0] == "useritems" && lowSegs[1] == "itemuserdata":
+		return true
+	case len(lowSegs) == 3 && lowSegs[0] == "useritems" && lowSegs[2] == "userdata":
+		return true
+	case len(lowSegs) == 5 && lowSegs[0] == "users" && lowSegs[2] == "items" && lowSegs[4] == "userdata":
+		return true
+	}
+	return false
+}
+
+// handleItemUserData serves /UserItems/ItemUserData?itemId=, /UserItems/{id}/UserData
+// and /Users/{uid}/Items/{id}/UserData.
+func (h *Handler) handleItemUserData(w http.ResponseWriter, r *http.Request, segs, lowSegs []string) {
+	caller := currentUser(r)
+	userID := caller.ID
+	itemID := ""
+	switch {
+	case len(lowSegs) == 5:
+		userID = store.NormalizeID(segs[1])
+		if userID != caller.ID && !caller.IsAdmin {
+			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		itemID = segs[3]
+	case len(lowSegs) == 3:
+		itemID = segs[1]
+	default:
+		itemID = queryAny(r.URL.Query(), "itemId", "ItemId")
+	}
+	if itemID == "" {
+		http.NotFound(w, r)
+		return
+	}
+	it, err := h.store.GetItem(itemID, userID, false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !h.canAccessItem(caller, it) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	writeJSON(w, http.StatusOK, toUserDataDto(it))
+}
+
+// handleUpdateUserData serves POST /UserItems/{itemId}/UserData and
+// POST /Users/{userId}/Items/{itemId}/UserData for clients that push playback
+// state (Trakt scrobblers, Infuse, Kodi) instead of using /Sessions/Playing.
+func (h *Handler) handleUpdateUserData(w http.ResponseWriter, r *http.Request, userID, itemID string) {
+	caller := currentUser(r)
+	userID = store.NormalizeID(userID)
+	if userID == "" {
+		userID = caller.ID
+	}
+	if userID != caller.ID && !caller.IsAdmin {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	it, err := h.store.GetItem(itemID, userID, false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !h.canAccessItem(caller, it) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	var body struct {
+		PlaybackPositionTicks *int64  `json:"PlaybackPositionTicks"`
+		Played                *bool   `json:"Played"`
+		IsFavorite            *bool   `json:"IsFavorite"`
+		PlayCount             *int    `json:"PlayCount"`
+		LastPlayedDate        *string `json:"LastPlayedDate"`
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 16*1024))
+	if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+
+	var lastPlayed *int64
+	if body.LastPlayedDate != nil && strings.TrimSpace(*body.LastPlayedDate) != "" {
+		if ts, ok := parseUserDataDate(strings.TrimSpace(*body.LastPlayedDate)); ok {
+			lastPlayed = &ts
+		}
+	}
+
+	ud, err := h.store.UpdateUserData(userID, it.ID, body.PlaybackPositionTicks, body.Played, body.IsFavorite, body.PlayCount, lastPlayed)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	h.pushUserDataChanged(userID, ud, it.ID, it.Kind)
+	writeJSON(w, http.StatusOK, toUserDataDto(&store.Item{ID: it.ID, Kind: it.Kind, UserData: ud}))
+}
+
+// parseUserDataDate accepts the RFC3339 shapes clients send for LastPlayedDate
+// and converts them to Unix seconds.
+func parseUserDataDate(v string) (int64, bool) {
+	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04:05.9999999Z07:00"} {
+		if ts, err := time.Parse(layout, v); err == nil {
+			return ts.Unix(), true
+		}
+	}
+	return 0, false
+}
+
+// --- Item Images Inventory + Admin Upload/Delete ---
+
+// ImageInfoDto matches Jellyfin 10.10 ImageInfo.
+type ImageInfoDto struct {
+	ImageType  string `json:"ImageType"`
+	ImageIndex int    `json:"ImageIndex"`
+	ImageTag   string `json:"ImageTag"`
+	Path       string `json:"Path"`
+	Size       int64  `json:"Size"`
+	BlurHash   string `json:"BlurHash,omitempty"`
+}
+
+func (h *Handler) handleItemImages(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	it, err := h.store.GetItem(itemID, u.ID, false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !h.canAccessItem(u, it) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	out := make([]ImageInfoDto, 0, 3)
+	appendImage := func(kind, tag, blurHash string) {
+		if tag == "" {
+			return
+		}
+		info := ImageInfoDto{ImageType: kind, ImageTag: tag, BlurHash: blurHash}
+		if h.fetcher != nil {
+			if p := h.fetcher.ImageFilePath(it.ID, kind); p != "" {
+				info.Path = p
+				if fi, statErr := os.Stat(p); statErr == nil {
+					info.Size = fi.Size()
+				}
+			}
+		}
+		out = append(out, info)
+	}
+	appendImage("Primary", it.PrimaryImageTag, it.PrimaryBlurHash)
+	appendImage("Backdrop", it.BackdropImageTag, it.BackdropBlurHash)
+	appendImage("Logo", it.LogoImageTag, "")
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) handleUploadItemImage(w http.ResponseWriter, r *http.Request, itemID, imgType string) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	if h.fetcher == nil {
+		http.Error(w, "image cache unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	it, err := h.store.GetItem(itemID, "", false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 4*1024*1024))
+	if err != nil || len(raw) < 32 {
+		http.Error(w, "invalid image", http.StatusBadRequest)
+		return
+	}
+	kind := canonicalImageKind(imgType)
+	tag, blurHash, err := h.fetcher.CacheImageBytes(it.ID, kind, decodeImageUpload(raw))
+	if err != nil {
+		http.Error(w, "failed saving image: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	applyItemImageTag(it, kind, tag, blurHash)
+	if err := h.store.UpsertItem(it); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleDeleteItemImage(w http.ResponseWriter, r *http.Request, itemID, imgType string) {
+	u := currentUser(r)
+	if !u.IsAdmin {
+		http.Error(w, "admin required", http.StatusForbidden)
+		return
+	}
+	it, err := h.store.GetItem(itemID, "", false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	kind := canonicalImageKind(imgType)
+	if h.fetcher != nil {
+		h.fetcher.DeleteImage(it.ID, kind)
+	}
+	applyItemImageTag(it, kind, "", "")
+	if err := h.store.UpsertItem(it); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// applyItemImageTag mirrors one image slot on the item so DTOs and the public
+// image route agree on what exists.
+func applyItemImageTag(it *store.Item, kind, tag, blurHash string) {
+	switch kind {
+	case "Backdrop":
+		it.BackdropImageTag = tag
+		it.BackdropBlurHash = blurHash
+	case "Logo":
+		it.LogoImageTag = tag
+	case "Thumb":
+		it.ThumbImageTag = tag
+	default:
+		it.PrimaryImageTag = tag
+		it.PrimaryBlurHash = blurHash
+	}
+}
+
+// decodeImageUpload accepts raw JPEG/PNG bytes or the base64 payload Jellyfin
+// clients send for image uploads.
+func decodeImageUpload(raw []byte) []byte {
+	isRaw := (len(raw) >= 3 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF) ||
+		(len(raw) >= 4 && raw[0] == 0x89 && raw[1] == 'P' && raw[2] == 'N' && raw[3] == 'G')
+	if isRaw {
+		return raw
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if idx := bytes.Index(trimmed, []byte("base64,")); idx != -1 {
+		trimmed = trimmed[idx+7:]
+	}
+	if decoded, err := base64.StdEncoding.DecodeString(string(trimmed)); err == nil && len(decoded) >= 32 {
+		return decoded
+	}
+	return raw
+}
+
+// --- External Id Infos ---
+
+// ExternalIdInfo matches Jellyfin 10.10 ExternalIdInfo.
+type ExternalIdInfo struct {
+	Name            string `json:"Name"`
+	Key             string `json:"Key"`
+	Type            string `json:"Type"`
+	UrlFormatString string `json:"UrlFormatString,omitempty"`
+}
+
+var externalIDProviderNames = map[string]string{
+	"Imdb":        "IMDb",
+	"Tmdb":        "TheMovieDb",
+	"Tvdb":        "TheTVDB",
+	"AniList":     "AniList",
+	"MyAnimeList": "MyAnimeList",
+}
+
+func (h *Handler) handleExternalIDInfos(w http.ResponseWriter, r *http.Request, itemID string) {
+	u := currentUser(r)
+	it, err := h.store.GetItem(itemID, u.ID, false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !h.canAccessItem(u, it) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	tmdbHost := "https://www.themoviedb.org/movie/{0}"
+	if it.Kind == "Series" || it.Kind == "Season" || it.Kind == "Episode" {
+		tmdbHost = "https://www.themoviedb.org/tv/{0}"
+	}
+	urlFormats := map[string]string{
+		"Imdb":        "https://www.imdb.com/title/{0}",
+		"Tmdb":        tmdbHost,
+		"Tvdb":        "https://thetvdb.com/dereferrer/series/{0}",
+		"AniList":     "https://anilist.co/anime/{0}",
+		"MyAnimeList": "https://myanimelist.net/anime/{0}",
+	}
+	out := make([]ExternalIdInfo, 0, len(urlFormats))
+	for _, key := range []string{"Imdb", "Tmdb", "Tvdb", "AniList", "MyAnimeList"} {
+		if it.ProviderIDs[key] == "" {
+			continue
+		}
+		out = append(out, ExternalIdInfo{
+			Name:            externalIDProviderNames[key],
+			Key:             key,
+			Type:            it.Kind,
+			UrlFormatString: urlFormats[key],
+		})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// --- Genres, Studios, Persons by id or name ---
+
+func (h *Handler) handleGetGenre(w http.ResponseWriter, r *http.Request, segment string) {
+	name := pathUnescape(segment)
+	if isHexUUID(name) {
+		if resolved := h.store.FindGenreByID(name); resolved != "" {
+			name = resolved
+		}
+	}
+	id := store.DeterministicID("genre:" + strings.ToLower(name))
+	writeJSON(w, http.StatusOK, BaseItemDto{
+		Name:              name,
+		ServerId:          h.serverID,
+		Id:                id,
+		SortName:          strings.ToLower(name),
+		Type:              "Genre",
+		LocationType:      "Virtual",
+		Genres:            []string{},
+		ProviderIds:       map[string]string{},
+		ImageTags:         map[string]string{},
+		BackdropImageTags: []string{},
+		UserData:          UserItemDataDto{Key: id, ItemId: id},
+	})
+}
+
+func (h *Handler) handleGetStudio(w http.ResponseWriter, r *http.Request, segment string) {
+	name := pathUnescape(segment)
+	if isHexUUID(name) {
+		if resolved := h.store.FindStudioByID(name); resolved != "" {
+			name = resolved
+		}
+	}
+	id := store.DeterministicID("studio:" + strings.ToLower(name))
+	writeJSON(w, http.StatusOK, BaseItemDto{
+		Name:              name,
+		ServerId:          h.serverID,
+		Id:                id,
+		SortName:          strings.ToLower(name),
+		Type:              "Studio",
+		LocationType:      "Virtual",
+		Genres:            []string{},
+		ProviderIds:       map[string]string{},
+		ImageTags:         map[string]string{},
+		BackdropImageTags: []string{},
+		UserData:          UserItemDataDto{Key: id, ItemId: id},
+	})
+}
+
+// pathUnescape decodes a single path segment, falling back to the raw text.
+func pathUnescape(segment string) string {
+	if unescaped, err := url.PathUnescape(segment); err == nil {
+		return unescaped
+	}
+	return segment
+}
+
+// isHexUUID reports whether s is a 32-hex or 8-4-4-4-12 dashed Jellyfin item id.
+func isHexUUID(s string) bool {
+	if len(s) == 32 {
+		for i := 0; i < len(s); i++ {
+			if !isHexDigit(s[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if i == 8 || i == 13 || i == 18 || i == 23 {
+			if s[i] != '-' {
+				return false
+			}
+			continue
+		}
+		if !isHexDigit(s[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+// --- Suggestions & Virtual Root ---
+
+func (h *Handler) handleSuggestions(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	q := r.URL.Query()
+	kinds := splitCSV(queryAny(q, "type", "Type", "includeItemTypes", "IncludeItemTypes"))
+	if len(kinds) == 0 {
+		kinds = []string{"Series", "Movie"}
+	}
+	limit := queryInt(q, 12, "limit", "Limit")
+	startIndex := queryInt(q, 0, "startIndex", "StartIndex")
+	filter := func(unplayed *bool) store.ItemFilter {
+		return store.ItemFilter{
+			UserID:            u.ID,
+			IncludeKinds:      kinds,
+			IsUnplayed:        unplayed,
+			AllowedLibraryIDs: u.EnabledLibraries,
+			MaxParentalRating: u.MaxParentalRating,
+			SortBy:            "Random",
+			Limit:             limit,
+			StartIndex:        startIndex,
+			IncludeSeriesInfo: true,
+		}
+	}
+	unplayed := true
+	items, total, err := h.store.QueryItems(filter(&unplayed))
+	if err == nil && len(items) == 0 {
+		// A user who watched everything still deserves suggestions.
+		items, total, err = h.store.QueryItems(filter(nil))
+	}
+	if err != nil {
+		http.Error(w, "query error", http.StatusInternalServerError)
+		return
+	}
+	dtos := make([]BaseItemDto, 0, len(items))
+	for _, it := range items {
+		dtos = append(dtos, toBaseItemDtoForUser(it, h.serverID, false, u, nil))
+	}
+	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: total, StartIndex: startIndex})
+}
+
+// handleRootFolder serves the virtual AggregateFolder both /Items/Root and
+// /Users/{uid}/Items/Root return.
+func (h *Handler) handleRootFolder(w http.ResponseWriter, r *http.Request) {
+	id := store.DeterministicID("virtual:root")
+	writeJSON(w, http.StatusOK, BaseItemDto{
+		Name:              "Media Folders",
+		ServerId:          h.serverID,
+		Id:                id,
+		SortName:          "media folders",
+		Type:              "AggregateFolder",
+		IsFolder:          true,
+		LocationType:      "FileSystem",
+		Genres:            []string{},
+		ProviderIds:       map[string]string{},
+		ImageTags:         map[string]string{},
+		BackdropImageTags: []string{},
+		UserData:          UserItemDataDto{Key: id, ItemId: id},
+	})
+}
+
+// --- Plugins, Scheduled Tasks & Storage Info ---
+
+func (h *Handler) handleScheduledTasks(w http.ResponseWriter, r *http.Request) {
+	state := "Idle"
+	if h.scanner != nil && h.scanner.Status().Running {
+		state = "Running"
+	}
+	id := store.DeterministicID("task:library-scan")
+	writeJSON(w, http.StatusOK, []map[string]any{{
+		"Name":        "Scan Media Library",
+		"State":       state,
+		"Id":          id,
+		"Key":         "RefreshLibrary",
+		"Description": "Scans all libraries for new and updated media.",
+		"Category":    "Library",
+		"IsHidden":    false,
+		"IsEnabled":   true,
+		"Triggers": []map[string]any{{
+			"Type":          "IntervalTrigger",
+			"IntervalTicks": int64(h.cfg.ScanIntervalMin) * 60 * 10_000_000,
+		}},
+	}})
+}
+
+func (h *Handler) handleSystemInfoStorage(w http.ResponseWriter, r *http.Request) {
+	base := h.cfg.DataDir
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ProgramDataFolder":      base,
+		"WebFolder":              filepath.Join(base, "web"),
+		"ImageCacheFolder":       h.cfg.ImagesDir(),
+		"CacheFolder":            filepath.Join(base, "cache"),
+		"LogFolder":              filepath.Join(base, "logs"),
+		"InternalMetadataFolder": filepath.Join(base, "metadata"),
+		"TranscodingTempFolder":  filepath.Join(base, "transcoding"),
+	})
+}
+
+// --- LocalTrailers & SpecialFeatures (GET /Items/{id}/LocalTrailers, /SpecialFeatures) ---
+
+// handleItemExtras serves the trailers or extras that live beside a media item.
+// Jellyfin answers both routes with a bare BaseItemDto array, not a QueryResult.
+func (h *Handler) handleItemExtras(w http.ResponseWriter, r *http.Request, itemID, route string) {
+	u := currentUser(r)
+	parent, err := h.store.GetItem(itemID, u.ID, false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !h.canAccessItem(u, parent) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	kind, limit := "Trailer", 50
+	if route == "specialfeatures" {
+		kind, limit = "Extra", 100
+	}
+	items, _, err := h.store.QueryItems(store.ItemFilter{
+		UserID:         u.ID,
+		ParentID:       itemID,
+		IncludeKinds:   []string{kind},
+		IncludeStreams: true,
+		Limit:          limit,
+		SkipTotalCount: true,
+	})
+	if err != nil {
+		writeJSON(w, http.StatusOK, []BaseItemDto{})
+		return
+	}
+	out := make([]BaseItemDto, 0, len(items))
+	for _, it := range items {
+		if !h.canAccessItem(u, it) {
+			continue
+		}
+		out = append(out, toBaseItemDtoForUser(it, h.serverID, true, u, nil))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// --- ThemeMedia (GET /Items/{id}/ThemeMedia, /ThemeSongs, /ThemeVideos) ---
+
+// handleItemThemes serves an item's theme songs. Only ThemeSong rows are queried:
+// one SQLite round trip answers all three routes, and theme videos are not
+// scanned by Tektifin yet.
+func (h *Handler) handleItemThemes(w http.ResponseWriter, r *http.Request, itemID, route string) {
+	u := currentUser(r)
+	parent, err := h.store.GetItem(itemID, u.ID, false)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !h.canAccessItem(u, parent) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+	empty := QueryResult{Items: []BaseItemDto{}}
+	songs := empty
+	if items, _, qErr := h.store.QueryItems(store.ItemFilter{
+		UserID:         u.ID,
+		ParentID:       itemID,
+		IncludeKinds:   []string{"ThemeSong"},
+		Limit:          20,
+		SkipTotalCount: true,
+	}); qErr == nil {
+		dtos := make([]BaseItemDto, 0, len(items))
+		for _, it := range items {
+			if !h.canAccessItem(u, it) {
+				continue
+			}
+			dtos = append(dtos, toBaseItemDtoForUser(it, h.serverID, true, u, nil))
+		}
+		songs = QueryResult{Items: dtos, TotalRecordCount: len(dtos)}
+	}
+	if route == "thememedia" {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ThemeVideosResult":     empty,
+			"ThemeSongsResult":      songs,
+			"SoundtrackSongsResult": empty,
+		})
+		return
+	}
+	if route == "themevideos" {
+		writeJSON(w, http.StatusOK, empty)
+		return
+	}
+	writeJSON(w, http.StatusOK, songs)
+}
