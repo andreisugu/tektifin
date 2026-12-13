@@ -471,7 +471,12 @@ func runScan(args []string) {
 	}
 	// Both spellings scan the same paths: -path a -path b and bare positionals.
 	opts.paths = append(opts.paths, pathFlags...)
-	opts.paths = append(opts.paths, fs.Args()...)
+	for _, arg := range fs.Args() {
+		if strings.HasPrefix(arg, "-") {
+			log.Fatalf("scan: flag %q must appear before positional path arguments", arg)
+		}
+		opts.paths = append(opts.paths, arg)
+	}
 
 	// The config is read first so a live daemon can answer for a database this
 	// process never opens: no second writer, no migration against a live WAL.

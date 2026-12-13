@@ -352,7 +352,16 @@ func TestMediaUpdatedTrickplayInvalidation(t *testing.T) {
 		t.Fatalf("updated movie disappeared: %v", err)
 	}
 
-	// Removed: the folder is gone, so the targeted scan prunes just that movie.
+	// Removed: with another movie still present at the library root (proving the
+	// share is mounted), removing Known Film prunes only that movie and drops its
+	// cached trickplay entry.
+	keepDir := filepath.Join(e.mediaDir, "Movies", "Keep Film (2021)")
+	if err := os.MkdirAll(keepDir, 0o755); err != nil {
+		t.Fatalf("mkdir keep movie: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(keepDir, "Keep Film (2021).mp4"), []byte("MP4_KEEP_FILM"), 0o640); err != nil {
+		t.Fatalf("write keep movie: %v", err)
+	}
 	e.h.trickplayCacheSet(id, nil)
 	if _, ok := e.h.trickplayCacheGet(id); !ok {
 		t.Fatal("trickplay cache did not accept the second seed entry")

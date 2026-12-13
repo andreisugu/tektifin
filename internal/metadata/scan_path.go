@@ -164,18 +164,23 @@ func (sc *Scanner) scanMovieTarget(ctx context.Context, t ScanTarget, forceMetad
 	}
 
 	// A file or subfolder inside a movie folder targets the movie folder itself:
-	// one listing is enough, no library root walk.
+	// one listing is enough, no library root walk unless the listing is empty or fails.
 	dir := storage.Entry{Name: topName, RelPath: topRel, IsDir: true}
 	subEntries, listErr := sc.dav.ListDir(ctx, topRel)
 	if listErr == nil {
+		if len(subEntries) == 0 && len(scoped) > 0 {
+			// ListDir returns (nil, nil) on missing directories and unmounted mounts
+			// alike; prove the library root is populated before pruning watch history.
+			if err := sc.confirmLibraryRootPopulated(ctx, lib, all); err != nil {
+				return err
+			}
+		}
 		if hasVideoFile(subEntries) {
 			if mc := sc.buildMovieCandidateFrom(ctx, dir, subEntries, scoped, seen); mc != nil {
 				sc.setPhase("metadata: " + mc.folderName)
 				sc.persistMovie(ctx, lib, mc, scoped, seen, forceMetadata, forceReprobe, delta)
 			}
 		}
-		// The folder answered, so nothing here is transient: a folder that lost its
-		// only playable file is an empty movie, exactly as a full scan concludes.
 		sc.pruneScoped(scoped, seen, delta)
 		return nil
 	}
@@ -253,8 +258,13 @@ func (sc *Scanner) scanShowTarget(ctx context.Context, t ScanTarget, forceMetada
 	seriesID := store.DeterministicID("series:" + seriesKey)
 	if len(segs) >= 2 {
 		_, isExtraFolder := seriesExtraFolderKind(segs[1])
-		isSeasonFolder := len(segs) == 3 || (len(segs) == 2 && !probe.IsVideoFile(segs[1]))
-		if all[seriesID] != nil && isSeasonFolder && !isExtraFolder && !isThemeMusicFolder(segs[1]) {
+		_, isNamedSeason := probe.ParseSeasonFolder(segs[1])
+		// At depth 2, only an actual season folder name ("Season 01", "Specials")
+		// enters the single-season fast path; show-root files like theme.mp3,
+		// poster.jpg or tvshow.nfo rescan the single series instead.
+		isSeasonFolder := (len(segs) >= 3 && !isExtraFolder && !isThemeMusicFolder(segs[1])) ||
+			(len(segs) == 2 && isNamedSeason)
+		if all[seriesID] != nil && isSeasonFolder {
 			return sc.scanSeasonTarget(ctx, lib, showName, segs[1], all, forceMetadata, forceReprobe, delta)
 		}
 	}
@@ -299,6 +309,12 @@ func (sc *Scanner) scanSeasonTarget(ctx context.Context, lib store.Library, show
 		sc.dropEmptySeason(lib.ID, seasonID, seasonRel, delta)
 		sc.dropEmptySeries(lib.ID, seriesID, delta)
 		return nil
+	}
+
+	if len(entries) == 0 && len(scoped) > 0 {
+		if err := sc.confirmLibraryRootPopulated(ctx, lib, all); err != nil {
+			return err
+		}
 	}
 
 	var subs []storage.Entry
@@ -398,6 +414,12 @@ func (sc *Scanner) scanSeriesTarget(ctx context.Context, lib store.Library, show
 		}
 		sc.pruneScoped(scoped, seen, delta)
 		return nil
+	}
+
+	if len(children) == 0 && len(scoped) > 0 {
+		if err := sc.confirmLibraryRootPopulated(ctx, lib, all); err != nil {
+			return err
+		}
 	}
 
 	out := sc.scanShowFolderChildren(ctx, lib, showDir, children, scoped, seen, forceMetadata, forceReprobe)
@@ -515,7 +537,7 @@ func (sc *Scanner) normalizePath(raw string, libs []store.Library) (string, erro
 	p = path.Clean(p)
 
 	if strings.HasPrefix(p, "/") {
-		root := sc.mediaRoot
+		root := sc.getMediaRoot()
 		if root != "" && !strings.HasPrefix(root, "/") {
 			root = "/" + root
 		}
@@ -699,6 +721,21 @@ func hasVideoFile(entries []storage.Entry) bool {
 		return true
 	}
 	return false
+}
+
+// confirmLibraryRootPopulated checks that the library root itself is readable
+// and non-empty before an empty targeted listing is allowed to prune stored
+// items. This matches the full scanner's offline/unmounted-share guard so an
+// unmounted NAS returning (nil, nil) cannot cascade-delete user_data.
+func (sc *Scanner) confirmLibraryRootPopulated(ctx context.Context, lib store.Library, all map[string]*store.Item) error {
+	rootEntries, rootErr := sc.dav.ListDir(ctx, lib.Prefix)
+	if rootErr != nil {
+		return fmt.Errorf("list %s: %w", lib.Prefix, rootErr)
+	}
+	if len(rootEntries) == 0 && len(all) > 0 {
+		return fmt.Errorf("list %s: storage returned 0 entries, refusing to prune %d items", lib.Prefix, len(all))
+	}
+	return nil
 }
 
 // uniqueStrings drops empty and repeated values while keeping the original order.

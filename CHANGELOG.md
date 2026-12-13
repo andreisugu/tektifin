@@ -4,6 +4,18 @@ All notable changes to Tektifin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] - 2026-12-13
+
+### Added
+- **Targeted Single-File & Folder Scanning (`Scanner.ScanPaths` / `TriggerPathsAsync`):** Rescan a single episode file, season folder, series folder, movie folder, loose movie file, or single library without listing unrelated shows or movies. Automatically handles adds, updates, multi-version siblings, and scoped deletions while preserving unmounted/empty-root `user_data` safety.
+- **Daemon-Aware CLI (`tekt scan -path ...`):** Added repeatable `-path` (and positional path) targeting plus `-json`, `-async`, `-offline`, and `-url` flags. Automatically talks to a running `tekt serve` daemon over loopback (`POST /internal/rescan`) so connected `/socket` WebSocket clients refresh live, falling back cleanly to offline SQLite scanning when the daemon isn't running.
+- **Targeted Webhooks & Live Cache Invalidation:** Upgraded `POST /internal/rescan` and `POST /admin/api/scan` to accept targeted `path` query params or JSON bodies (`paths`, `wait`, `force_meta`, `force_reprobe`, capped at 64 paths / 256 KiB with `413` on oversize), upgraded `POST /Library/Media/Updated` to honor `Updates[].Path` with graceful fallback, and wired `Scanner.SetChangeFunc` to broadcast concrete `ItemsAdded`/`ItemsUpdated`/`ItemsRemoved` WebSocket IDs and invalidate cached Trickplay entries.
+
+### Fixed
+- Distinguished genuine `fs.ErrNotExist` from OS `stat` errors (`EACCES`/`EIO`/`ESTALE`) in `LocalFS.ListDir` and guarded empty targeted listings against unmounted/empty library roots before pruning.
+- Routed show-root sidecars (`theme.mp3`, `poster.jpg`, `tvshow.nfo`) to single-series rescans instead of Season 1.
+- Guarded scanner callback/root setters under `Scanner.mu` and ensured failed SQLite deletes are not reported as removals.
+
 ## [1.7.0] - 2026-12-13
 
 ### Added

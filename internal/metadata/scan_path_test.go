@@ -619,3 +619,82 @@ func TestScanPathsDeletedSeasonPrunesEmptyShells(t *testing.T) {
 	f.item(t, seriesID("Shows/Show D"))
 	f.item(t, episodeID("Shows/Show D/Season 01/Show D - S01E01.mp4"))
 }
+
+func TestScanPathsEmptyRootNeverPrunesUserData(t *testing.T) {
+	f := newPathFixture(t,
+		store.Library{Name: "Movies", CollectionType: "movies", Prefix: "Movies"},
+		store.Library{Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"},
+	)
+	f.write(t, "Movies/Dune (2021)/Dune (2021).mkv", []byte("DUNE"))
+	f.write(t, "Shows/Show A/Season 01/Show A - S01E01.mp4", []byte("S01E01"))
+	f.seed(t)
+
+	u, err := f.st.CreateUser("viewer", "secret123", false, "auto")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	dune := movieID("Movies/Dune (2021)/Dune (2021).mkv")
+	ep := episodeID("Shows/Show A/Season 01/Show A - S01E01.mp4")
+	if _, err := f.st.UpdateProgress(u.ID, dune, 900_000_000, false); err != nil {
+		t.Fatalf("UpdateProgress movie: %v", err)
+	}
+	if _, err := f.st.UpdateProgress(u.ID, ep, 450_000_000, false); err != nil {
+		t.Fatalf("UpdateProgress ep: %v", err)
+	}
+
+	// Simulate an unmounted share: both library roots exist as empty directories,
+	// so LocalFS.ListDir returns (nil, nil) for every subfolder and root.
+	if err := os.RemoveAll(filepath.Join(f.root, "Movies", "Dune (2021)")); err != nil {
+		t.Fatalf("clear movies: %v", err)
+	}
+	if err := os.RemoveAll(filepath.Join(f.root, "Shows", "Show A")); err != nil {
+		t.Fatalf("clear shows: %v", err)
+	}
+
+	if _, err := f.sc.ScanPaths(context.Background(), []string{"Movies/Dune (2021)"}, false, false); err == nil {
+		t.Fatal("expected error refusing to prune movie when library root is empty")
+	}
+	if _, err := f.sc.ScanPaths(context.Background(), []string{"Shows/Show A/Season 01"}, false, false); err == nil {
+		t.Fatal("expected error refusing to prune season when library root is empty")
+	}
+	if _, err := f.sc.ScanPaths(context.Background(), []string{"Shows/Show A"}, false, false); err == nil {
+		t.Fatal("expected error refusing to prune series when library root is empty")
+	}
+
+	// Both items and their user_data watch progress must survive untouched.
+	duneIt := f.item(t, dune)
+	epIt := f.item(t, ep)
+	if ud, err := f.st.GetUserData(u.ID, duneIt); err != nil || ud.PositionTicks != 900_000_000 {
+		t.Fatalf("movie user_data lost: ud=%+v err=%v", ud, err)
+	}
+	if ud, err := f.st.GetUserData(u.ID, epIt); err != nil || ud.PositionTicks != 450_000_000 {
+		t.Fatalf("episode user_data lost: ud=%+v err=%v", ud, err)
+	}
+}
+
+func TestScanPathsShowRootSidecarsRefreshSeriesSafely(t *testing.T) {
+	f := newPathFixture(t, store.Library{Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"})
+	f.write(t, "Shows/Show A/Season 01/Show A - S01E01.mp4", []byte("A-S01E01"))
+	f.write(t, "Shows/Show A/theme.mp3", []byte("ID3-THEME"))
+	f.seed(t)
+
+	showA := seriesID("Shows/Show A")
+	epA := episodeID("Shows/Show A/Season 01/Show A - S01E01.mp4")
+	themeID := store.DeterministicID("theme:Shows/Show A/theme.mp3")
+	f.item(t, themeID)
+
+	// Targeting show-root sidecar files must route to the series scan, never to
+	// Season 1 where theme.mp3 would be pruned as a missing season folder.
+	for _, p := range []string{"Shows/Show A/theme.mp3", "Shows/Show A/poster.jpg", "Shows/Show A/tvshow.nfo"} {
+		res, err := f.sc.ScanPaths(context.Background(), []string{p}, false, false)
+		if err != nil {
+			t.Fatalf("ScanPaths(%q): %v", p, err)
+		}
+		if len(res.RemovedIDs) != 0 {
+			t.Fatalf("ScanPaths(%q) unexpectedly removed %v", p, res.RemovedIDs)
+		}
+		f.item(t, showA)
+		f.item(t, epA)
+		f.item(t, themeID)
+	}
+}

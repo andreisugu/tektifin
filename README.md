@@ -217,7 +217,7 @@ Secrets stay out of `config.yml` in a `0600` file (see [`deploy/secrets.example.
 
 ```bash
 tekt serve  [-config /etc/tektifin/config.yml]
-tekt scan   [-config /etc/tektifin/config.yml] [-force-meta] [-reprobe]
+tekt scan   [-config /etc/tektifin/config.yml] [-path <file|dir>]... [-json] [-async] [-offline] [-force-meta] [-reprobe] [-url <base>] [path...]
 tekt user add    [-config ...] [-admin] [-stream auto|redirect|proxy] <username>
 tekt user passwd [-config ...] <username>
 tekt user list   [-config ...]
@@ -226,6 +226,25 @@ tekt apikey add  [-config ...] [-user <admin>] <label>
 tekt backup      [-config ...] [-nas=true|false] [-out /path/tektifin.db.gz]
 tekt version
 ```
+
+### Targeted Scanning & Media Manager Integration
+
+`tekt scan` automatically routes to a running `tekt serve` daemon over loopback (`POST /internal/rescan`) so connected WebSocket clients refresh immediately, and falls back to offline SQLite scanning if the daemon isn't running:
+
+```bash
+# Scan a single newly imported episode (sub-second, zero traversal of other shows/seasons)
+tekt scan -config /etc/tektifin/config.yml -path "Shows/Example Show/Season 01/Example Show S01E02.mkv" -json
+
+# Scan a movie folder (or absolute path under media_dir)
+tekt scan -config /etc/tektifin/config.yml "Movies/Blade Runner 2049 (2017)"
+
+# Or call the local webhook directly from Sonarr / Radarr / custom scripts
+curl -sS -X POST "http://127.0.0.1:8096/internal/rescan" \
+  -H "Content-Type: application/json" \
+  -d '{"paths":["Movies/Blade Runner 2049 (2017)"],"wait":true}'
+```
+
+Jellyfin's `POST /Library/Media/Updated` webhook also resolves `Updates[].Path` into targeted scans automatically (falling back to a full incremental scan if a container-mapped path doesn't match a configured library prefix).
 
 > **Note:** `tekt user add` and `tekt user passwd` read the password from `stdin` so secrets never appear in shell history or process listings:
 > ```bash

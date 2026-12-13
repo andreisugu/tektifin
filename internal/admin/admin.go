@@ -82,13 +82,22 @@ func (h *Handler) HandleInternalRescan(w http.ResponseWriter, r *http.Request) {
 	}
 	var req rescanRequest
 	// The body is optional and most callers send none, so an empty payload is not
-	// an error while a malformed one is reported instead of silently ignored.
-	if err := decodeOptionalJSONBody(r, rescanBodyLimit, &req); err != nil {
+	// an error while a malformed or oversized one is reported explicitly.
+	if err := decodeOptionalJSONBody(w, r, rescanBodyLimit, &req); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"ok": false, "error": "request body too large"})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json body"})
 		return
 	}
 	query := r.URL.Query()
 	paths := rescanPaths(r, req)
+	if len(paths) > rescanMaxPaths {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": fmt.Sprintf("too many paths (max %d)", rescanMaxPaths)})
+		return
+	}
 	wait := req.Wait || query.Get("wait") == "1" || strings.EqualFold(query.Get("wait"), "true")
 	forceMeta := req.ForceMeta || query.Get("force_meta") == "1"
 	forceReprobe := req.ForceReprobe || query.Get("force_reprobe") == "1"
@@ -147,8 +156,11 @@ func (h *Handler) HandleInternalRescan(w http.ResponseWriter, r *http.Request) {
 }
 
 // rescanBodyLimit caps how much JSON /internal/rescan and /admin/api/scan read,
-// so an oversized body costs one bounded allocation instead of a stall.
-const rescanBodyLimit = 256 * 1024
+// and rescanMaxPaths caps how many paths a single request may queue.
+const (
+	rescanBodyLimit = 256 * 1024
+	rescanMaxPaths  = 64
+)
 
 // rescanRequest is the optional JSON body accepted by both scan endpoints. Every
 // field has a query-parameter spelling as well, so a shell one-liner and a JSON
@@ -163,12 +175,12 @@ type rescanRequest struct {
 
 // decodeOptionalJSONBody decodes at most limit bytes of r.Body into v. A body that
 // is absent or nothing but whitespace decodes to the zero value, which is what
-// makes the payload optional; only a non-empty, malformed body is an error.
-func decodeOptionalJSONBody(r *http.Request, limit int64, v any) error {
+// makes the payload optional; oversized bodies return *http.MaxBytesError.
+func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, limit int64, v any) error {
 	if r.Body == nil {
 		return nil
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, limit))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		return err
 	}
@@ -413,7 +425,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // second endpoint, but it always answers 200 with the live status a caller polls.
 func (h *Handler) handleAdminScan(w http.ResponseWriter, r *http.Request) {
 	var req rescanRequest
-	if err := decodeOptionalJSONBody(r, rescanBodyLimit, &req); err != nil {
+	if err := decodeOptionalJSONBody(w, r, rescanBodyLimit, &req); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"ok": false, "error": "request body too large"})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json body"})
 		return
 	}
@@ -421,6 +438,10 @@ func (h *Handler) handleAdminScan(w http.ResponseWriter, r *http.Request) {
 	forceMeta := req.ForceMeta || query.Get("force_meta") == "1"
 	forceReprobe := req.ForceReprobe || query.Get("force_reprobe") == "1"
 	paths := rescanPaths(r, req)
+	if len(paths) > rescanMaxPaths {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": fmt.Sprintf("too many paths (max %d)", rescanMaxPaths)})
+		return
+	}
 
 	started := false
 	if h.scanner != nil {

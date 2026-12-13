@@ -116,7 +116,14 @@ func (l *LocalFS) ListDir(ctx context.Context, relDir string) ([]Entry, error) {
 		if err != nil {
 			return nil, err
 		}
-		if st, statErr := os.Stat(p); statErr != nil || !st.IsDir() {
+		st, statErr := os.Stat(p)
+		if statErr != nil {
+			if errors.Is(statErr, fs.ErrNotExist) {
+				return nil, nil
+			}
+			return nil, statErr
+		}
+		if !st.IsDir() {
 			return nil, nil
 		}
 		dir = p

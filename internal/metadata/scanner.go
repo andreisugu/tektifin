@@ -55,13 +55,17 @@ func NewScanner(st *store.Store, dav storage.Backend, fetcher *Fetcher) *Scanner
 
 // SetNotifyFunc registers an optional callback invoked with newly discovered titles after an incremental scan.
 func (sc *Scanner) SetNotifyFunc(fn func(added []string)) {
+	sc.mu.Lock()
 	sc.notifyFn = fn
+	sc.mu.Unlock()
 }
 
 // SetChangeFunc registers an optional callback invoked with the item IDs a scan
 // added, refreshed or pruned. It fires once per finished scan that changed rows.
 func (sc *Scanner) SetChangeFunc(fn LibraryChangeFunc) {
+	sc.mu.Lock()
 	sc.changeFn = fn
+	sc.mu.Unlock()
 }
 
 // SetMediaRoot records the local media_dir so absolute host paths handed to
@@ -72,7 +76,15 @@ func (sc *Scanner) SetMediaRoot(root string) {
 	if root = path.Clean(root); root == "." || root == "/" {
 		root = ""
 	}
+	sc.mu.Lock()
 	sc.mediaRoot = root
+	sc.mu.Unlock()
+}
+
+func (sc *Scanner) getMediaRoot() string {
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	return sc.mediaRoot
 }
 
 // Status returns a snapshot of current/last scan progress.
@@ -147,6 +159,8 @@ func (sc *Scanner) completeRun(runErr error, delta *scanDelta, notify bool) {
 	}
 	summary := fmt.Sprintf("files=%d probed=%d meta=%d removed=%d",
 		sc.status.ScannedFiles, sc.status.ProbedFiles, sc.status.MetadataFetched, sc.status.RemovedItems)
+	changeFn := sc.changeFn
+	notifyFn := sc.notifyFn
 	sc.mu.Unlock()
 	_ = sc.store.SetMeta("last_scan_at", time.Now().UTC().Format(time.RFC3339))
 	_ = sc.store.SetMeta("last_scan_summary", summary)
@@ -154,11 +168,11 @@ func (sc *Scanner) completeRun(runErr error, delta *scanDelta, notify bool) {
 	if delta == nil {
 		return
 	}
-	if sc.changeFn != nil && len(delta.addedIDs)+len(delta.updatedIDs)+len(delta.removedIDs) > 0 {
-		sc.changeFn(delta.addedIDs, delta.updatedIDs, delta.removedIDs)
+	if changeFn != nil && len(delta.addedIDs)+len(delta.updatedIDs)+len(delta.removedIDs) > 0 {
+		changeFn(delta.addedIDs, delta.updatedIDs, delta.removedIDs)
 	}
-	if notify && len(delta.addedTitles) > 0 && sc.notifyFn != nil {
-		go sc.notifyFn(delta.addedTitles)
+	if notify && len(delta.addedTitles) > 0 && notifyFn != nil {
+		go notifyFn(delta.addedTitles)
 	}
 }
 
@@ -308,7 +322,10 @@ func (sc *Scanner) deleteScoped(ids []string, delta *scanDelta) {
 		return
 	}
 	sort.Strings(ids)
-	_ = sc.store.DeleteItems(ids)
+	if err := sc.store.DeleteItems(ids); err != nil {
+		log.Printf("[scanner] delete %d items: %v", len(ids), err)
+		return
+	}
 	sc.mu.Lock()
 	sc.status.RemovedItems += len(ids)
 	sc.mu.Unlock()

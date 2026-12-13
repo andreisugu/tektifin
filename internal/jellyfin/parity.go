@@ -632,7 +632,7 @@ func (h *Handler) handleMediaUpdated(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(valid) > 0 {
-			if _, err := h.scanner.TriggerPathsAsync(valid, false, false); err == nil {
+			if started, err := h.scanner.TriggerPathsAsync(valid, false, false); err == nil && started {
 				// The scan's change hook broadcasts LibraryChanged with the concrete
 				// added/updated/removed IDs once it finishes, so nothing is announced
 				// here; a second bare event would only double the client work.
