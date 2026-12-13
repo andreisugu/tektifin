@@ -501,6 +501,7 @@ func TestHandlerConcurrentStressAndZeroLeaks(t *testing.T) {
 		badStatuses  int64
 		requestErrs  int64
 		authFlood429 int64
+		httpDone     int32
 		firstErrMu   sync.Mutex
 		firstErr     string
 	)
@@ -629,7 +630,6 @@ func TestHandlerConcurrentStressAndZeroLeaks(t *testing.T) {
 	}
 
 	socketWave := func(wave int) {
-		defer wg.Done()
 		var waveWG sync.WaitGroup
 		for s := 0; s < stressSocketsPerWav; s++ {
 			waveWG.Add(1)
@@ -642,7 +642,8 @@ func TestHandlerConcurrentStressAndZeroLeaks(t *testing.T) {
 					return
 				}
 				atomic.AddInt64(&sockets, 1)
-				// ForceKeepAlive then KeepAlive greet every socket.
+				// ForceKeepAlive then KeepAlive greet every socket; count any
+				// UserDataChanged frame that races ahead of the second greet.
 				greeted := 0
 				for greeted < 2 {
 					op, payload, err := c.readFrame(3 * time.Second)
@@ -658,14 +659,29 @@ func TestHandlerConcurrentStressAndZeroLeaks(t *testing.T) {
 					var msg struct {
 						MessageType string `json:"MessageType"`
 					}
-					if err := json.Unmarshal(payload, &msg); err == nil &&
-						(msg.MessageType == "ForceKeepAlive" || msg.MessageType == "KeepAlive") {
-						greeted++
+					if err := json.Unmarshal(payload, &msg); err == nil {
+						switch msg.MessageType {
+						case "ForceKeepAlive", "KeepAlive":
+							greeted++
+						case "UserDataChanged":
+							atomic.AddInt64(&pushes, 1)
+						}
 					}
 				}
 				p, errs := c.readMessages(200*time.Millisecond, 40*time.Millisecond)
 				atomic.AddInt64(&pushes, int64(p))
 				atomic.AddInt64(&wsErrors, int64(errs))
+				// Under heavy -race CPU contention, the first PlayedItems write can
+				// land slightly after 200ms. Keep the final wave listening until at
+				// least one live push arrives or the HTTP load finishes.
+				if wave == stressSocketWaves-1 {
+					waitUntil := time.Now().Add(5 * time.Second)
+					for atomic.LoadInt64(&pushes) == 0 && atomic.LoadInt32(&httpDone) == 0 && time.Now().Before(waitUntil) {
+						ep, eerrs := c.readMessages(150*time.Millisecond, 40*time.Millisecond)
+						atomic.AddInt64(&pushes, int64(ep))
+						atomic.AddInt64(&wsErrors, int64(eerrs))
+					}
+				}
 				c.closeCleanly()
 			}(s)
 		}
@@ -698,14 +714,30 @@ func TestHandlerConcurrentStressAndZeroLeaks(t *testing.T) {
 		}
 	}
 
+	var httpWG sync.WaitGroup
 	for i := 0; i < stressHTTPWorkers; i++ {
+		httpWG.Add(1)
 		wg.Add(1)
-		go httpWorker(i)
+		go func(id int) {
+			defer httpWG.Done()
+			httpWorker(id)
+		}(i)
 	}
-	for w := 0; w < stressSocketWaves; w++ {
-		wg.Add(1)
-		go socketWave(w)
-	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		httpWG.Wait()
+		atomic.StoreInt32(&httpDone, 1)
+	}()
+	// Run socket waves sequentially across the concurrent HTTP load so connections
+	// overlap the PlayedItems broadcasts instead of all expiring in the first 200ms.
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for w := 0; w < stressSocketWaves; w++ {
+			socketWave(w)
+		}
+	}()
 	for f := 0; f < 8; f++ {
 		wg.Add(1)
 		go flood(f)
