@@ -80,6 +80,23 @@ func NewHandler(cfg *config.Config, st *store.Store, dav storage.Backend, fetche
 	h.lanNets = parseIPNets(cfg.GetLANCIDRs())
 	h.corsOrigins, h.corsAllowAll = parseCORSOrigins(cfg.GetCORSAllowedOrigins())
 	h.ws.SessionsSnapshot = h.wsSessionsSnapshot
+	if scanner != nil {
+		// One scan can add, refresh or prune any number of rows. Reported here with
+		// concrete IDs, a targeted scan lets clients refresh exactly what moved and
+		// lets the trickplay memo drop only the items whose files changed, instead
+		// of a bare "library changed" that forces every grid and tile listing to
+		// start over.
+		scanner.SetChangeFunc(func(addedIDs, updatedIDs, removedIDs []string) {
+			for _, ids := range [][]string{addedIDs, updatedIDs, removedIDs} {
+				for _, id := range ids {
+					h.trickplayCacheInvalidate(id)
+				}
+			}
+			// Non-nil slices keep ItemsAdded/ItemsUpdated/ItemsRemoved as [] on the
+			// wire; native clients decode them as arrays, not nullable.
+			h.ws.BroadcastLibraryChanged(nonNilIDs(addedIDs), nonNilIDs(updatedIDs), nonNilIDs(removedIDs))
+		})
+	}
 	return h
 }
 

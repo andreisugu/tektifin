@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	_ "embed"
@@ -79,13 +80,123 @@ func (h *Handler) HandleInternalRescan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	forceMeta := r.URL.Query().Get("force_meta") == "1"
-	forceReprobe := r.URL.Query().Get("force_reprobe") == "1"
-	started := false
-	if h.scanner != nil {
-		started = h.scanner.TriggerAsyncOpts(forceMeta, forceReprobe)
+	var req rescanRequest
+	// The body is optional and most callers send none, so an empty payload is not
+	// an error while a malformed one is reported instead of silently ignored.
+	if err := decodeOptionalJSONBody(r, rescanBodyLimit, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json body"})
+		return
 	}
+	query := r.URL.Query()
+	paths := rescanPaths(r, req)
+	wait := req.Wait || query.Get("wait") == "1" || strings.EqualFold(query.Get("wait"), "true")
+	forceMeta := req.ForceMeta || query.Get("force_meta") == "1"
+	forceReprobe := req.ForceReprobe || query.Get("force_reprobe") == "1"
+
+	if h.scanner == nil {
+		// Without a scanner nothing can start; report success either way so a
+		// fire-and-forget caller and a waiting caller both see a coherent answer.
+		code := http.StatusAccepted
+		if wait {
+			code = http.StatusOK
+		}
+		writeJSON(w, code, map[string]any{"ok": true, "started": false})
+		return
+	}
+
+	if len(paths) > 0 {
+		if wait {
+			// ScanPaths validates before it claims the slot, so a bad path answers
+			// 400 while a storage failure mid-scan keeps its partial result.
+			res, err := h.scanner.ScanPaths(r.Context(), paths, forceMeta, forceReprobe)
+			switch {
+			case errors.Is(err, metadata.ErrScanRunning):
+				writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+			case err != nil && res == nil:
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+			case err != nil:
+				writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error(), "result": res})
+			default:
+				writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": res})
+			}
+			return
+		}
+		started, err := h.scanner.TriggerPathsAsync(paths, forceMeta, forceReprobe)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "started": started, "paths": paths})
+		return
+	}
+
+	if wait {
+		err := h.scanner.ScanSyncOpts(r.Context(), forceMeta, forceReprobe)
+		switch {
+		case errors.Is(err, metadata.ErrScanRunning):
+			writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "error": err.Error()})
+		case err != nil:
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		default:
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "scan": h.scanner.Status()})
+		}
+		return
+	}
+	started := h.scanner.TriggerAsyncOpts(forceMeta, forceReprobe)
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "started": started})
+}
+
+// rescanBodyLimit caps how much JSON /internal/rescan and /admin/api/scan read,
+// so an oversized body costs one bounded allocation instead of a stall.
+const rescanBodyLimit = 256 * 1024
+
+// rescanRequest is the optional JSON body accepted by both scan endpoints. Every
+// field has a query-parameter spelling as well, so a shell one-liner and a JSON
+// caller reach the same code path.
+type rescanRequest struct {
+	Paths        []string `json:"paths"`
+	Path         string   `json:"path"`
+	Wait         bool     `json:"wait"`
+	ForceMeta    bool     `json:"force_meta"`
+	ForceReprobe bool     `json:"force_reprobe"`
+}
+
+// decodeOptionalJSONBody decodes at most limit bytes of r.Body into v. A body that
+// is absent or nothing but whitespace decodes to the zero value, which is what
+// makes the payload optional; only a non-empty, malformed body is an error.
+func decodeOptionalJSONBody(r *http.Request, limit int64, v any) error {
+	if r.Body == nil {
+		return nil
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, limit))
+	if err != nil {
+		return err
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	return json.Unmarshal(raw, v)
+}
+
+// rescanPaths folds the query-parameter and JSON-body path spellings into the
+// ordered list ResolvePaths will validate and collapse.
+func rescanPaths(r *http.Request, req rescanRequest) []string {
+	query := r.URL.Query()
+	paths := make([]string, 0, len(query["path"])+len(req.Paths)+1)
+	for _, raw := range query["path"] {
+		if p := strings.TrimSpace(raw); p != "" {
+			paths = append(paths, p)
+		}
+	}
+	for _, raw := range req.Paths {
+		if p := strings.TrimSpace(raw); p != "" {
+			paths = append(paths, p)
+		}
+	}
+	if p := strings.TrimSpace(req.Path); p != "" {
+		paths = append(paths, p)
+	}
+	return paths
 }
 
 // ServeHTTP handles /admin UI and /admin/api/* management endpoints.
@@ -114,14 +225,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/admin/api/quickconnect" && r.Method == http.MethodPost:
 		h.handleQuickConnectApprove(w, r, u)
 	case p == "/admin/api/scan" && r.Method == http.MethodPost:
-		forceMeta := r.URL.Query().Get("force_meta") == "1"
-		forceReprobe := r.URL.Query().Get("force_reprobe") == "1"
-		started := h.scanner != nil && h.scanner.TriggerAsyncOpts(forceMeta, forceReprobe)
-		var scanStat metadata.ScanStatus
-		if h.scanner != nil {
-			scanStat = h.scanner.Status()
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"started": started, "scan": scanStat})
+		h.handleAdminScan(w, r)
 	case p == "/admin/api/blurhash-backfill" && r.Method == http.MethodPost:
 		n := 0
 		if h.scanner != nil {
@@ -302,6 +406,44 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// handleAdminScan is the console's scan trigger. It accepts the same optional
+// paths as /internal/rescan, so the UI can offer "rescan this folder" without a
+// second endpoint, but it always answers 200 with the live status a caller polls.
+func (h *Handler) handleAdminScan(w http.ResponseWriter, r *http.Request) {
+	var req rescanRequest
+	if err := decodeOptionalJSONBody(r, rescanBodyLimit, &req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json body"})
+		return
+	}
+	query := r.URL.Query()
+	forceMeta := req.ForceMeta || query.Get("force_meta") == "1"
+	forceReprobe := req.ForceReprobe || query.Get("force_reprobe") == "1"
+	paths := rescanPaths(r, req)
+
+	started := false
+	if h.scanner != nil {
+		if len(paths) > 0 {
+			var err error
+			started, err = h.scanner.TriggerPathsAsync(paths, forceMeta, forceReprobe)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+				return
+			}
+		} else {
+			started = h.scanner.TriggerAsyncOpts(forceMeta, forceReprobe)
+		}
+	}
+	var scanStat metadata.ScanStatus
+	if h.scanner != nil {
+		scanStat = h.scanner.Status()
+	}
+	if len(paths) > 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"started": started, "scan": scanStat, "paths": paths})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"started": started, "scan": scanStat})
 }
 
 func (h *Handler) handleBackupToNAS(w http.ResponseWriter, r *http.Request) {

@@ -601,6 +601,48 @@ func (h *Handler) handleMediaUpdated(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "admin required", http.StatusForbidden)
 		return
 	}
+	// Sonarr and Radarr send the changed files as {"Updates":[{"Path":...}]}. The
+	// body is advisory: a legacy caller sends nothing, a container-mapped path may
+	// not exist here, and neither is worth failing a webhook that will fire again.
+	var body struct {
+		Updates []struct {
+			Path       string `json:"Path"`
+			UpdateType string `json:"UpdateType"`
+		} `json:"Updates"`
+	}
+	if r.Body != nil {
+		if raw, err := io.ReadAll(io.LimitReader(r.Body, 256*1024)); err == nil {
+			_ = json.Unmarshal(raw, &body)
+		}
+	}
+	paths := make([]string, 0, len(body.Updates))
+	for _, up := range body.Updates {
+		if p := strings.TrimSpace(up.Path); p != "" {
+			paths = append(paths, p)
+		}
+	}
+
+	if h.scanner != nil && len(paths) > 0 {
+		// Each path is resolved on its own: one mapped movie must not be discarded
+		// because the same batch also names a path this server does not own.
+		valid := make([]string, 0, len(paths))
+		for _, p := range paths {
+			if targets, err := h.scanner.ResolvePaths([]string{p}); err == nil && len(targets) > 0 {
+				valid = append(valid, p)
+			}
+		}
+		if len(valid) > 0 {
+			if _, err := h.scanner.TriggerPathsAsync(valid, false, false); err == nil {
+				// The scan's change hook broadcasts LibraryChanged with the concrete
+				// added/updated/removed IDs once it finishes, so nothing is announced
+				// here; a second bare event would only double the client work.
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+		}
+	}
+	// No usable path (a legacy or container-mapped webhook): fall back to the full
+	// scan plus the bare LibraryChanged those callers have always received.
 	if h.scanner != nil {
 		h.scanner.TriggerAsync(false)
 	}
