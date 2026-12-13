@@ -2,10 +2,14 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -55,7 +59,7 @@ func usage() {
 
 Usage:
   tekt serve [-config /etc/tektifin/config.yml]
-  tekt scan  [-config /etc/tektifin/config.yml] [-force-meta]
+  tekt scan  [-config ...] [-path <file|dir>]... [-json] [-async] [-offline] [-force-meta] [-reprobe] [path...]
   tekt user add    [-config ...] [-admin] [-stream auto|redirect|proxy] <username>
   tekt user passwd [-config ...] <username>
   tekt user list   [-config ...]
@@ -124,14 +128,15 @@ func runServe(args []string) {
 
 	fetcher := metadata.NewFetcher(cfg.ImagesDir(), cfg.GetTMDBKey)
 	scanner := metadata.NewScanner(st, dav, fetcher)
+	scanner.SetMediaRoot(cfg.GetMediaDir())
 	jfHandler := jellyfin.NewHandler(cfg, st, dav, fetcher, scanner, serverID)
 	scanner.SetNotifyFunc(func(added []string) {
 		if len(added) == 0 {
 			return
 		}
-		// Connected clients refresh on LibraryChanged, so new episodes and movies
-		// appear without waiting for the next app reload.
-		jfHandler.WSHub().BroadcastLibraryChanged([]string{}, []string{}, []string{})
+		// LibraryChanged is broadcast by the handler's change callback with the
+		// exact added/updated/removed IDs, so this webhook only has to reach
+		// Discord.
 		hook := cfg.GetDiscordWebhook()
 		if hook == "" {
 			return
@@ -217,27 +222,267 @@ func runServe(args []string) {
 	_ = srv.Shutdown(ctx)
 }
 
-func runScan(args []string) {
-	fs := flag.NewFlagSet("scan", flag.ExitOnError)
-	cfgPath := fs.String("config", "/etc/tektifin/config.yml", "path to config.yml")
-	forceMeta := fs.Bool("force-meta", false, "force metadata/artwork refresh")
-	forceReprobe := fs.Bool("reprobe", false, "re-probe media headers & MKV chapters")
-	_ = fs.Parse(args)
+// stringSliceFlag accumulates a repeated flag (-path a -path b) instead of
+// letting the last occurrence win.
+type stringSliceFlag []string
 
-	cfg, st, _ := openCore(*cfgPath)
+func (s *stringSliceFlag) String() string { return strings.Join(*s, ", ") }
+
+func (s *stringSliceFlag) Set(v string) error {
+	if v = strings.TrimSpace(v); v != "" {
+		*s = append(*s, v)
+	}
+	return nil
+}
+
+// scanOptions carries the parsed `tekt scan` flags into both routes, so the
+// live-daemon handoff and the offline direct scan agree on every input.
+type scanOptions struct {
+	paths        []string
+	forceMeta    bool
+	forceReprobe bool
+	async        bool
+	offline      bool
+	jsonOut      bool
+	serverURL    string
+}
+
+// scanRequest is the JSON body /internal/rescan accepts.
+type scanRequest struct {
+	Paths        []string `json:"paths"`
+	Wait         bool     `json:"wait"`
+	ForceMeta    bool     `json:"force_meta"`
+	ForceReprobe bool     `json:"force_reprobe"`
+}
+
+// scanResponse mirrors the /internal/rescan reply: a waiting scan answers with
+// result (targeted) or scan (whole library), a queued one with started+paths.
+type scanResponse struct {
+	OK      bool                 `json:"ok"`
+	Started bool                 `json:"started"`
+	Paths   []string             `json:"paths"`
+	Result  *metadata.ScanResult `json:"result"`
+	Scan    *metadata.ScanStatus `json:"scan"`
+	Error   string               `json:"error"`
+}
+
+// scanReport is the machine-readable document -json writes.
+type scanReport struct {
+	OK      bool                 `json:"ok"`
+	Mode    string               `json:"mode"`
+	Result  *metadata.ScanResult `json:"result,omitempty"`
+	Scan    *metadata.ScanStatus `json:"scan,omitempty"`
+	Started *bool                `json:"started,omitempty"`
+	Paths   []string             `json:"paths,omitempty"`
+	Error   string               `json:"error,omitempty"`
+}
+
+// emitScanJSON writes one JSON document, so a script can parse a scan tick.
+func emitScanJSON(w io.Writer, rep scanReport) {
+	if err := json.NewEncoder(w).Encode(rep); err != nil {
+		log.Fatalf("encode json: %v", err)
+	}
+}
+
+// daemonBaseURL resolves where the live daemon listens. An empty result means
+// "no daemon to talk to": listen_addr carries an ephemeral port (tests) or is
+// not host:port at all, so the caller falls through to the offline scan.
+func daemonBaseURL(cfg *config.Config, override string) string {
+	if override != "" {
+		return strings.TrimRight(strings.TrimSpace(override), "/")
+	}
+	host, port, err := net.SplitHostPort(strings.TrimSpace(cfg.ListenAddr))
+	if err != nil || port == "" || port == "0" {
+		return ""
+	}
+	switch host {
+	case "", "0.0.0.0", "::", "[::]":
+		host = "127.0.0.1"
+	}
+	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
+		host = "[" + host + "]" // a bare IPv6 literal needs brackets in a URL
+	}
+	return "http://" + host + ":" + port
+}
+
+// tryDaemonScan hands the scan to a running daemon over /internal/rescan and
+// reports whether it did. It returns false only when the offline direct scan
+// should run instead: -offline was asked for, there is no address to call, or
+// nothing answered there and no -url pinned one.
+func tryDaemonScan(cfg *config.Config, o scanOptions) bool {
+	if o.offline {
+		return false
+	}
+	base := daemonBaseURL(cfg, o.serverURL)
+	if base == "" {
+		return false
+	}
+	payload, err := json.Marshal(scanRequest{
+		Paths:        o.paths,
+		Wait:         !o.async,
+		ForceMeta:    o.forceMeta,
+		ForceReprobe: o.forceReprobe,
+	})
+	if err != nil {
+		log.Fatalf("encode rescan request: %v", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, base+"/internal/rescan", bytes.NewReader(payload))
+	if err != nil {
+		log.Fatalf("build rescan request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if tok := cfg.GetInternalToken(); tok != "" {
+		req.Header.Set("X-Tektifin-Token", tok)
+	}
+
+	// A waiting scan runs a probe and metadata pass, so it is bounded like the
+	// offline one; -async only waits for the queue acknowledgement.
+	timeout := 45 * time.Minute
+	if o.async {
+		timeout = 15 * time.Second
+	}
+	client := &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			// A closed port must fail in seconds, not stall behind the OS SYN
+			// retry budget, because the fallback below only runs on error.
+			DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
+		},
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		if o.serverURL != "" {
+			// An explicit -url is a contract: never silently scan a local copy.
+			log.Fatalf("live scan at %s: %v", base, err)
+		}
+		return false
+	}
+	defer resp.Body.Close()
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		msg := strings.TrimSpace(string(raw))
+		var sr scanResponse
+		if json.Unmarshal(raw, &sr) == nil && strings.TrimSpace(sr.Error) != "" {
+			msg = strings.TrimSpace(sr.Error)
+		}
+		if msg == "" && readErr != nil {
+			msg = readErr.Error()
+		}
+		if o.jsonOut {
+			// stdout stays clean on failure so a caller can pipe it unguarded.
+			emitScanJSON(os.Stderr, scanReport{OK: false, Mode: "live", Error: msg})
+		} else {
+			fmt.Fprintf(os.Stderr, "live scan failed (%d %s): %s\n",
+				resp.StatusCode, http.StatusText(resp.StatusCode), msg)
+		}
+		os.Exit(1)
+	}
+
+	var sr scanResponse
+	if err := json.Unmarshal(raw, &sr); err != nil {
+		log.Fatalf("decode daemon response (%d): %v", resp.StatusCode, err)
+	}
+	if o.jsonOut {
+		rep := scanReport{OK: true, Mode: "live", Result: sr.Result, Scan: sr.Scan}
+		if sr.Result == nil && sr.Scan == nil {
+			started := sr.Started
+			rep.Started = &started
+			rep.Paths = sr.Paths
+		}
+		emitScanJSON(os.Stdout, rep)
+		return true
+	}
+	switch {
+	case sr.Result != nil:
+		fmt.Printf("Scan complete (live): files=%d probed=%d metadata=%d added=%d updated=%d removed=%d (%dms)\n",
+			sr.Result.ScannedFiles, sr.Result.ProbedFiles, sr.Result.MetadataFetched,
+			len(sr.Result.AddedIDs), len(sr.Result.UpdatedIDs), len(sr.Result.RemovedIDs), sr.Result.ElapsedMs)
+	case sr.Scan != nil:
+		fmt.Printf("Scan complete (live): files=%d probed=%d metadata=%d removed=%d\n",
+			sr.Scan.ScannedFiles, sr.Scan.ProbedFiles, sr.Scan.MetadataFetched, sr.Scan.RemovedItems)
+	default:
+		fmt.Printf("Scan queued (live): started=%v\n", sr.Started)
+	}
+	return true
+}
+
+// scanOffline scans the SQLite database in this process, both for -offline and
+// for the fallback when no daemon answered.
+func scanOffline(cfgPath string, o scanOptions) {
+	cfg, st, _ := openCore(cfgPath)
 	defer st.Close()
 	dav := openStorage(cfg)
 	fetcher := metadata.NewFetcher(cfg.ImagesDir(), cfg.GetTMDBKey)
 	scanner := metadata.NewScanner(st, dav, fetcher)
+	// Absolute paths collapse onto the same media root the daemon resolves.
+	scanner.SetMediaRoot(cfg.GetMediaDir())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 	defer cancel()
-	if err := scanner.ScanSyncOpts(ctx, *forceMeta, *forceReprobe); err != nil {
+
+	if len(o.paths) > 0 {
+		res, err := scanner.ScanPaths(ctx, o.paths, o.forceMeta, o.forceReprobe)
+		if err != nil {
+			log.Fatalf("scan failed: %v", err)
+		}
+		if o.jsonOut {
+			emitScanJSON(os.Stdout, scanReport{OK: true, Mode: "offline", Result: res})
+			return
+		}
+		fmt.Printf("Scan complete: files=%d probed=%d metadata=%d added=%d updated=%d removed=%d (%dms)\n",
+			res.ScannedFiles, res.ProbedFiles, res.MetadataFetched,
+			len(res.AddedIDs), len(res.UpdatedIDs), len(res.RemovedIDs), res.ElapsedMs)
+		return
+	}
+
+	if err := scanner.ScanSyncOpts(ctx, o.forceMeta, o.forceReprobe); err != nil {
 		log.Fatalf("scan failed: %v", err)
 	}
 	st2 := scanner.Status()
+	if o.jsonOut {
+		emitScanJSON(os.Stdout, scanReport{OK: true, Mode: "offline", Scan: &st2})
+		return
+	}
 	fmt.Printf("Scan complete: files=%d probed=%d metadata=%d removed=%d\n",
 		st2.ScannedFiles, st2.ProbedFiles, st2.MetadataFetched, st2.RemovedItems)
+}
+
+func runScan(args []string) {
+	fs := flag.NewFlagSet("scan", flag.ExitOnError)
+	cfgPath := fs.String("config", "/etc/tektifin/config.yml", "path to config.yml")
+	var pathFlags stringSliceFlag
+	fs.Var(&pathFlags, "path", "file or folder to rescan, media-root-relative or absolute (repeatable)")
+	forceMeta := fs.Bool("force-meta", false, "force metadata/artwork refresh")
+	forceReprobe := fs.Bool("reprobe", false, "re-probe media headers & MKV chapters")
+	async := fs.Bool("async", false, "queue the scan on a running daemon and return immediately")
+	offline := fs.Bool("offline", false, "scan the SQLite database directly instead of asking a running daemon")
+	jsonOut := fs.Bool("json", false, "print a machine-readable JSON report on stdout")
+	serverURL := fs.String("url", "", "daemon base URL override, e.g. http://127.0.0.1:8096")
+	_ = fs.Parse(args)
+
+	opts := scanOptions{
+		forceMeta:    *forceMeta,
+		forceReprobe: *forceReprobe,
+		async:        *async,
+		offline:      *offline,
+		jsonOut:      *jsonOut,
+		serverURL:    *serverURL,
+	}
+	// Both spellings scan the same paths: -path a -path b and bare positionals.
+	opts.paths = append(opts.paths, pathFlags...)
+	opts.paths = append(opts.paths, fs.Args()...)
+
+	// The config is read first so a live daemon can answer for a database this
+	// process never opens: no second writer, no migration against a live WAL.
+	cfg, err := config.Load(*cfgPath)
+	if err != nil {
+		log.Fatalf("load config: %v", err)
+	}
+	if tryDaemonScan(cfg, opts) {
+		return
+	}
+	scanOffline(*cfgPath, opts)
 }
 
 func runUser(args []string) {
