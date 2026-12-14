@@ -14,7 +14,7 @@ Before opening an issue or pull request, please keep Tektifin's non-negotiable e
 
 ## Local Development
 
-Requires **Go 1.22+** (and `node` only if checking frontend JS syntax).
+Requires **Go 1.26+** (and `node` only if checking frontend JS syntax).
 
 ```bash
 # Format, vet, test, and build static binary

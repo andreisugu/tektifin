@@ -99,7 +99,7 @@ flowchart LR
 
 ### Option 1: Local Media Directory (Fastest — 60 seconds)
 
-Requires **Go 1.22+** (or download a static binary from [Releases](https://github.com/andreisugu/tektifin/releases)).
+Requires **Go 1.26+** (or download a static binary from [Releases](https://github.com/andreisugu/tektifin/releases)).
 
 ```bash
 git clone https://github.com/andreisugu/tektifin.git
