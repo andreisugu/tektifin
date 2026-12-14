@@ -4,6 +4,12 @@ All notable changes to Tektifin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.2] - 2026-12-14
+
+### Changed
+- Bumped `modernc.org/sqlite` `v1.33.1` → `v1.64.0`, `golang.org/x/crypto` `v0.26.0` → `v0.61.0`, and transitive `modernc.org/libc`, `modernc.org/mathutil`, `modernc.org/memory`, `modernc.org/strutil`, `modernc.org/gc/v3`, `golang.org/x/sys`, `github.com/dustin/go-humanize`, `github.com/mattn/go-isatty`, and `github.com/ncruces/go-strftime`.
+- Raised the minimum Go toolchain to **Go 1.26** (required by `modernc.org/sqlite v1.64.0`), updating the `go` directive, CI/release workflows, Dockerfile builder image, and contributor docs accordingly.
+
 ## [1.7.1] - 2026-12-13
 
 ### Added
