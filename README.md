@@ -10,6 +10,7 @@
 [![CGO](https://img.shields.io/badge/CGO-disabled-2ea44f)](Makefile)
 [![Jellyfin API](https://img.shields.io/badge/Jellyfin_API-10.10-00A4DC)](docs/jellyfin-parity.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-Join_the_community-5865F2?logo=discord&logoColor=white)](https://discord.gg/hMpK3QpXKn)
 
 Single ~12.8 MB static binary (`tekt`) · ~15 MiB steady RAM · Zero FFmpeg · Embedded Web Cinema UI & `/admin` console
 
@@ -315,6 +316,11 @@ make build          # Build static CGO_ENABLED=0 ./tekt binary
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture guidelines and PR expectations, [SECURITY.md](SECURITY.md) for reporting vulnerabilities, and [CHANGELOG.md](CHANGELOG.md) for release history.
+
+## Community
+
+Setup questions, bug reports, and feature requests are welcome on Discord:
+**[discord.gg/hMpK3QpXKn](https://discord.gg/hMpK3QpXKn)**
 
 ## License
 
