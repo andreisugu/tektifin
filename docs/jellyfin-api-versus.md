@@ -6,6 +6,7 @@
 
 ## 1. Executive summary
 
+<!-- BEGIN GENERATED:versus-executive-summary -->
 Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This audit compares **every operation in the official Jellyfin 10.10.7 OpenAPI document** against the dispatch and handler code in `internal/jellyfin/` (plus the controller-only wire surface and DTO/body shapes).
 
 | Status | Operations | Share of 362 | Meaning |
@@ -24,6 +25,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 - Query-parameter debt is concentrated in a few high-fanout operations: `GET /Items` has **86** official query params, and the top 20 operations account for 895 of the 1,665 query params (53.8%), while the four direct-play stream routes expose **48–51** each. The stream handlers intentionally accept direct-play only.
 - **19 partial** and **11 stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **11** missing operations have an exact collision/shadowing explanation rather than a plain 404.
 - **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **266 non-implemented operations** (`19 partial + 11 stub + 236 missing`).
+<!-- END GENERATED:versus-executive-summary -->
 
 ## 2. Baseline, provenance, and method
 
@@ -56,14 +58,17 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 
 ### 3.1 By HTTP method
 
+<!-- BEGIN GENERATED:versus-method-table -->
 | Method | Operations | Implemented | Partial | Stub | Missing | Implemented % |
 |---|---|---|---|---|---|---|
 | GET | 201 | 62 | 9 | 8 | 122 | 30.8% |
 | POST | 129 | 27 | 8 | 2 | 92 | 20.9% |
 | DELETE | 32 | 7 | 2 | 1 | 22 | 21.9% |
+<!-- END GENERATED:versus-method-table -->
 
 ### 3.2 By tag (all 60 official tags)
 
+<!-- BEGIN GENERATED:versus-tag-table -->
 | Tag | Total | Impl | Partial | Stub | Missing | Impl % |
 |---|---|---|---|---|---|---|
 | LiveTv | 41 | 0 | 0 | 2 | 39 | 0.0% |
@@ -126,7 +131,9 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | Trailers | 1 | 0 | 0 | 0 | 1 | 0.0% |
 | UniversalAudio | 1 | 0 | 0 | 0 | 1 | 0.0% |
 | VideoAttachments | 1 | 0 | 0 | 0 | 1 | 0.0% |
+<!-- END GENERATED:versus-tag-table -->
 
+<!-- BEGIN GENERATED:versus-partial-table -->
 ### 3.3 Partial operations (19)
 
 | Method | Path | Tag | Material gap |
@@ -150,7 +157,9 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | POST | `/Users/{userId}/Policy` | User | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating/EnableRemoteAccess/AccessSchedules only; rejects self-demotion |
 | GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}` | Subtitle | external sidecar subtitles only; serves/converts text to WebVTT; ignores 8 query params incl. start/end position |
 | GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/{routeStartPositionTicks}/Stream.{routeFormat}` | Subtitle | startTicks path accepted but not used for cue trimming; external sidecars only; ignores 8 query params |
+<!-- END GENERATED:versus-partial-table -->
 
+<!-- BEGIN GENERATED:versus-stub-table -->
 ### 3.4 Stub operations (11)
 
 | Method | Path | Tag | Fixed/stub behavior |
@@ -166,9 +175,11 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | POST | `/Sessions/Capabilities` | Session | no-op 204; ignores query/body |
 | POST | `/Sessions/Capabilities/Full` | Session | no-op 204; ignores query/body |
 | DELETE | `/Videos/ActiveEncodings` | HlsSegment | no-op 204; ignores query/body |
+<!-- END GENERATED:versus-stub-table -->
 
 ### 3.5 Missing operations whose route is shadowed or otherwise notable
 
+<!-- BEGIN GENERATED:versus-missing-reason-table -->
 | Method | Path | Why it is missing rather than a working method |
 |---|---|---|
 | DELETE | `/Items` | GET query branch ignores method; DELETE returns item list |
@@ -182,12 +193,15 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | GET | `/UserViews/GroupingOptions` | official path absent; controller-only /Users/{userId}/GroupingOptions alias returns [] |
 | POST | `/Users` | path exists for GET, not POST |
 | GET | `/Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8` | 6-segment subtitle branch reaches text handler with m3u8 ext; no HLS playlist |
+<!-- END GENERATED:versus-missing-reason-table -->
 
+<!-- BEGIN GENERATED:versus-interpretive-cautions -->
 ### 3.6 Interpretive cautions
 
 - 61 of the 96 implemented operations have notes; only 35 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
 - Some operations are deliberately limited by the **zero-transcode anti-goal** (`/Videos/.../stream*`, `/Audio/.../stream*`, trickplay generation, direct-play only). They count as implemented because the route and direct-play flow work; their ignored transcode/resize/start-position parameters are called out in notes and in [§4.7](#47-streaming-subtitles-themes-and-images).
 - The official code has controller-only routes that real clients do call (for example `/Users/{userId}/Items/{itemId}/UserData` and `/Users/{userId}/Items/{itemId}/Rating`). Tektifin's support for those aliases varies even where the OpenAPI path is present or absent; [Appendix B](#appendix-b-controller-only-routes-35) prevents the OpenAPI-only view from hiding that.
+<!-- END GENERATED:versus-interpretive-cautions -->
 
 ## 4. Detailed comparison
 
@@ -245,10 +259,13 @@ Tier 1 replay now passes the entire negative auth/error matrix with those nine d
 
 ### 4.4 Query parameters
 
+<!-- BEGIN GENERATED:versus-query-stats -->
 There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 126 touched operations, **81 operations carry 661 query params**; the **106 unimplemented operations carry 1,004 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
+<!-- END GENERATED:versus-query-stats -->
 
 **Top 20 query surfaces:**
 
+<!-- BEGIN GENERATED:versus-top-query-table -->
 | Operation | Query params | Status | Audit note |
 |---|---|---|---|
 | `GET /Items` | 86 | implemented | accepts 32 of 86 query params; skips COUNT when EnableTotalRecordCount=false |
@@ -271,6 +288,7 @@ There are **187** query-bearing operations with **1,665** total query parameters
 | `GET /LiveTv/Recordings` | 19 | missing | — |
 | `GET /Audio/{itemId}/universal` | 18 | missing | — |
 | `GET /Genres` | 18 | implemented | returns QueryResult of synthetic Genre DTOs; reads parentId only of 18 query params |
+<!-- END GENERATED:versus-top-query-table -->
 
 **Query-semantics patterns**
 
@@ -283,7 +301,9 @@ There are **187** query-bearing operations with **1,665** total query parameters
 
 ### 4.5 Request bodies
 
+<!-- BEGIN GENERATED:versus-body-stats -->
 There are **78 request-body-bearing operations**, all `POST`; **22** of those are touched (14 implemented, 7 partial, 1 stub) and **56** are missing. The table below covers every touched body-bearing operation.
+<!-- END GENERATED:versus-body-stats -->
 
 | Operation | Official request schema | Tektifin request handling / gap |
 |---|---|---|
@@ -313,14 +333,15 @@ There are **78 request-body-bearing operations**, all `POST`; **22** of those ar
 **Cross-cutting body notes**
 
 - JSON decoding is bounded per handler (`io.LimitReader`), usually 8–64 KiB; image uploads accept raw or base64 bytes up to 4 MiB (item images) or 2 MiB (user images). Official endpoints use full DTO binding and provider-specific validation.
-- Malformed JSON returns `400` plain text on most handlers, but a few advisory endpoints (for example `/Library/Media/Updated`) tolerate empty/unparseable bodies and still return 204.
+- Malformed JSON returns `400` RFC 9110 ProblemDetails JSON via the centralized validation responder, but a few advisory endpoints (for example `/Library/Media/Updated`) tolerate empty/unparseable bodies and still return 204.
 - `POST /Collections` has **no JSON body** in the 10.10.7 spec; it is query-driven (`name`, `ids`, `parentId`, `isLocked`). Tektifin additionally accepts a JSON fallback with `Name`, `Overview`, `Ids`. `Overview` is not an official field and `parentId`/`isLocked` are ignored.
 - `POST /DisplayPreferences/{id}` stores the raw request bytes rather than validating `DisplayPreferencesDto`; that preserves round-trip custom prefs but accepts non-schema payloads.
 
 ### 4.6 Response schemas and DTOs
 
-The primary DTO diff below compares JSON struct tags in `internal/jellyfin/dto.go` against the 10.10.7 component schemas. `fields ours / official` counts distinct JSON keys tagged in the Go struct; it does not count nested inherited structs unless the parser flattened them (manual checks caught `SystemInfo`/embedded PublicSystemInfo and map-based handlers).
+The primary DTO diff below is generated from `dto_gaps.json`, which compares JSON tags collected recursively from the Go structs (including embedded structs such as `SystemInfo`/`PublicSystemInfo`) plus related types against the 10.10.7 component schemas. `fields ours / official` counts distinct JSON keys.
 
+<!-- BEGIN GENERATED:versus-dto-table -->
 | Tektifin type → official schema | fields ours / official | missing / extra | Field-level gap |
 |---|---|---|---|
 | BaseItemDto | 55 / 153 | 98 / 0 | missing: AirDays, AirTime, AirsAfterSeasonNumber, AirsBeforeEpisodeNumber, AirsBeforeSeasonNumber, Album, AlbumArtist, AlbumArtists, AlbumCount, AlbumId, AlbumPrimaryImageTag, Altitude, Aperture, ArtistCount, ArtistItems, Artists, AspectRatio, Audio, CameraMake, CameraModel, ChannelId, ChannelName, ChannelNumber, ChannelPrimaryImageTag, ChannelType, CompletionPercentage, CriticRating, CumulativeRunTimeTicks, CurrentProgram, CustomRating, DateLastMediaAdded, DisplayOrder, DisplayPreferencesId, EnableMediaSourceDisplay, EndDate, EpisodeCount, EpisodeTitle, ExposureTime, ExternalUrls, FocalLength, ForcedSortName, HasLyrics, Height, ImageOrientation, IsHD, IsKids, IsLive, IsMovie, IsNews, IsPlaceHolder, IsPremiere, IsRepeat, IsSeries, IsSports, IsoSpeedRating, IsoType, Latitude, LocalTrailerCount, LockData, LockedFields, Longitude, MediaSourceCount, MovieCount, MusicVideoCount, NormalizationGain, Number, ParentArtImageTag, ParentArtItemId, ParentLogoImageTag, ParentLogoItemId, ParentPrimaryImageItemId, ParentPrimaryImageTag, ParentThumbImageTag, ParentThumbItemId, PartCount, PlayAccess, PreferredMetadataCountryCode, PreferredMetadataLanguage, PrimaryImageAspectRatio, ProductionLocations, ProgramCount, ProgramId, RemoteTrailers, ScreenshotImageTags, SeriesCount, SeriesStudio, SeriesThumbImageTag, SeriesTimerId, ShutterSpeed, Software, SongCount, SourceType, SpecialFeatureCount, StartDate, TimerId, TrailerCount, Video3DFormat, Width |
@@ -337,11 +358,22 @@ The primary DTO diff below compares JSON struct tags in `internal/jellyfin/dto.g
 | MediaStreamDto → MediaStream | 26 / 63 | 37 / 0 | missing: AspectRatio, AudioSpatialFormat, BitRate, BlPresentFlag, CodecTag, CodecTimeBase, ColorPrimaries, ColorRange, ColorSpace, ColorTransfer, Comment, DvBlSignalCompatibilityId, DvLevel, DvProfile, DvVersionMajor, DvVersionMinor, ElPresentFlag, IsAVC, IsAnamorphic, IsHearingImpaired, Level, LocalizedDefault, LocalizedExternal, LocalizedForced, LocalizedHearingImpaired, LocalizedUndefined, NalLengthSize, PacketLength, PixelFormat, Profile, RefFrames, ReferenceFrameRate, Rotation, RpuPresentFlag, Score, TimeBase, VideoDoViTitle |
 | PlaybackInfoResponse | 2 / 3 | 1 / 0 | missing: ErrorCode |
 | MediaSegmentDto | 5 / 5 | 0 / 0 | matches |
+| TrickplayInfo | 7 / 7 | 0 / 0 | matches |
 | ChapterDto → ChapterInfo | 2 / 5 | 3 / 0 | missing: ImageDateModified, ImagePath, ImageTag |
 | NameGuidPair | 2 / 2 | 0 / 0 | matches |
 | SearchHintResult | 2 / 2 | 0 / 0 | matches |
 | SearchHint | 13 / 29 | 17 / 1 | missing: Album, AlbumArtist, AlbumId, Artists, BackdropImageItemId, BackdropImageTag, ChannelId, ChannelName, EndDate, EpisodeCount, IsFolder, MatchedTerm, SongCount, StartDate, Status, ThumbImageItemId, ThumbImageTag; extra: SeriesId |
 | RemoteSubtitleInfo | 6 / 16 | 10 / 0 | missing: AiTranslated, Author, Comment, CommunityRating, DateCreated, DownloadCount, Forced, FrameRate, HearingImpaired, MachineTranslated |
+| ImageInfoDto → ImageInfo | 6 / 8 | 2 / 0 | missing: Height, Width |
+| CultureDto | 5 / 5 | 0 / 0 | matches |
+| CountryInfo | 4 / 4 | 0 / 0 | matches |
+| ParentalRating | 2 / 2 | 0 / 0 | matches |
+| LocalizationOption | 2 / 2 | 0 / 0 | matches |
+| ExternalIdInfo | 4 / 4 | 0 / 0 | matches |
+| QueryResult → BaseItemDtoQueryResult | 3 / 3 | 0 / 0 | matches |
+| RemoteSearchCandidate → RemoteSearchResult | 6 / 12 | 6 / 0 | missing: AlbumArtist, Artists, IndexNumber, IndexNumberEnd, ParentIndexNumber, PremiereDate |
+| PersonDto → BaseItemPerson | 4 / 6 | 2 / 0 | missing: ImageBlurHashes, PrimaryImageTag |
+<!-- END GENERATED:versus-dto-table -->
 
 **Additional map/DTO shape differences not generated by the struct diff:**
 
@@ -352,17 +384,12 @@ The primary DTO diff below compares JSON struct tags in `internal/jellyfin/dto.g
 | DeviceInfoDto | maps 7 / 11 fields (from stored sessions) | Missing `CustomName`, `AccessToken`, `Capabilities`, `IconUrl`. |
 | TaskInfo | maps 8 / 10 official fields + extra `IsEnabled` | Missing `CurrentProgressPercentage`, `LastExecutionResult`. |
 | QuickConnectResult | initiate 8 / 8; connect 4 / 8 | Connect omits `DeviceId`, `DeviceName`, `AppName`, `AppVersion`. |
-| RemoteSearchResult (ours `RemoteSearchCandidate`) | 6 / 12 | Missing `IndexNumber`, `IndexNumberEnd`, `ParentIndexNumber`, `PremiereDate`, `AlbumArtist`, `Artists`. |
-| ImageInfo (ours `ImageInfoDto`) | 6 / 8 | Missing `Height`, `Width`. |
 | QueryFilters (10.10 `Filters2`) | 0 / 2 shape mismatch | Ours returns the 4-field legacy shape (`Genres []string`, `Tags`, `OfficialRatings`, `Years`) instead of `Genres NameGuidPair[]` + `Tags`. |
 | ThemeMediaResult / AllThemeMediaResult | songs are a 3-field QueryResult; ThemeMedia returns 3 top-level keys | ThemeMediaResult is missing `OwnerId`; ThemeMedia only populates songs; ThemeVideos returns an empty QueryResult; SoundtrackSongs is always empty. |
 | RecommendationDto | 4 / 4 | Matches one `SimilarToRecentlyPlayed` category when history exists; otherwise `[]` (no other recommendation categories). |
 | CollectionCreationResult / PlaylistCreationResult | 1 / 1 (`Id`) | Matches. |
-| TrickplayInfo | 7 / 7 | Matches schema; tiles/playlists are served only when pre-generated. |
-| MediaSegmentDto, NameGuidPair, SearchHintResult, CultureDto, CountryInfo, ParentalRating, LocalizationOption | exact field counts | Field counts match. Content gaps remain: `Localization/Options` returns one static option; `QueryFiltersLegacy` is returned for `Filters2`. |
-| PublicSystemInfo, AuthenticationResult | 7 / 7, 4 / 4 | Field counts match. |
 
-Key implications for clients: `BaseItemDto` is missing media/browse metadata such as `Artists`/`AlbumArtists`, `MediaSourceCount`, `EpisodeCount`, `SeriesStudio`, `AspectRatio`, `Video3DFormat`, camera fields, and many boolean flags; `MediaStream` lacks color/HDR/Dolby Vision, bitrate/profile/level/pixel format and localized labels; `MediaSourceInfo` lacks transcoding/live fields but is intentionally direct-play-oriented; `UserPolicy` lacks 16 policy fields and two required string fields (`AuthenticationProviderId`, `PasswordResetProviderId`), while `UserDto` omits `ServerName`/`PrimaryImageAspectRatio`; and `SessionInfoDto`/`PlayerStateInfo` omit capabilities, queues, device endpoint, volume/repeat/playback-order and transcoding info.
+Key implications for clients: `BaseItemDto` is missing media/browse metadata such as `Artists`/`AlbumArtists`, `MediaSourceCount`, `EpisodeCount`, `SeriesStudio`, `AspectRatio`, `Video3DFormat`, camera fields, and many boolean flags; `MediaStream` lacks color/HDR/Dolby Vision, bitrate/profile/level/pixel format and localized labels; `MediaSourceInfo` lacks transcoding/live fields but is intentionally direct-play-oriented; `UserPolicy` lacks 16 policy fields (while retaining the required `AuthenticationProviderId`/`PasswordResetProviderId` keys), `UserDto` omits `ServerName`/`PrimaryImageAspectRatio`, and `SessionInfoDto`/`PlayerStateInfo` omit capabilities, queues, device endpoint, volume/repeat/playback-order and transcoding info.
 
 ### 4.7 Streaming, subtitles, themes, and images
 
@@ -450,7 +477,7 @@ The remaining five non-error differences (`/Users/Public` hidden-user filtering,
 
 | Workflow | What works today | Highest-impact gaps |
 |---|---|---|
-| Native client sign-in/startup | Public info/ping, basic auth, Quick Connect (initiate/connect/authorize/exchange; connect returns 4/8 fields), public user/item images, localization tables | Server name/image DTO fields, `/Users/New` optional password, full password reset/user policy, session capability storage, full error bodies |
+| Native client sign-in/startup | Public info/ping, basic auth, Quick Connect (initiate/connect/authorize/exchange; connect returns 4/8 fields), public user/item images, localization tables, wire-compatible auth/error responses | Server name/image DTO fields, `/Users/New` optional password, full password reset/user policy response fields, session capability storage |
 | Browse/search | `/Items`, `/Items/Latest`, `/UserItems/Resume`, Shows NextUp/Upcoming/Seasons/Episodes, Search Hints, Genres/Persons/Studios, Suggestions, Root, Ancestors, Similar, canonical `BaseItemDto` subset | `BaseItemDto` 98 missing fields; `/Items` 54 ignored query params; `Filters2` wrong shape; userId-scoped query semantics; full `/Items/Filters` filters; years/trailers/critics/reviews |
 | Playback state & sessions | Direct-play streams with Range/HEAD, playback progress start/progress/stop, active sessions, `/PlaybackInfo` source/audio/subtitle overrides | `/PlaybackInfo.ErrorCode`, 14 SessionInfo/4 PlayerState fields, no-op session capabilities, missing rating aliases and playing-items aliases, remote-control commands absent |
 | Collections/Playlists | Basic list/create/add/remove/move/rename and ACL filtering; playlist entries expose `PlaylistItemId` | Missing `GET /Playlists/{id}`; create/update ignore sharing/user/media fields; playlist users endpoints absent; Collections admin-only and ignores `parentId`/`isLocked` |
@@ -462,6 +489,7 @@ The remaining five non-error differences (`/Users/Public` hidden-user filtering,
 
 The route/DTO comparison is backed by the pinned official OpenAPI document (hash above), 10.10.7 controller/middleware source inspection, direct reads of `internal/jellyfin/` handlers/DTOs at commit `4ec74ca`, and the first authentic Tier 1 golden capture from unmodified Jellyfin 10.10.7 in rootful Podman (`testdata/jellyfin-10.10.7/golden/tier1.json`, provenance/hash in `manifest.json`). The Tier 0 inventory and Tier 1 replay tests run offline in CI; the opt-in Tier 2 live differential harness is defined in the [roadmap](jellyfin-api-roadmap.md#2-real-test-strategy).
 
+<!-- BEGIN GENERATED:versus-appendix-a -->
 ## Appendix A: Complete 10.10.7 OpenAPI scorecard (362 operations)
 
 Status legend: **implemented** / **partial** / **stub** / **missing**. Contract column: `Qn` = number of official query parameters; `B:schema` = official JSON request body schema; `image/*` or other content type shown when not JSON.
@@ -1127,6 +1155,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 |---|---|---|---|---|
 | GET | `/Years` | missing | Q15 | — |
 | GET | `/Years/{year}` | missing | Q1 | — |
+<!-- END GENERATED:versus-appendix-a -->
 
 ## Appendix B: Controller-only routes (35)
 

@@ -27,6 +27,9 @@ jobs:
       - name: Privacy leak check
         run: make check-privacy
 
+      - name: Check generated Jellyfin docs
+        run: make check-docs
+
       - name: Check gofmt
         run: |
           unformatted=$(gofmt -l cmd internal)

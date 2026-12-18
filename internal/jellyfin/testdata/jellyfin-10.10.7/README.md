@@ -71,3 +71,18 @@ JELLYFIN_DIFF=1 make test-differential
 
 The target refuses to run unless `JELLYFIN_DIFF=1` is set, so default CI stays
 offline. The script uses `sudo podman` / rootful Podman only (never Docker).
+
+## Regenerating the generated doc blocks
+
+The scorecard, endpoint appendix, DTO table, roadmap baseline, deferred/anti-goal
+tables, and tag ledger in `docs/jellyfin-api-versus.md` and
+`docs/jellyfin-api-roadmap.md` are generated from the checked-in contract,
+coverage, DTO gap and golden fixture data. Verify or refresh them with:
+
+```bash
+python3 scripts/gen-jellyfin-docs.py --check
+# omit --check to rewrite generated blocks in place
+```
+
+`make check-docs` runs the `--check` gate in CI so documentation cannot drift
+from the checked-in status/inventory.

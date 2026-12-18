@@ -2,7 +2,7 @@ BINARY := tekt
 VERSION := 1.7.2
 GOENV := GOTOOLCHAIN=local CGO_ENABLED=0
 
-.PHONY: all build test vet fmt tidy check-privacy test-differential clean
+.PHONY: all build test vet fmt tidy check-privacy check-docs test-differential clean
 
 all: vet test build
 
@@ -23,6 +23,9 @@ tidy:
 
 check-privacy:
 	./scripts/check-privacy.sh
+
+check-docs:
+	python3 scripts/gen-jellyfin-docs.py --check
 
 test-differential:
 	@test "$${JELLYFIN_DIFF:-}" = "1" || { echo "Set JELLYFIN_DIFF=1 to run the rootful-Podman live differential harness"; exit 2; }

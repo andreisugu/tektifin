@@ -6,6 +6,7 @@
 
 ## 1. Planning baseline
 
+<!-- BEGIN GENERATED:roadmap-baseline -->
 The audit finds **96 implemented / 19 partial / 11 stub / 236 missing** across 362 official OpenAPI operations (**126 touched, 34.8%**). Of the **266 open operations** (partial + stub + missing), this roadmap schedules **137** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
 
 | Bucket | Open operations | Missing | Partial | Stub |
@@ -16,6 +17,7 @@ The audit finds **96 implemented / 19 partial / 11 stub / 236 missing** across 3
 | Phase 4 — SyncPlay | 21 | 21 | 0 | 0 |
 | Anti-goal | 101 | 96 | 1 | 4 |
 | Deferred music/books | 28 | 27 | 0 | 1 |
+<!-- END GENERATED:roadmap-baseline -->
 
 **Non-negotiables for every phase**
 
@@ -159,19 +161,22 @@ Each phase ends with: updated Tier 0 inventory, new Tier 1 captures for every ch
 |---|---|---|---|
 | **P4-1** | All `/SyncPlay/*` endpoints: groups list/new/join/leave, ready/buffering/ping, play/pause/unpause/stop/seek, next/previous/set playlist item/queue/remove/move, set new queue, repeat/shuffle, set ignore wait | Implement bounded in-memory room state machines with owner/member auth, queue ordering and playstate broadcasts over existing WebSocket hub; idle rooms evict after inactivity; deterministic Tier 1 capture replay + Tier 2 multi-client two-user scenario; no DB writes required unless promoted; explicit 404/403 behavior for unknown/expired groups | +≤1 MiB steady hard cap; max rooms/clients/queue entries documented and enforced; evict idle rooms; 0% idle CPU (event-driven only, no polling) |
 
+<!-- BEGIN GENERATED:roadmap-deferred -->
 ## 4. Deferred optional Media module (28 open operations)
 
 These are currently **out of product scope** (matching historical parity P3-10: Audio/Music & Books optional future). They are not required for the frugal direct-play Movies/TV target and stay missing/stub until promoted.
 
 | Surface | Open operations | Examples |
-|---|---:|---|
+|---|---|---|
 | Artists/MusicGenres | 5 missing + 1 stub | `/Artists`, `/Artists/AlbumArtists`, `/Artists/{name}`, `/MusicGenres/{genreName}`, and genre images; `/MusicGenres` stays empty stub |
-| InstantMix | 8 | album/artist/item/musicgenre/playlist/song InstantMix routes |
-| Lyrics | 6 | local lyrics get/upload/delete, remote search/download/provider |
-| Music/Book remote search + images/similar | 8 | `/Items/RemoteSearch/Book`, MusicAlbum/MusicArtist/MusicVideo; album/artist Similar; artist/musicgenre images |
+| InstantMix | 8 missing | album/artist/item/musicgenre/playlist/song InstantMix routes |
+| Lyrics | 6 missing | local lyrics get/upload/delete, remote search/download/provider |
+| Music/Book remote search + images/similar | 8 missing | `/Items/RemoteSearch/Book`, MusicAlbum/MusicArtist/MusicVideo; album/artist Similar; artist/musicgenre images |
 
 **Promotion criteria:** explicit product decision to index music/books; SQLite schema/facet updates with live RSS ≤128M proof; scan I/O bounded; Tier 1 contract fixtures for the promoted slice. Do not partially implement mix/lyrics endpoints without library backing.
+<!-- END GENERATED:roadmap-deferred -->
 
+<!-- BEGIN GENERATED:roadmap-anti-goals -->
 ## 5. Explicit anti-goals (101 open operations)
 
 | Anti-goal family | Operations | Count | Rationale and accepted behavior |
@@ -184,7 +189,9 @@ These are currently **out of product scope** (matching historical parity P3-10: 
 | Process lifecycle / Wake-on-LAN | `/System/Restart`, `/System/Shutdown`, `/System/WakeOnLanInfo` | 3 | Service lifecycle belongs to systemd/rootful Podman; Wake-on-LAN needs privileged network control. |
 
 These operations remain missing/stub/partial by design. For client compatibility, stubs that answer discovery probes stay `/LiveTv/Info` disabled, `/LiveTv/Channels` empty, `/Plugins` `[]`, and `/Videos/ActiveEncodings` a no-op 204. Session capabilities are separate P1 work: they store bounded client capability metadata only and never enable transcoding.
+<!-- END GENERATED:roadmap-anti-goals -->
 
+<!-- BEGIN GENERATED:roadmap-ledger -->
 ## 6. Full disposition ledger by official tag (all 60 tags, 362 operations)
 
 Every operation is accounted for: implemented (96), Phase 1 (49), Phase 2 (54), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
@@ -251,6 +258,7 @@ Every operation is accounted for: implemented (96), Phase 1 (49), Phase 2 (54), 
 | VideoAttachments | 1 | 0 | 1 | Phase 3 1 |
 | Videos | 5 | 2 | 3 | Phase 2 3 |
 | Years | 2 | 0 | 2 | Phase 2 2 |
+<!-- END GENERATED:roadmap-ledger -->
 
 ## 7. Frugality and release gates
 
