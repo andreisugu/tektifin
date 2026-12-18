@@ -8,7 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/andreisugu/tektifin?sort=semver)](https://github.com/andreisugu/tektifin/releases)
 [![Go Version](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![CGO](https://img.shields.io/badge/CGO-disabled-2ea44f)](Makefile)
-[![Jellyfin API](https://img.shields.io/badge/Jellyfin_API-10.10-00A4DC)](docs/jellyfin-parity.md)
+[![Jellyfin API](https://img.shields.io/badge/Jellyfin_API-10.10-00A4DC)](docs/jellyfin-api-versus.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-Join_the_community-5865F2?logo=discord&logoColor=white)](https://discord.gg/hMpK3QpXKn)
 
@@ -41,7 +41,7 @@ Modern phones, laptops, TV boxes, and native Jellyfin apps (**Fladder**, **Findr
 - **Realtime WebSocket (`/socket`):** Pure-stdlib RFC 6455 hub (`ForceKeepAlive`, `KeepAlive`, `SessionsStart`, `UserDataChanged`, `LibraryChanged`) so native clients stay in sync without polling loops or `501` reconnect spam.
 - **Collections, Playlists & Extras:** Native BoxSets, user Playlists (create, rename, reorder, delete), multi-version Movies and Episodes (`MediaSources`), local Trailers/Extras/Featurettes (`/LocalTrailers`, `/SpecialFeatures`), Theme Songs (`/ThemeMedia`, `/Audio/{id}/stream`), and pre-generated `.trickplay` tile serving.
 - **Automation & Ecosystem:** Static API keys (masked SHA-256 IDs after creation) and `Imdb` / `Tvdb` / `Tmdb` / `AniList` / `MyAnimeList` `ProviderIds` for **Seerr / Jellyseerr**, **Sonarr**, and **Radarr**, plus loopback/token-gated `POST /internal/rescan`.
-- **Full parity matrix:** See [docs/jellyfin-parity.md](docs/jellyfin-parity.md) (**44 / 46** items implemented).
+- **API surface audit & roadmap:** See [docs/jellyfin-api-versus.md](docs/jellyfin-api-versus.md) for a data-driven comparison against the official Jellyfin 10.10.7 OpenAPI/controller surface (**96 implemented / 19 partial / 11 stub / 236 missing** of 362 operations), and [docs/jellyfin-api-roadmap.md](docs/jellyfin-api-roadmap.md) for the phased roadmap and authentic Tier 0/1/2 test strategy. The older [docs/jellyfin-parity.md](docs/jellyfin-parity.md) is retained as a historical checklist (**44 / 46** items for `tekt 1.6.2`, not a route-level audit).
 
 ### Embedded Web Cinema UI & `/admin` Console
 - **Web App (`/`):** Zero-build SPA embedded in the binary — command palette, instant search, library filters, cast & crew rails, collections, playlists, Quick Connect device approval, account preferences, and responsive desktop/mobile layouts.

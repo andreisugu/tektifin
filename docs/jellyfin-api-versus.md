@@ -1,0 +1,1166 @@
+# Tektifin vs Jellyfin 10.10.7 — API Surface Audit
+
+> **Snapshot:** 2026-12-18 · **Code baseline:** `Tektifin` repository at commit `4ec74ca` (working tree unmodified before these docs) · **Contract baseline:** Jellyfin **10.10.7**, matching `ServerVersion = "10.10.7"` in `internal/jellyfin/dto.go`.
+>
+> **Companion documents:** [Phased roadmap & real-test strategy](jellyfin-api-roadmap.md) · [Historical parity checklist](jellyfin-parity.md) (kept as a milestone log, not a route-level audit).
+
+## 1. Executive summary
+
+Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This audit compares **every operation in the official Jellyfin 10.10.7 OpenAPI document** against the dispatch and handler code in `internal/jellyfin/` (plus the controller-only wire surface and DTO/body shapes).
+
+| Status | Operations | Share of 362 | Meaning |
+|---|---:|---:|---|
+| **implemented** | 96 | 26.5% | Method + path dispatched; primary flow works within direct-play scope. Query/DTO/body omissions are recorded in notes. |
+| **partial** | 19 | 5.2% | Route is dispatched, but a material operation, shape, or request-semantics gap exists. |
+| **stub** | 11 | 3.0% | Fixed empty/no-op response without real backing behavior. |
+| **missing** | 236 | 65.2% | Operation is absent, or a wrong branch/path collision intercepts it without implementing the operation. |
+| **Touched (implemented + partial + stub)** | **126** | **34.8%** | Anything that responds on the official operation's route/method. |
+
+**Headline findings**
+
+- The OpenAPI surface is **309 paths and 362 standard operations** (201 GET, 129 POST, 32 DELETE; 20 HEAD operations excluded). The real core controller surface has **396 non-HEAD route-method pairs**: **35 controller-only routes** plus **1 spec-only operation** (`GET /Tmdb/ClientConfiguration` from the bundled TMDb provider controller) relative to the spec.
+- **96 operations are implemented cleanly enough to count as `implemented`**, but **61 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
+- The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **55 / 153** official fields, `MediaStream` **26 / 63**, `MediaSourceInfo` **30 / 45**, `SessionInfoDto` **15 / 29**, and `UserPolicy` **27 / 43**.
+- Query-parameter debt is concentrated in a few high-fanout operations: `GET /Items` has **86** official query params, and the top 20 operations account for 895 of the 1,665 query params (53.8%), while the four direct-play stream routes expose **48–51** each. The stream handlers intentionally accept direct-play only.
+- **19 partial** and **11 stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **11** missing operations have an exact collision/shadowing explanation rather than a plain 404.
+- **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **266 non-implemented operations** (`19 partial + 11 stub + 236 missing`).
+
+## 2. Baseline, provenance, and method
+
+### 2.1 Official artifacts
+
+| Artifact | Identity | SHA-256 | Used for |
+|---|---|---|---|
+| Official Jellyfin 10.10.7 OpenAPI (`spec-20250515174440.json`) | OpenAPI 3.0.1; `info.version = 10.10.7`; `x-jellyfin-version = 10.10.7`; 309 paths; 362 operations; 340 component schemas; 60 operation tags | `ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664` | Authoritative 362-operation scoreboard and DTO/query/body counts |
+| Jellyfin 10.10.7 controller sources (60 `Jellyfin.Api` controller files + bundled TMDb provider controller) | 396 non-HEAD core controller route-method pairs (215 GET, 143 POST, 38 DELETE) | n/a (source tree) | Real wire aliases, route-only behavior, auth policy attributes |
+| Upstream 10.10.7 middleware/auth sources (`ExceptionMiddleware`, `CustomAuthenticationHandler`, `DefaultAuthorizationHandler`, `Startup`, `BaseUrlRedirectionMiddleware`) | Source excerpts inspected in the audit workspace | n/a | Error mapping, auth flow, public-route policy |
+| Adjacent Jellyfin 12.4.0 OpenAPI (`openapi.json`) | OpenAPI 3.0.4; 294 paths; 346 operations; 357 schemas | `02a6064916b7e08f1f1d8d7ffc1fb1c7623df0e378729fcd7fd353766868036e` | Forward-looking delta note only, never counted in the 10.10.7 score |
+
+**10.10.7 → 12.4.0 delta note (not part of the score):** 12.4.0 adds 8 operations (`GET /Backup`, `POST /Backup/Create`, `GET /Backup/Manifest`, `POST /Backup/Restore`, `GET /Items/{itemId}/Collections`, `GET /SyncPlay/{id}`, `POST /System/Configuration/Branding`, `GET /System/Info/Storage`) and removes 24 (mostly legacy HLS/audio, Live TV grouping/recording helpers, and other moved/removed routes). Tektifin's `/System/Info/Storage` is already a forward-compatible custom route; that does not change the 10.10.7 count.
+
+### 2.2 Three surfaces, kept separate
+
+1. **Official OpenAPI surface (scorecard):** 362 standard operations across 309 paths. `HEAD` operations (20 in the spec) are excluded from the status tally and noted separately where image/streaming `HEAD` works. There are no `PUT` or `PATCH` operations in 10.10.7.
+2. **Real core controller surface:** 396 non-HEAD route-method pairs. 361 overlap the OpenAPI surface; **35 are controller-only** (listed in [Appendix B](#appendix-b-controller-only-routes-35)); one spec operation (`GET /Tmdb/ClientConfiguration`) lives in the bundled TMDb provider plugin controller rather than the core controller extraction. Controller-only routes are assessed in their own table and do not inflate the 362-operation score.
+3. **Tektifin wire surface:** a single `http.Handler` dispatch switch in `internal/jellyfin/handlers.go` plus helper routes in `parity.go`/`playback.go`, route matching case-insensitively with trailing-slash trimming and `/jellyfin/` and `/emby/` prefix stripping. Non-Jellyfin routes such as `/healthz`, `/socket`, and custom aliases are listed in [Appendix C](#appendix-c-non-spec-and-extra-routes); embedded `/` Web UI and `/admin` console routes are outside this API audit.
+
+### 2.3 Scoring rubric and limits
+
+- **implemented** = the exact method + path shape is dispatched and the primary flow works. Optional query omissions, incomplete DTO field coverage, optional request-body subsets, and anti-goal transcoding query parameters are recorded as notes; they do **not** silently become partial.
+- **partial** = a material operation/response-shape/request-semantics gap remains (for example ignoring `imageIndex`, returning legacy `QueryFiltersLegacy` for `Filters2`, returning wrong `POST /Users/New` password semantics, or ignoring most `UserPolicy` fields).
+- **stub** = fixed empty/false/no-op response with no real backing behavior (`[]`, empty QueryResult, `IsEnabled=false`, empty CSS, no-op 204).
+- **missing** = no conforming operation. If another branch intercepts the request (for example `POST /Library/VirtualFolders` hitting the GET list branch), the reason is recorded in the note.
+- **Route status is not weighted by client popularity.** JSON key sets/types are compared structurally from DTO struct tags in `internal/jellyfin/` against OpenAPI component schemas. Nullability, enum values, etag/header behavior, and serializer omission rules require the real wire tests described in the roadmap; source/static evidence alone is explicitly not treated as a substitute.
+
+## 3. Scorecard
+
+### 3.1 By HTTP method
+
+| Method | Operations | Implemented | Partial | Stub | Missing | Implemented % |
+|---|---|---|---|---|---|---|
+| GET | 201 | 62 | 9 | 8 | 122 | 30.8% |
+| POST | 129 | 27 | 8 | 2 | 92 | 20.9% |
+| DELETE | 32 | 7 | 2 | 1 | 22 | 21.9% |
+
+### 3.2 By tag (all 60 official tags)
+
+| Tag | Total | Impl | Partial | Stub | Missing | Impl % |
+|---|---|---|---|---|---|---|
+| LiveTv | 41 | 0 | 0 | 2 | 39 | 0.0% |
+| Library | 25 | 11 | 2 | 1 | 11 | 44.0% |
+| Image | 24 | 4 | 4 | 0 | 16 | 16.7% |
+| SyncPlay | 21 | 0 | 0 | 0 | 21 | 0.0% |
+| Session | 16 | 2 | 0 | 2 | 12 | 12.5% |
+| User | 14 | 7 | 4 | 0 | 3 | 50.0% |
+| ItemLookup | 11 | 4 | 0 | 0 | 7 | 36.4% |
+| Playlists | 11 | 4 | 2 | 0 | 5 | 36.4% |
+| Subtitle | 10 | 2 | 2 | 0 | 6 | 20.0% |
+| System | 10 | 4 | 1 | 0 | 5 | 40.0% |
+| UserLibrary | 10 | 7 | 0 | 1 | 2 | 70.0% |
+| Playstate | 9 | 6 | 0 | 0 | 3 | 66.7% |
+| Plugins | 9 | 0 | 0 | 1 | 8 | 0.0% |
+| InstantMix | 8 | 0 | 0 | 0 | 8 | 0.0% |
+| LibraryStructure | 8 | 1 | 0 | 0 | 7 | 12.5% |
+| DynamicHls | 7 | 0 | 0 | 0 | 7 | 0.0% |
+| Startup | 7 | 0 | 0 | 0 | 7 | 0.0% |
+| Environment | 6 | 0 | 0 | 0 | 6 | 0.0% |
+| Lyrics | 6 | 0 | 0 | 0 | 6 | 0.0% |
+| Package | 6 | 0 | 0 | 0 | 6 | 0.0% |
+| Channels | 5 | 0 | 0 | 0 | 5 | 0.0% |
+| Configuration | 5 | 0 | 0 | 0 | 5 | 0.0% |
+| Devices | 5 | 1 | 1 | 0 | 3 | 20.0% |
+| HlsSegment | 5 | 0 | 0 | 1 | 4 | 0.0% |
+| MediaInfo | 5 | 2 | 0 | 0 | 3 | 40.0% |
+| ScheduledTasks | 5 | 0 | 1 | 0 | 4 | 0.0% |
+| Videos | 5 | 2 | 0 | 0 | 3 | 40.0% |
+| Items | 4 | 4 | 0 | 0 | 0 | 100.0% |
+| Localization | 4 | 4 | 0 | 0 | 0 | 100.0% |
+| QuickConnect | 4 | 4 | 0 | 0 | 0 | 100.0% |
+| TvShows | 4 | 4 | 0 | 0 | 0 | 100.0% |
+| ApiKey | 3 | 0 | 0 | 0 | 3 | 0.0% |
+| Artists | 3 | 0 | 0 | 0 | 3 | 0.0% |
+| Branding | 3 | 1 | 0 | 2 | 0 | 33.3% |
+| Collection | 3 | 2 | 1 | 0 | 0 | 66.7% |
+| ItemUpdate | 3 | 1 | 0 | 0 | 2 | 33.3% |
+| RemoteImage | 3 | 0 | 0 | 0 | 3 | 0.0% |
+| Audio | 2 | 2 | 0 | 0 | 0 | 100.0% |
+| Dashboard | 2 | 0 | 0 | 0 | 2 | 0.0% |
+| DisplayPreferences | 2 | 2 | 0 | 0 | 0 | 100.0% |
+| Filter | 2 | 1 | 1 | 0 | 0 | 50.0% |
+| Genres | 2 | 2 | 0 | 0 | 0 | 100.0% |
+| MusicGenres | 2 | 0 | 0 | 1 | 1 | 0.0% |
+| Persons | 2 | 2 | 0 | 0 | 0 | 100.0% |
+| Studios | 2 | 2 | 0 | 0 | 0 | 100.0% |
+| Trickplay | 2 | 2 | 0 | 0 | 0 | 100.0% |
+| UserViews | 2 | 1 | 0 | 0 | 1 | 50.0% |
+| Years | 2 | 0 | 0 | 0 | 2 | 0.0% |
+| ActivityLog | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| ClientLog | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| ItemRefresh | 1 | 1 | 0 | 0 | 0 | 100.0% |
+| MediaSegments | 1 | 1 | 0 | 0 | 0 | 100.0% |
+| Movies | 1 | 1 | 0 | 0 | 0 | 100.0% |
+| Search | 1 | 1 | 0 | 0 | 0 | 100.0% |
+| Suggestions | 1 | 1 | 0 | 0 | 0 | 100.0% |
+| TimeSync | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| Tmdb | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| Trailers | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| UniversalAudio | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| VideoAttachments | 1 | 0 | 0 | 0 | 1 | 0.0% |
+
+### 3.3 Partial operations (19)
+
+| Method | Path | Tag | Material gap |
+|---|---|---|---|
+| POST | `/Collections` | Collection | admin-only; accepts query/JSON Name/Ids (+Overview); ignores parentId/isLocked; returns {Id} |
+| GET | `/Devices` | Devices | derived from stored sessions; DeviceInfo missing CustomName/AccessToken/Capabilities/IconUrl |
+| GET | `/Items/Filters2` | Filter | returns QueryFiltersLegacy (string Genres + OfficialRatings/Years); official QueryFilters is NameGuidPair Genres + Tags; reads only parentId |
+| DELETE | `/Items/{itemId}` | Library | playlist/collection delete only; media items return 403 |
+| GET | `/Items/{itemId}/Images/{imageType}/{imageIndex}` | Image | ignores imageIndex; returns type image at /{imageType} |
+| POST | `/Items/{itemId}/Images/{imageType}/{imageIndex}` | Image | ignores imageIndex; overwrites type image |
+| DELETE | `/Items/{itemId}/Images/{imageType}/{imageIndex}` | Image | ignores imageIndex; deletes whole image type |
+| GET | `/Items/{itemId}/Images/{imageType}/{imageIndex}/{tag}/{format}/{maxWidth}/{maxHeight}/{percentPlayed}/{unplayedCount}` | Image | returns original bytes; ignores imageIndex/tag/format/resize/percent |
+| GET | `/Items/{itemId}/ThemeMedia` | Library | only ThemeSong rows queried; ThemeVideosResult/SoundtrackSongsResult empty; missing OwnerId; ignores userId/inherit/sort params |
+| POST | `/Playlists` | Playlists | accepts Name/Ids via query or JSON; ignores UserId/MediaType/Users/IsPublic |
+| POST | `/Playlists/{playlistId}` | Playlists | updates Name/Overview only; ignores Ids/Users/IsPublic |
+| GET | `/ScheduledTasks` | ScheduledTasks | one virtual scan task; TaskInfo missing CurrentProgressPercentage/LastExecutionResult, adds IsEnabled |
+| GET | `/System/Endpoint` | System | static IsLocal=false/IsInNetwork=true; does not reflect peer address |
+| POST | `/Users/Configuration` | User | ignores userId query; honors only 6 preference fields (no CastReceiverId etc.) |
+| POST | `/Users/New` | User | rejects passwords shorter than 4 incl. empty; official Password is optional |
+| POST | `/Users/Password` | User | self-service only; ignores userId query and CurrentPassword/ResetPassword fields |
+| POST | `/Users/{userId}/Policy` | User | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating only; rejects self-demotion |
+| GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}` | Subtitle | external sidecar subtitles only; serves/converts text to WebVTT; ignores 8 query params incl. start/end position |
+| GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/{routeStartPositionTicks}/Stream.{routeFormat}` | Subtitle | startTicks path accepted but not used for cue trimming; external sidecars only; ignores 8 query params |
+
+### 3.4 Stub operations (11)
+
+| Method | Path | Tag | Fixed/stub behavior |
+|---|---|---|---|
+| GET | `/Branding/Css` | Branding | always 200 empty text/css body |
+| GET | `/Branding/Css.css` | Branding | always 200 empty text/css body |
+| GET | `/Items/{itemId}/Intros` | UserLibrary | always empty QueryResult |
+| GET | `/Items/{itemId}/ThemeVideos` | Library | always empty QueryResult; no theme-video query |
+| GET | `/LiveTv/Channels` | LiveTv | always empty QueryResult |
+| GET | `/LiveTv/Info` | LiveTv | always IsEnabled=false |
+| GET | `/MusicGenres` | MusicGenres | always empty QueryResult |
+| GET | `/Plugins` | Plugins | always [] |
+| POST | `/Sessions/Capabilities` | Session | no-op 204; ignores query/body |
+| POST | `/Sessions/Capabilities/Full` | Session | no-op 204; ignores query/body |
+| DELETE | `/Videos/ActiveEncodings` | HlsSegment | no-op 204; ignores query/body |
+
+### 3.5 Missing operations whose route is shadowed or otherwise notable
+
+| Method | Path | Why it is missing rather than a working method |
+|---|---|---|
+| DELETE | `/Items` | GET query branch ignores method; DELETE returns item list |
+| POST | `/Items/{itemId}/Images/{imageType}/{imageIndex}/Index` | shadowed by upload branch; never reorders/sets imageIndex |
+| POST | `/Library/VirtualFolders` | GET branch ignores method; returns folder list, does not add |
+| DELETE | `/Library/VirtualFolders` | GET branch ignores method; returns folder list, does not remove |
+| GET | `/Playlists/{playlistId}` | path exists for POST only; GET returns 404 |
+| GET | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
+| POST | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
+| DELETE | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
+| GET | `/UserViews/GroupingOptions` | official path absent; controller-only /Users/{userId}/GroupingOptions alias returns [] |
+| POST | `/Users` | path exists for GET, not POST |
+| GET | `/Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8` | 6-segment subtitle branch reaches text handler with m3u8 ext; no HLS playlist |
+
+### 3.6 Interpretive cautions
+
+- 61 of the 96 implemented operations have notes; only 35 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
+- Some operations are deliberately limited by the **zero-transcode anti-goal** (`/Videos/.../stream*`, `/Audio/.../stream*`, trickplay generation, direct-play only). They count as implemented because the route and direct-play flow work; their ignored transcode/resize/start-position parameters are called out in notes and in [§4.7](#47-streaming-subtitles-themes-and-images).
+- The official code has controller-only routes that real clients do call (for example `/Users/{userId}/Items/{itemId}/UserData` and `/Users/{userId}/Items/{itemId}/Rating`). Tektifin's support for those aliases varies even where the OpenAPI path is present or absent; [Appendix B](#appendix-b-controller-only-routes-35) prevents the OpenAPI-only view from hiding that.
+
+## 4. Detailed comparison
+
+### 4.1 Routing and method behavior
+
+- **Case/trailing slash/prefix behavior:** Tektifin folds path case and trims trailing `/`; it strips `/jellyfin/` and `/emby/` prefixes before public/auth dispatch. This is a compatibility convenience, not an OpenAPI path shape.
+- **Method-aware vs method-insensitive branches:** many Tektifin branches check only the lowercase trimmed path, not the method. Some are harmless (the official route is GET-only), but several directly collide with official non-GET operations:
+  - `DELETE /Items` is swallowed by the `GET /Items` query branch and returns a 200 item query instead of deleting (`missing`).
+  - `POST /Library/VirtualFolders` and `DELETE /Library/VirtualFolders` hit the folder-list branch and return a 200 folder list instead of mutating (`missing`).
+  - `GET /Playlists/{playlistId}` has no branch beside `POST`, so it returns 404 (`missing`).
+  - `POST /Items/{itemId}/Images/{imageType}/{imageIndex}/Index` is swallowed by the broad `len >= 4` admin upload branch and overwrites the type image instead of reordering (`missing`, shadowed).
+  - `GET /Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8` is matched by `isSubtitleRoute` (last segment contains `.`, `lowSegs[3] == "subtitles"`) and reaches the text-sidecar handler with extension `m3u8`; no HLS subtitle playlist is produced (`missing`).
+- **Alias families:** official user-scoped legacy routes under `/Users/{userId}/Images/*`, `/Users/{userId}/Items/*`, `/Users/{userId}/FavoriteItems/*`, `/Users/{userId}/PlayedItems/*` are not uniformly equivalent to the OpenAPI paths. Tektifin routes some to the same handler and ignores the path `userId` (caller state only); user images always target `Primary`; ratings and playing-item aliases are absent. See [Appendix B](#appendix-b-controller-only-routes-35).
+
+### 4.2 Public routes, authentication, and authorization
+
+**Official behavior (10.10.7 source):**
+
+- `CustomAuthenticationHandler` calls the auth service, returns `NoResult` when no token is present, treats an `AuthenticationException` as no result, and turns `SecurityException` into a failed authentication. A non-API-key administrator and **any API key** get the administrator role; ordinary users get the user role.
+- Token extraction accepts `Authorization` / `X-Emby-Authorization` MediaBrowser parameters, `X-Emby-Token`, `X-MediaBrowser-Token`, and query `ApiKey` / `api_key` / `Token` / `token`.
+- `DefaultAuthorizationHandler` allows API keys without restriction; for user tokens it enforces remote-access permission unless the user is an administrator and enforces parental schedule when the requirement asks for `ValidateParentalSchedule`. Missing user IDs throw a resource-not-found error. Admin/elevated/collection-management are policy attributes on controllers rather than one blanket admin check.
+- Anonymous routes include `/System/Info/Public`, `/System/Ping` (any method, JSON string `"Jellyfin Server"`), `/Branding/Configuration`, `/Branding/Css*`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/Public`, `/Users/AuthenticateByName`, `/Users/AuthenticateWithQuickConnect`, anonymous item-image reads (GET/HEAD), and anonymous user-image reads (GET).
+
+**Tektifin behavior:**
+
+- Public switch admits `/healthz`, `/System/Info/Public`, `/System/Ping` (any method), `/Branding/Configuration`, `/Branding/Css` and `/Branding/Css.css`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/AuthenticateWithQuickConnect`, `/Users/Public`, `/Users/AuthenticateByName`, item image GET/HEAD, and user image GET.
+- Every other request is resolved through `store.LookupSession(cm.Token)` after token extraction; missing/unknown token returns plain-text `401 Unauthorized` before dispatch. Static API keys live in the sessions table and resolve as their linked user's session; Tektifin does not promote every API key to administrator independently of the linked user.
+- Tektifin has **no remote-access toggle or parental-schedule enforcement** in auth middleware. Authorization is handler-local: admin checks (`u.IsAdmin`), ownership checks, and per-item library/parental-rating checks via `canAccessItem`. This is why several admin/collection semantics differ (for example `/Collections` is hard admin-only rather than honoring `EnableCollectionManagement`).
+- API keys: `ParseMediaBrowserAuth` recognizes the same header/query locations as official Jellyfin, including query `ApiKey`, `api_key`, `Token`, and `token`.
+
+### 4.3 Errors, status codes, and content types
+
+Official `ExceptionMiddleware` catches unhandled exceptions and maps them as follows:
+
+| Exception class | HTTP status |
+|---|---:|
+| `ArgumentException` | 400 |
+| `AuthenticationException` | 401 |
+| `SecurityException` | 403 |
+| `DirectoryNotFoundException`, `FileNotFoundException`, `ResourceNotFoundException` | 404 |
+| `MethodNotAllowedException` | 405 |
+| anything else | 500 |
+
+In production the official middleware writes `Content-Type: text/plain` and the fixed body `"Error processing request."` (development mode writes a normalized exception message). Success paths use 200 with JSON, 204 for many mutations, 302 for signed redirect/download flows, and 409/413 on specific endpoints.
+
+Tektifin uses direct `http.Error(...)` calls with **handler-specific plain-text messages** and status codes (for example `403 "admin required"`, `404 "item not found"`, `403 "cannot delete item"`, `400 "password must be at least 4 characters"`, `429 "Too many authentication attempts"`), plus `http.NotFound`. Status codes usually land in the right class, but bodies are **not** wire-compatible with official production error bodies, and method-insensitive branches can return 200 where official returns 204/400/404/405. Any client matching error text or relying on official middleware middleware ordering will observe differences; the roadmap's Tier 1 golden tests cover both positive and negative cases.
+
+### 4.4 Query parameters
+
+There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 126 touched operations, **81 operations carry 661 query params**; the **106 unimplemented operations carry 1,004 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
+
+**Top 20 query surfaces:**
+
+| Operation | Query params | Status | Audit note |
+|---|---|---|---|
+| `GET /Items` | 86 | implemented | accepts 32 of 86 query params; skips COUNT when EnableTotalRecordCount=false |
+| `GET /Trailers` | 84 | missing | — |
+| `GET /Videos/{itemId}/hls1/{playlistId}/{segmentId}.{container}` | 53 | missing | — |
+| `GET /Videos/{itemId}/live.m3u8` | 53 | missing | — |
+| `GET /Videos/{itemId}/master.m3u8` | 53 | missing | — |
+| `GET /Audio/{itemId}/hls1/{playlistId}/{segmentId}.{container}` | 51 | missing | — |
+| `GET /Videos/{itemId}/main.m3u8` | 51 | missing | — |
+| `GET /Videos/{itemId}/stream` | 51 | implemented | direct-play only; honors mediaSourceId; ignores transcoding/startTicks query params |
+| `GET /Audio/{itemId}/master.m3u8` | 50 | missing | — |
+| `GET /Videos/{itemId}/stream.{container}` | 50 | implemented | direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params |
+| `GET /Audio/{itemId}/main.m3u8` | 49 | missing | — |
+| `GET /Audio/{itemId}/stream` | 49 | implemented | direct-play only; honors mediaSourceId; ignores transcoding query params |
+| `GET /Audio/{itemId}/stream.{container}` | 48 | implemented | direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params |
+| `GET /Artists` | 32 | missing | — |
+| `GET /Artists/AlbumArtists` | 32 | missing | — |
+| `GET /LiveTv/Programs` | 27 | missing | — |
+| `GET /LiveTv/Channels` | 21 | stub | always empty QueryResult |
+| `GET /LiveTv/Recordings` | 19 | missing | — |
+| `GET /Audio/{itemId}/universal` | 18 | missing | — |
+| `GET /Genres` | 18 | implemented | returns QueryResult of synthetic Genre DTOs; reads parentId only of 18 query params |
+
+**Query-semantics patterns**
+
+- **Caller-scoped aliases:** `/UserViews`, `/UserItems/Resume`, `/UserItems/{itemId}/UserData` (GET/POST), `/Items/Latest`, `/Items/Counts`, `/Playlists/{playlistId}/Items` POST, `/Users/Configuration`, and `/Users/Password` either ignore the official `userId` query or only honor `userId` in the separate controller-only `/Users/{userId}/...` path. Official endpoints allow an authenticated user/admin to target the queried user id.
+- **Large browse/filter omissions:** `GET /Items` accepts 32 of 86 query params (including `includeItemTypes`, `excludeItemTypes`, `excludeItemIds`, `parentId`, `ids`, `person`, `personIds`, `genres`, `genreIds`, `studios`, `studioIds`, `tags`, `years`, `minCommunityRating`, `officialRatings`, `searchTerm`, `nameStartsWith*`, `nameLessThan`, `sortBy`, `sortOrder`, `startIndex`, `limit`, `recursive`, `isFavorite`, `isPlayed`, `is4K`, `isHD`, `hasSubtitles`, `filters`, `fields`, `enableTotalRecordCount`). Genres/Persons/Studios and Search/Hints accept only 1–3 params of their 13–18 parameter sets; `Shows/NextUp` reads 4 of 15.
+- **Paging/image/userdata params:** `/Playlists/{playlistId}/Items` ignores paging/fields/images/userId; `/Items/Latest` and `/UserItems/Resume` ignore fields/images/userdata/paging variants; `/UserViews` honors `includeHidden` but ignores `userId`, `includeExternalContent`, `presetViews`.
+- **Filters/Filters2:** `GET /Items/Filters` returns the correct `QueryFiltersLegacy` shape but reads only `parentId` (ignoring `userId`, `includeItemTypes`, `mediaTypes`). `GET /Items/Filters2` reuses the same legacy shape instead of official `QueryFilters` (`Genres: NameGuidPair[]`, `Tags: string[]`), and ignores 9 other params.
+- **Theme routes:** `ThemeMedia`, `ThemeSongs`, `ThemeVideos` ignore `userId`, `inheritFromParent`, `sortBy`, `sortOrder`.
+- **Direct-play stream params:** the four stream routes expose 48–51 official query params (transcoding profile, bitrate, container, audio/subtitle indices, live stream, start ticks, etc.). Tektifin reads `mediaSourceId` for version selection and `mode`/`Static` for redirect vs proxy; it intentionally ignores transcoding/remux/startTicks parameters under the zero-transcode anti-goal.
+
+### 4.5 Request bodies
+
+There are **78 request-body-bearing operations**, all `POST`; **22** of those are touched (14 implemented, 7 partial, 1 stub) and **56** are missing. The table below covers every touched body-bearing operation.
+
+| Operation | Official request schema | Tektifin request handling / gap |
+|---|---|---|
+| POST /DisplayPreferences/{displayPreferencesId} | DisplayPreferencesDto (14 fields) + query `userId`, `client` | Stores raw JSON body (≤64 KiB) keyed by user, query `client`, and prefs id; no field validation; ignores `userId`; 204. |
+| POST /Items/RemoteSearch/Apply/{itemId} | RemoteSearchResult (12 fields) + query `replaceAllImages` | Accepts `Name`, `ProductionYear`, `Overview`, `ImageUrl`, `ProviderIds`; admin-only; background refresh; 204. |
+| POST /Items/RemoteSearch/Movie | MovieInfoRemoteSearchQuery (4 fields) | Reads `SearchInfo.Name`, `SearchInfo.Year`, `ItemId`; ignores provider filters; returns 6-field `RemoteSearchCandidate` candidates. |
+| POST /Items/RemoteSearch/Series | SeriesInfoRemoteSearchQuery (4 fields) | Same subset and 6-field result candidates as Movie. |
+| POST /Items/{itemId} | BaseItemDto (153 fields) | Accepts 11 metadata fields (`Name`, `OriginalTitle`, `SortName`, `Overview`, `Taglines`, `ProductionYear`, `CommunityRating`, `OfficialRating`, `Genres`, `Tags`, `ProviderIds`); admin-only; 204. |
+| POST /Items/{itemId}/Images/{imageType} | `image/*` binary | Admin upload; raw or base64 image ≤4 MiB; ignores `imageIndex` query; 204. |
+| POST /Items/{itemId}/Images/{imageType}/{imageIndex} | `image/*` binary | Same upload handler; ignores path index and overwrites the type image; 204 (partial). |
+| POST /Items/{itemId}/PlaybackInfo | PlaybackInfoDto (16 fields) + 14 query params | Honors only `MediaSourceId`, `AudioStreamIndex`, `SubtitleStreamIndex` (body or query); response omits `ErrorCode`. |
+| POST /Library/Media/Updated | MediaUpdateInfoDto (`Updates`) | Admin-only; reads `Updates[].Path` (≤256 KiB), ignores `UpdateType`; targeted scan or full-scan fallback; 204. |
+| POST /Playlists | CreatePlaylistDto (6 fields) + query `name`, `ids`, `userId`, `mediaType` | Accepts `Name`/`Ids` via query or JSON; ignores `UserId`, `MediaType`, `Users`, `IsPublic`; returns `{Id}`. |
+| POST /Playlists/{playlistId} | UpdatePlaylistDto (4 fields) | Updates only `Name` and non-schema `Overview`; ignores `Ids`, `Users`, `IsPublic`; 204. |
+| POST /Sessions/Capabilities/Full | ClientCapabilitiesDto (7 fields) + query `id` | No-op 204 stub; query and body ignored. |
+| POST /Sessions/Playing | PlaybackStartInfo (21 fields) | Reads `ItemId`, `MediaSourceId`, `PositionTicks`, `IsPaused`, `AudioStreamIndex`, `SubtitleStreamIndex`; ignores the rest; 204. |
+| POST /Sessions/Playing/Progress | PlaybackProgressInfo (21 fields) | Same 6-field subset; 204. |
+| POST /Sessions/Playing/Stopped | PlaybackStopInfo (11 fields) | Same reducer; ignores `Failed`, `NextMediaType`, queue fields; 204. |
+| POST /UserItems/{itemId}/UserData | UpdateUserItemDataDto (11 fields) + query `userId` | Writes caller state; ignores `userId` query; accepts `PlaybackPositionTicks`, `Played`, `IsFavorite`, `PlayCount`, `LastPlayedDate`; returns 9-field UserItemDataDto missing `Likes`/`Rating`. |
+| POST /Users/AuthenticateByName | AuthenticateUserByName (`Username`, `Pw`) | Accepts `Username` and `Pw` (plus `Password` alias); per-IP rate limiter returns 429 + `Retry-After`; 200 AuthenticationResult. |
+| POST /Users/AuthenticateWithQuickConnect | QuickConnectDto (`Secret` required) | Consumes one-time secret; 400 invalid, 401 unauthorized; 200 AuthenticationResult. |
+| POST /Users/Configuration | UserConfiguration (16 fields) + query `userId` | Ignores `userId` query; applies 6 fields (`AudioLanguagePreference`, `SubtitleLanguagePreference`, `SubtitleMode`, `OrderedViews`, `MyMediaExcludes`, `HidePlayedInLatest`); 204. |
+| POST /Users/New | CreateUserByName (`Name` required, optional `Password`) | Admin-only; requires `Password` length ≥4 (rejects empty optional password); returns UserDto. |
+| POST /Users/Password | UpdateUserPassword (4 fields) + query `userId` | Accepts `CurrentPw`/`NewPw`; self-service only via this path; ignores query `userId`, `CurrentPassword`, `ResetPassword`; controller-only `/Users/{userId}/Password` targets path UID with self/admin check; 204. |
+| POST /Users/{userId}/Policy | UserPolicy (43 fields; 2 required) | Applies `IsAdministrator`, `EnableAllFolders`, `EnabledFolders`, `MaxParentalRating` only; refuses self-demotion; 204. |
+
+**Cross-cutting body notes**
+
+- JSON decoding is bounded per handler (`io.LimitReader`), usually 8–64 KiB; image uploads accept raw or base64 bytes up to 4 MiB (item images) or 2 MiB (user images). Official endpoints use full DTO binding and provider-specific validation.
+- Malformed JSON returns `400` plain text on most handlers, but a few advisory endpoints (for example `/Library/Media/Updated`) tolerate empty/unparseable bodies and still return 204.
+- `POST /Collections` has **no JSON body** in the 10.10.7 spec; it is query-driven (`name`, `ids`, `parentId`, `isLocked`). Tektifin additionally accepts a JSON fallback with `Name`, `Overview`, `Ids`. `Overview` is not an official field and `parentId`/`isLocked` are ignored.
+- `POST /DisplayPreferences/{id}` stores the raw request bytes rather than validating `DisplayPreferencesDto`; that preserves round-trip custom prefs but accepts non-schema payloads.
+
+### 4.6 Response schemas and DTOs
+
+The primary DTO diff below compares JSON struct tags in `internal/jellyfin/dto.go` against the 10.10.7 component schemas. `fields ours / official` counts distinct JSON keys tagged in the Go struct; it does not count nested inherited structs unless the parser flattened them (manual checks caught `SystemInfo`/embedded PublicSystemInfo and map-based handlers).
+
+| Tektifin type → official schema | fields ours / official | missing / extra | Field-level gap |
+|---|---|---|---|
+| BaseItemDto | 55 / 153 | 98 / 0 | missing: AirDays, AirTime, AirsAfterSeasonNumber, AirsBeforeEpisodeNumber, AirsBeforeSeasonNumber, Album, AlbumArtist, AlbumArtists, AlbumCount, AlbumId, AlbumPrimaryImageTag, Altitude, Aperture, ArtistCount, ArtistItems, Artists, AspectRatio, Audio, CameraMake, CameraModel, ChannelId, ChannelName, ChannelNumber, ChannelPrimaryImageTag, ChannelType, CompletionPercentage, CriticRating, CumulativeRunTimeTicks, CurrentProgram, CustomRating, DateLastMediaAdded, DisplayOrder, DisplayPreferencesId, EnableMediaSourceDisplay, EndDate, EpisodeCount, EpisodeTitle, ExposureTime, ExternalUrls, FocalLength, ForcedSortName, HasLyrics, Height, ImageOrientation, IsHD, IsKids, IsLive, IsMovie, IsNews, IsPlaceHolder, IsPremiere, IsRepeat, IsSeries, IsSports, IsoSpeedRating, IsoType, Latitude, LocalTrailerCount, LockData, LockedFields, Longitude, MediaSourceCount, MovieCount, MusicVideoCount, NormalizationGain, Number, ParentArtImageTag, ParentArtItemId, ParentLogoImageTag, ParentLogoItemId, ParentPrimaryImageItemId, ParentPrimaryImageTag, ParentThumbImageTag, ParentThumbItemId, PartCount, PlayAccess, PreferredMetadataCountryCode, PreferredMetadataLanguage, PrimaryImageAspectRatio, ProductionLocations, ProgramCount, ProgramId, RemoteTrailers, ScreenshotImageTags, SeriesCount, SeriesStudio, SeriesThumbImageTag, SeriesTimerId, ShutterSpeed, Software, SongCount, SourceType, SpecialFeatureCount, StartDate, TimerId, TrailerCount, Video3DFormat, Width |
+| UserDto | 12 / 14 | 2 / 0 | missing: PrimaryImageAspectRatio, ServerName |
+| UserConfiguration | 15 / 16 | 1 / 0 | missing: CastReceiverId |
+| UserPolicy | 27 / 43 | 16 / 0 | missing: AccessSchedules, AllowedTags, BlockUnratedItems, BlockedChannels, BlockedMediaFolders, BlockedTags, EnableCollectionManagement, EnableContentDeletionFromFolders, EnableLyricManagement, EnablePublicSharing, EnableSubtitleManagement, ForceRemoteSourceTranscoding, InvalidLoginAttemptCount, LoginAttemptsBeforeLockout, MaxActiveSessions, RemoteClientBitrateLimit |
+| SessionInfoDto | 15 / 29 | 14 / 0 | missing: AdditionalUsers, Capabilities, DeviceType, HasCustomDeviceName, LastPausedDate, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems, NowViewingItem, PlaylistItemId, RemoteEndPoint, SupportedCommands, TranscodingInfo, UserPrimaryImageTag |
+| PlayerStateInfo | 8 / 12 | 4 / 0 | missing: LiveStreamId, PlaybackOrder, RepeatMode, VolumeLevel |
+| AuthenticationResult | 4 / 4 | 0 / 0 | matches |
+| PublicSystemInfo | 7 / 7 | 0 / 0 | matches |
+| SystemInfo | 27 / 27 | 1 / 1 | missing: PackageName; extra: ServerType |
+| UserItemDataDto | 9 / 11 | 2 / 0 | missing: Likes, Rating |
+| MediaSourceInfo | 30 / 45 | 16 / 1 | missing: AnalyzeDurationMs, BufferMs, EncoderPath, EncoderProtocol, FallbackMaxStreamingBitrate, HasSegments, IsoType, LiveStreamId, OpenToken, RequiredHttpHeaders, Timestamp, TranscodingContainer, TranscodingSubProtocol, TranscodingUrl, UseMostCompatibleTranscodingProfile, Video3DFormat; extra: DirectStreamUrl |
+| MediaStreamDto → MediaStream | 26 / 63 | 37 / 0 | missing: AspectRatio, AudioSpatialFormat, BitRate, BlPresentFlag, CodecTag, CodecTimeBase, ColorPrimaries, ColorRange, ColorSpace, ColorTransfer, Comment, DvBlSignalCompatibilityId, DvLevel, DvProfile, DvVersionMajor, DvVersionMinor, ElPresentFlag, IsAVC, IsAnamorphic, IsHearingImpaired, Level, LocalizedDefault, LocalizedExternal, LocalizedForced, LocalizedHearingImpaired, LocalizedUndefined, NalLengthSize, PacketLength, PixelFormat, Profile, RefFrames, ReferenceFrameRate, Rotation, RpuPresentFlag, Score, TimeBase, VideoDoViTitle |
+| PlaybackInfoResponse | 2 / 3 | 1 / 0 | missing: ErrorCode |
+| MediaSegmentDto | 5 / 5 | 0 / 0 | matches |
+| ChapterDto → ChapterInfo | 2 / 5 | 3 / 0 | missing: ImageDateModified, ImagePath, ImageTag |
+| NameGuidPair | 2 / 2 | 0 / 0 | matches |
+| SearchHintResult | 2 / 2 | 0 / 0 | matches |
+| SearchHint | 13 / 29 | 17 / 1 | missing: Album, AlbumArtist, AlbumId, Artists, BackdropImageItemId, BackdropImageTag, ChannelId, ChannelName, EndDate, EpisodeCount, IsFolder, MatchedTerm, SongCount, StartDate, Status, ThumbImageItemId, ThumbImageTag; extra: SeriesId |
+| RemoteSubtitleInfo | 6 / 16 | 10 / 0 | missing: AiTranslated, Author, Comment, CommunityRating, DateCreated, DownloadCount, Forced, FrameRate, HearingImpaired, MachineTranslated |
+
+**Additional map/DTO shape differences not generated by the struct diff:**
+
+| Type / group | Shape | Gap |
+|---|---|---|
+| DisplayPreferencesDto | 14 fields in schema; default GET returns a 9-key map | Default response omits `ViewType`, `IndexBy`, `ScrollDirection`, `ShowBackdrop`, `ShowSidebar`; saved preferences are echoed as raw stored JSON. |
+| VirtualFolderInfo | maps 4 / 8 fields | Missing `LibraryOptions`, `PrimaryImageItemId`, `RefreshProgress`, `RefreshStatus`. |
+| DeviceInfoDto | maps 7 / 11 fields (from stored sessions) | Missing `CustomName`, `AccessToken`, `Capabilities`, `IconUrl`. |
+| TaskInfo | maps 8 / 10 official fields + extra `IsEnabled` | Missing `CurrentProgressPercentage`, `LastExecutionResult`. |
+| QuickConnectResult | initiate 8 / 8; connect 4 / 8 | Connect omits `DeviceId`, `DeviceName`, `AppName`, `AppVersion`. |
+| RemoteSearchResult (ours `RemoteSearchCandidate`) | 6 / 12 | Missing `IndexNumber`, `IndexNumberEnd`, `ParentIndexNumber`, `PremiereDate`, `AlbumArtist`, `Artists`. |
+| ImageInfo (ours `ImageInfoDto`) | 6 / 8 | Missing `Height`, `Width`. |
+| QueryFilters (10.10 `Filters2`) | 0 / 2 shape mismatch | Ours returns the 4-field legacy shape (`Genres []string`, `Tags`, `OfficialRatings`, `Years`) instead of `Genres NameGuidPair[]` + `Tags`. |
+| ThemeMediaResult / AllThemeMediaResult | songs are a 3-field QueryResult; ThemeMedia returns 3 top-level keys | ThemeMediaResult is missing `OwnerId`; ThemeMedia only populates songs; ThemeVideos returns an empty QueryResult; SoundtrackSongs is always empty. |
+| RecommendationDto | 4 / 4 | Matches one `SimilarToRecentlyPlayed` category when history exists; otherwise `[]` (no other recommendation categories). |
+| CollectionCreationResult / PlaylistCreationResult | 1 / 1 (`Id`) | Matches. |
+| TrickplayInfo | 7 / 7 | Matches schema; tiles/playlists are served only when pre-generated. |
+| MediaSegmentDto, NameGuidPair, SearchHintResult, CultureDto, CountryInfo, ParentalRating, LocalizationOption | exact field counts | Field counts match. Content gaps remain: `Localization/Options` returns one static option; `QueryFiltersLegacy` is returned for `Filters2`. |
+| PublicSystemInfo, AuthenticationResult | 7 / 7, 4 / 4 | Field counts match. |
+
+Key implications for clients: `BaseItemDto` is missing media/browse metadata such as `Artists`/`AlbumArtists`, `MediaSourceCount`, `EpisodeCount`, `SeriesStudio`, `AspectRatio`, `Video3DFormat`, camera fields, and many boolean flags; `MediaStream` lacks color/HDR/Dolby Vision, bitrate/profile/level/pixel format and localized labels; `MediaSourceInfo` lacks transcoding/live fields but is intentionally direct-play-oriented; `UserPolicy` lacks 16 policy fields and two required string fields (`AuthenticationProviderId`, `PasswordResetProviderId`), while `UserDto` omits `ServerName`/`PrimaryImageAspectRatio`; and `SessionInfoDto`/`PlayerStateInfo` omit capabilities, queues, device endpoint, volume/repeat/playback-order and transcoding info.
+
+### 4.7 Streaming, subtitles, themes, and images
+
+- **Video/audio streaming is direct-play only.** `/Videos/{itemId}/stream`, `/Videos/{itemId}/stream.{container}`, `/Audio/{itemId}/stream`, and `/Audio/{itemId}/stream.{container}` honor `mediaSourceId` for multi-version selection and stream bytes via signed `302` redirect or Range-proxy backend; container suffix is ignored and all transcode/remux/start-tick parameters are ignored. This is the central frugal anti-goal, not a bug to close by adding ffmpeg.
+- **Subtitles are external sidecars only.** The 6/7-segment subtitle templates and the custom 5-segment alias resolve external `MediaStream` sidecars; `.vtt` requests convert `.srt` on the fly to WebVTT; `startTicks` is accepted but not used for cue trimming and 8 official query params are ignored (partial). Embedded subtitle extraction and HLS subtitle playlists are anti-goals; `subtitles.m3u8` is missing and falls into the text handler (shadowed).
+- **Trickplay is pre-generated only.** `tiles.m3u8` and `{index}.jpg` serve already-existing tile artifacts; no server-side tile generation. Playlist is valid VOD `#EXTM3U` with public cache control and sorted tiles.
+- **Images:** item images serve original bytes with strong ETag/304/Range/HEAD semantics; `/Images/{type}/{index}` and the long resize route serve the type image/original bytes and ignore `imageIndex`, resize, format, quality, and percent parameters (partial; resize is an anti-goal). Admin upload accepts raw/base64 ≤4 MiB; delete drops the whole image type. `POST .../{imageIndex}/Index` is shadowed by upload. `/UserImage` (official path) is missing; the legacy `/Users/{userId}/Images/*` controllers exist but collapse all types to `Primary`.
+- **Local extras and themes:** `/LocalTrailers` and `/SpecialFeatures` return bare `BaseItemDto[]` (Trailer limit 50, Extra limit 100) and respect item ACLs. `/Items/{id}/ThemeSongs` returns real ThemeSong rows but lacks `ThemeMediaResult.OwnerId`; `/Items/{id}/ThemeVideos` is a stub; `/Items/{id}/ThemeMedia` only fills `ThemeSongsResult`, returns empty `ThemeVideosResult` and `SoundtrackSongsResult`, and omits `OwnerId` (partial). `/Items/{id}/Intros` is an empty stub.
+- **Downloads/File:** both routes share attachment handling with admin/ACL checks; redirect mode returns 302 unless `attachment=1`, otherwise proxies the stream.
+
+### 4.8 Controller-only and non-spec routes
+
+The official core controllers expose **35 routes that are not in the 10.10.7 OpenAPI document**. Tektifin supports 18, partially supports 6 (mostly user-image aliases), stubs 2, and is missing 9:
+
+| Method | Controller-only path | Controller | Tektifin support | Evidence / gap |
+|---|---|---|---|---|
+| GET | `/QuickConnect/Initiate` | QuickConnectController | supported | GET alias; official spec only declares POST /QuickConnect/Initiate. |
+| POST | `/System/MediaEncoder/Path` | ConfigurationController | missing | No encoder path configuration (zero-transcode anti-goal). |
+| POST | `/Users/{userId}` | UserController | missing | No legacy update-user alias; spec uses POST /Users. |
+| POST | `/Users/{userId}/Authenticate` | UserController | missing | Legacy per-user authenticate alias not dispatched. |
+| POST | `/Users/{userId}/Configuration` | UserController | supported | Targets path UID with self/admin check; inherits the 6-field partial UserConfiguration body. |
+| POST | `/Users/{userId}/EasyPassword` | UserController | missing | No easy-password/PIN support. |
+| DELETE | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Removes favorite via caller state; ignores path `userId`. |
+| POST | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Sets favorite via caller state; ignores path `userId`. |
+| GET | `/Users/{userId}/GroupingOptions` | UserViewsController | stub | Always returns `[]`. |
+| DELETE | `/Users/{userId}/Images/{imageType}` | ImageController | partial | Targets self/admin; always deletes `Primary`, ignoring `imageType`. |
+| GET | `/Users/{userId}/Images/{imageType}` | ImageController | partial | Public read; always serves `Primary`, ignoring `imageType`. |
+| POST | `/Users/{userId}/Images/{imageType}` | ImageController | partial | Self/admin upload; always writes `Primary`, ignoring `imageType`. |
+| GET | `/Users/{userId}/Images/{imageType}/{imageIndex}` | ImageController | partial | Always serves `Primary`; ignores type and index. |
+| DELETE | `/Users/{userId}/Images/{imageType}/{index}` | ImageController | partial | Always deletes `Primary`; ignores type and index. |
+| POST | `/Users/{userId}/Images/{imageType}/{index}` | ImageController | partial | Always writes `Primary`; ignores type and index. |
+| GET | `/Users/{userId}/Items` | ItemsController | supported | Uses caller ACL/user data; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/Latest` | UserLibraryController | supported | Uses caller ACL/user data; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/Resume` | ItemsController | supported | Uses caller ACL/user data; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/Root` | UserLibraryController | supported | Returns the virtual root for the caller. |
+| GET | `/Users/{userId}/Items/{itemId}` | UserLibraryController | supported | Uses caller via `handleGetItem`; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/{itemId}/Intros` | UserLibraryController | stub | Always returns an empty QueryResult. |
+| GET | `/Users/{userId}/Items/{itemId}/LocalTrailers` | UserLibraryController | supported | Uses caller; Trailer rows only, limit 50. |
+| DELETE | `/Users/{userId}/Items/{itemId}/Rating` | UserLibraryController | missing | Rating endpoints are absent. |
+| POST | `/Users/{userId}/Items/{itemId}/Rating` | UserLibraryController | missing | Rating endpoints are absent. |
+| GET | `/Users/{userId}/Items/{itemId}/SpecialFeatures` | UserLibraryController | supported | Uses caller; Extra rows only, limit 100. |
+| GET | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; UserItemDataDto lacks `Likes`/`Rating`. |
+| POST | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; accepts the 5-field partial update subset. |
+| POST | `/Users/{userId}/Password` | UserController | supported | Targets path UID with self/admin check; admin skips current-password check; accepts `CurrentPw`/`NewPw` only. |
+| DELETE | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks unplayed via caller state; ignores path `userId`. |
+| POST | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks played via caller state; ignores path `userId`. |
+| DELETE | `/Users/{userId}/PlayingItems/{itemId}` | PlaystateController | missing | Legacy playing-items control aliases are absent. |
+| POST | `/Users/{userId}/PlayingItems/{itemId}` | PlaystateController | missing | Legacy playing-items control aliases are absent. |
+| POST | `/Users/{userId}/PlayingItems/{itemId}/Progress` | PlaystateController | missing | Legacy playing-items progress alias is absent. |
+| GET | `/Users/{userId}/Suggestions` | SuggestionsController | supported | Uses caller; ignores path `userId`. |
+| GET | `/Users/{userId}/Views` | UserViewsController | supported | Uses caller; ignores path `userId`. |
+
+**Non-spec and extra routes in Tektifin:**
+
+| Route pattern | Classification | Notes |
+|---|---|---|
+| GET `/healthz` | custom public | Tektifin-only liveness probe (`{"ok":true,"server":...}`), not Jellyfin. |
+| GET `/socket` | real Jellyfin WebSocket, absent from OpenAPI | RFC 6455 hub (`KeepAlive`, `ForceKeepAlive`, `SessionsStart`, `UserDataChanged`, `LibraryChanged`), auth required, bounded clients. |
+| GET `/System/Info/Storage` | forward-compatible | Custom 7-folder storage path map; becomes an official 12.4.0 route but is outside the 10.10.7 score. |
+| GET `/Shows/{seriesId}/NextUp` | custom alias | Pins the series and delegates to `/Shows/NextUp`; not in the 10.10.7 spec or core controller route set. |
+| GET `/UserItems/ItemUserData?itemId=` | custom legacy alias | Reads caller user data; not in 10.10.7 OpenAPI/controllers. |
+| POST `/Users/{userId}/Items/{itemId}/HideFromResume` | custom extra | Dismiss-from-Continue-Watching toggle for the Web UI; unsupported by stock 10.10.7 routes. |
+| GET `/Videos/{itemId}/DirectUrl` | custom extra | Web UI JSON with signed direct URL plus proxy fallback; not a Jellyfin API route. |
+| GET `/Videos/{itemId}/Subtitles/{index}/Stream.{format}` | custom 5-segment alias | Non-standard subtitle route alias; official templates use 6 or 7 segments. |
+| GET `/Users/{userId}/Items/{itemId}/ThemeMedia` | custom user-scoped aliases | Three non-spec user-scoped routes (`ThemeMedia`, `ThemeSongs`, `ThemeVideos`) delegate to the item theme handler. |
+| GET `/Playlists` | extra method on spec path | Custom playlist list (QueryResult); official 10.10.7 only has POST `/Playlists`. |
+| GET `/Collections` | extra method on spec path | Custom collection list (QueryResult); official 10.10.7 only has POST `/Collections`. |
+| GET `/Collections/{collectionId}/Items` | extra method on spec path | Custom collection item list; official controller only has POST/DELETE on this path. |
+
+## 5. Client-workflow read of the gaps
+
+| Workflow | What works today | Highest-impact gaps |
+|---|---|---|
+| Native client sign-in/startup | Public info/ping, basic auth, Quick Connect (initiate/connect/authorize/exchange; connect returns 4/8 fields), public user/item images, localization tables | Server name/image DTO fields, `/Users/New` optional password, full password reset/user policy, session capability storage, full error bodies |
+| Browse/search | `/Items`, `/Items/Latest`, `/UserItems/Resume`, Shows NextUp/Upcoming/Seasons/Episodes, Search Hints, Genres/Persons/Studios, Suggestions, Root, Ancestors, Similar, canonical `BaseItemDto` subset | `BaseItemDto` 98 missing fields; `/Items` 54 ignored query params; `Filters2` wrong shape; userId-scoped query semantics; full `/Items/Filters` filters; years/trailers/critics/reviews |
+| Playback state & sessions | Direct-play streams with Range/HEAD, playback progress start/progress/stop, active sessions, `/PlaybackInfo` source/audio/subtitle overrides | `/PlaybackInfo.ErrorCode`, 14 SessionInfo/4 PlayerState fields, no-op session capabilities, missing rating aliases and playing-items aliases, remote-control commands absent |
+| Collections/Playlists | Basic list/create/add/remove/move/rename and ACL filtering; playlist entries expose `PlaylistItemId` | Missing `GET /Playlists/{id}`; create/update ignore sharing/user/media fields; playlist users endpoints absent; Collections admin-only and ignores `parentId`/`isLocked` |
+| Artwork | Original image serving, ETag/304/Range, item image upload/delete, pre-generated trickplay, public image GET/HEAD | Type-indexed image read/write/delete, reorder, `/UserImage`, entity/studio/person/genre images, splashscreen, image index in URL/query; resize intentionally anti-goal |
+| Admin/ops | Users/CRUD subset, device list/delete, storage map, one virtual scan task, library refresh/updated webhooks, API-key admin API | Most user policy/config fields, device options/info, task detail/triggers/start/stop, logs/activity, virtual-folder mutations, API-key Jellyfin routes `/Auth/Keys` |
+| Rich media/co-op | Themes songs (songs only), local trailers/extras, AniSkip segments | Theme videos/media completeness, intros, subtitles upload/delete/trim, SyncPlay (21), music/books deferred, Live TV/HLS/plugins anti-goals |
+
+## 6. Verification and reproducibility
+
+This audit is a **source and schema comparison**, not a claim that a live differential run has already passed. The evidence pack consists of the pinned official OpenAPI document (hash above), 10.10.7 controller/middleware source inspection, and direct reads of `internal/jellyfin/` handlers/DTOs at commit `4ec74ca`. Existing in-process tests under `internal/jellyfin/*_test.go` exercise current routes but are not a substitute for wire captures from official Jellyfin. The [roadmap](jellyfin-api-roadmap.md#2-real-test-strategy) defines the Tier 0/1/2 authentic test strategy (stdlib contract inventory, checked-in real-10.10.7 golden fixtures, and opt-in rootful-Podman live differential harness) and release gates for changing any status in this document.
+
+## Appendix A: Complete 10.10.7 OpenAPI scorecard (362 operations)
+
+Status legend: **implemented** / **partial** / **stub** / **missing**. Contract column: `Qn` = number of official query parameters; `B:schema` = official JSON request body schema; `image/*` or other content type shown when not JSON.
+
+### ActivityLog — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/System/ActivityLog/Entries` | missing | Q4 | — |
+
+### ApiKey — 3 operations (0 implemented, 0 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Auth/Keys` | missing | — | — |
+| POST | `/Auth/Keys` | missing | Q1 | — |
+| DELETE | `/Auth/Keys/{key}` | missing | — | — |
+
+### Artists — 3 operations (0 implemented, 0 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Artists` | missing | Q32 | — |
+| GET | `/Artists/AlbumArtists` | missing | Q32 | — |
+| GET | `/Artists/{name}` | missing | Q1 | — |
+
+### Audio — 2 operations (2 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Audio/{itemId}/stream` | implemented | Q49 | direct-play only; honors mediaSourceId; ignores transcoding query params |
+| GET | `/Audio/{itemId}/stream.{container}` | implemented | Q48 | direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params |
+
+### Branding — 3 operations (1 implemented, 0 partial, 2 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Branding/Configuration` | implemented | — | — |
+| GET | `/Branding/Css` | stub | — | always 200 empty text/css body |
+| GET | `/Branding/Css.css` | stub | — | always 200 empty text/css body |
+
+### Channels — 5 operations (0 implemented, 0 partial, 0 stub, 5 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Channels` | missing | Q6 | — |
+| GET | `/Channels/Features` | missing | — | — |
+| GET | `/Channels/Items/Latest` | missing | Q6 | — |
+| GET | `/Channels/{channelId}/Features` | missing | — | — |
+| GET | `/Channels/{channelId}/Items` | missing | Q8 | — |
+
+### ClientLog — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/ClientLog/Document` | missing | B:text/plain | — |
+
+### Collection — 3 operations (2 implemented, 1 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/Collections` | partial | Q4 | admin-only; accepts query/JSON Name/Ids (+Overview); ignores parentId/isLocked; returns {Id} |
+| DELETE | `/Collections/{collectionId}/Items` | implemented | Q1 | — |
+| POST | `/Collections/{collectionId}/Items` | implemented | Q1 | — |
+
+### Configuration — 5 operations (0 implemented, 0 partial, 0 stub, 5 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/System/Configuration` | missing | — | — |
+| POST | `/System/Configuration` | missing | B:ServerConfiguration | — |
+| GET | `/System/Configuration/MetadataOptions/Default` | missing | — | — |
+| GET | `/System/Configuration/{key}` | missing | — | — |
+| POST | `/System/Configuration/{key}` | missing | B:inline | — |
+
+### Dashboard — 2 operations (0 implemented, 0 partial, 0 stub, 2 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/web/ConfigurationPage` | missing | Q1 | — |
+| GET | `/web/ConfigurationPages` | missing | Q1 | — |
+
+### Devices — 5 operations (1 implemented, 1 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| DELETE | `/Devices` | implemented | Q1 | — |
+| GET | `/Devices` | partial | Q1 | derived from stored sessions; DeviceInfo missing CustomName/AccessToken/Capabilities/IconUrl |
+| GET | `/Devices/Info` | missing | Q1 | — |
+| GET | `/Devices/Options` | missing | Q1 | — |
+| POST | `/Devices/Options` | missing | Q1 · B:DeviceOptionsDto | — |
+
+### DisplayPreferences — 2 operations (2 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/DisplayPreferences/{displayPreferencesId}` | implemented | Q2 | default map omits ViewType/IndexBy/ScrollDirection/ShowBackdrop/ShowSidebar; saved prefs echoed raw |
+| POST | `/DisplayPreferences/{displayPreferencesId}` | implemented | Q2 · B:DisplayPreferencesDto | stores raw JSON keyed by client query |
+
+### DynamicHls — 7 operations (0 implemented, 0 partial, 0 stub, 7 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Audio/{itemId}/hls1/{playlistId}/{segmentId}.{container}` | missing | Q51 | — |
+| GET | `/Audio/{itemId}/main.m3u8` | missing | Q49 | — |
+| GET | `/Audio/{itemId}/master.m3u8` | missing | Q50 | — |
+| GET | `/Videos/{itemId}/hls1/{playlistId}/{segmentId}.{container}` | missing | Q53 | — |
+| GET | `/Videos/{itemId}/live.m3u8` | missing | Q53 | — |
+| GET | `/Videos/{itemId}/main.m3u8` | missing | Q51 | — |
+| GET | `/Videos/{itemId}/master.m3u8` | missing | Q53 | — |
+
+### Environment — 6 operations (0 implemented, 0 partial, 0 stub, 6 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Environment/DefaultDirectoryBrowser` | missing | — | — |
+| GET | `/Environment/DirectoryContents` | missing | Q3 | — |
+| GET | `/Environment/Drives` | missing | — | — |
+| GET | `/Environment/NetworkShares` | missing | — | — |
+| GET | `/Environment/ParentPath` | missing | Q1 | — |
+| POST | `/Environment/ValidatePath` | missing | B:ValidatePathDto | — |
+
+### Filter — 2 operations (1 implemented, 1 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Items/Filters` | implemented | Q4 | QueryFiltersLegacy shape; reads only parentId (ignores userId/includeItemTypes/mediaTypes) |
+| GET | `/Items/Filters2` | partial | Q10 | returns QueryFiltersLegacy (string Genres + OfficialRatings/Years); official QueryFilters is NameGuidPair Genres + Tags; reads only parentId |
+
+### Genres — 2 operations (2 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Genres` | implemented | Q18 | returns QueryResult of synthetic Genre DTOs; reads parentId only of 18 query params |
+| GET | `/Genres/{genreName}` | implemented | Q1 | — |
+
+### HlsSegment — 5 operations (0 implemented, 0 partial, 1 stub, 4 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Audio/{itemId}/hls/{segmentId}/stream.aac` | missing | — | — |
+| GET | `/Audio/{itemId}/hls/{segmentId}/stream.mp3` | missing | — | — |
+| DELETE | `/Videos/ActiveEncodings` | stub | Q2 | no-op 204; ignores query/body |
+| GET | `/Videos/{itemId}/hls/{playlistId}/stream.m3u8` | missing | — | — |
+| GET | `/Videos/{itemId}/hls/{playlistId}/{segmentId}.{segmentContainer}` | missing | — | — |
+
+### Image — 24 operations (4 implemented, 4 partial, 0 stub, 16 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Artists/{name}/Images/{imageType}/{imageIndex}` | missing | Q14 | — |
+| DELETE | `/Branding/Splashscreen` | missing | — | — |
+| GET | `/Branding/Splashscreen` | missing | Q12 | — |
+| POST | `/Branding/Splashscreen` | missing | B:image/* | — |
+| GET | `/Genres/{name}/Images/{imageType}` | missing | Q15 | — |
+| GET | `/Genres/{name}/Images/{imageType}/{imageIndex}` | missing | Q14 | — |
+| GET | `/Items/{itemId}/Images` | implemented | — | ImageInfoDto omits Height/Width |
+| DELETE | `/Items/{itemId}/Images/{imageType}` | implemented | Q1 | admin delete; drops whole image type; ignores imageIndex query |
+| GET | `/Items/{itemId}/Images/{imageType}` | implemented | Q15 | serves original bytes; ignores imageIndex and resize/format/quality query params |
+| POST | `/Items/{itemId}/Images/{imageType}` | implemented | B:image/* | admin upload; ignores imageIndex query |
+| DELETE | `/Items/{itemId}/Images/{imageType}/{imageIndex}` | partial | — | ignores imageIndex; deletes whole image type |
+| GET | `/Items/{itemId}/Images/{imageType}/{imageIndex}` | partial | Q14 | ignores imageIndex; returns type image at /{imageType} |
+| POST | `/Items/{itemId}/Images/{imageType}/{imageIndex}` | partial | B:image/* | ignores imageIndex; overwrites type image |
+| POST | `/Items/{itemId}/Images/{imageType}/{imageIndex}/Index` | missing | Q1 | shadowed by upload branch; never reorders/sets imageIndex |
+| GET | `/Items/{itemId}/Images/{imageType}/{imageIndex}/{tag}/{format}/{maxWidth}/{maxHeight}/{percentPlayed}/{unplayedCount}` | partial | Q8 | returns original bytes; ignores imageIndex/tag/format/resize/percent |
+| GET | `/MusicGenres/{name}/Images/{imageType}` | missing | Q15 | — |
+| GET | `/MusicGenres/{name}/Images/{imageType}/{imageIndex}` | missing | Q14 | — |
+| GET | `/Persons/{name}/Images/{imageType}` | missing | Q15 | — |
+| GET | `/Persons/{name}/Images/{imageType}/{imageIndex}` | missing | Q14 | — |
+| GET | `/Studios/{name}/Images/{imageType}` | missing | Q15 | — |
+| GET | `/Studios/{name}/Images/{imageType}/{imageIndex}` | missing | Q14 | — |
+| DELETE | `/UserImage` | missing | Q1 | official path absent; custom /Users/{userId}/Images/* handlers exist |
+| GET | `/UserImage` | missing | Q16 | official path absent; custom /Users/{userId}/Images/* handlers exist |
+| POST | `/UserImage` | missing | Q1 · B:image/* | official path absent; custom /Users/{userId}/Images/* handlers exist |
+
+### InstantMix — 8 operations (0 implemented, 0 partial, 0 stub, 8 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Albums/{itemId}/InstantMix` | missing | Q7 | — |
+| GET | `/Artists/InstantMix` | missing | Q8 | — |
+| GET | `/Artists/{itemId}/InstantMix` | missing | Q7 | — |
+| GET | `/Items/{itemId}/InstantMix` | missing | Q7 | — |
+| GET | `/MusicGenres/InstantMix` | missing | Q8 | — |
+| GET | `/MusicGenres/{name}/InstantMix` | missing | Q7 | — |
+| GET | `/Playlists/{itemId}/InstantMix` | missing | Q7 | — |
+| GET | `/Songs/{itemId}/InstantMix` | missing | Q7 | — |
+
+### ItemLookup — 11 operations (4 implemented, 0 partial, 0 stub, 7 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/Items/RemoteSearch/Apply/{itemId}` | implemented | Q1 · B:RemoteSearchResult | accepts Name/ProductionYear/Overview/ImageUrl/ProviderIds; background refresh; 204 |
+| POST | `/Items/RemoteSearch/Book` | missing | B:BookInfoRemoteSearchQuery | — |
+| POST | `/Items/RemoteSearch/BoxSet` | missing | B:BoxSetInfoRemoteSearchQuery | — |
+| POST | `/Items/RemoteSearch/Movie` | implemented | B:MovieInfoRemoteSearchQuery | returns 6-field RemoteSearchCandidate not 12-field RemoteSearchResult; reads SearchInfo.Name/Year and ItemId |
+| POST | `/Items/RemoteSearch/MusicAlbum` | missing | B:AlbumInfoRemoteSearchQuery | — |
+| POST | `/Items/RemoteSearch/MusicArtist` | missing | B:ArtistInfoRemoteSearchQuery | — |
+| POST | `/Items/RemoteSearch/MusicVideo` | missing | B:MusicVideoInfoRemoteSearchQuery | — |
+| POST | `/Items/RemoteSearch/Person` | missing | B:PersonLookupInfoRemoteSearchQuery | — |
+| POST | `/Items/RemoteSearch/Series` | implemented | B:SeriesInfoRemoteSearchQuery | returns 6-field RemoteSearchCandidate not 12-field RemoteSearchResult; reads SearchInfo.Name/Year and ItemId |
+| POST | `/Items/RemoteSearch/Trailer` | missing | B:TrailerInfoRemoteSearchQuery | — |
+| GET | `/Items/{itemId}/ExternalIdInfos` | implemented | — | — |
+
+### ItemRefresh — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/Items/{itemId}/Refresh` | implemented | Q5 | admin-only; background forced metadata+image refresh; ignores refresh mode query params |
+
+### ItemUpdate — 3 operations (1 implemented, 0 partial, 0 stub, 2 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/Items/{itemId}` | implemented | B:BaseItemDto | metadata subset (Name/OriginalTitle/SortName/Overview/Taglines/ProductionYear/CommunityRating/OfficialRating/Genres/Tags/ProviderIds); 204 |
+| POST | `/Items/{itemId}/ContentType` | missing | Q1 | — |
+| GET | `/Items/{itemId}/MetadataEditor` | missing | — | — |
+
+### Items — 4 operations (4 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Items` | implemented | Q86 | accepts 32 of 86 query params; skips COUNT when EnableTotalRecordCount=false |
+| GET | `/UserItems/Resume` | implemented | Q15 | reads parentId/limit only; uses caller ACL; ignores userId and 12 other query params |
+| GET | `/UserItems/{itemId}/UserData` | implemented | Q1 | reads caller state; ignores userId query; UserItemDataDto missing Likes/Rating |
+| POST | `/UserItems/{itemId}/UserData` | implemented | Q1 · B:UpdateUserItemDataDto | writes caller state; ignores userId query; accepts PlaybackPositionTicks/Played/IsFavorite/PlayCount/LastPlayedDate; UserItemDataDto missing Likes/Rating |
+
+### Library — 25 operations (11 implemented, 2 partial, 1 stub, 11 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Albums/{itemId}/Similar` | missing | Q4 | — |
+| GET | `/Artists/{itemId}/Similar` | missing | Q4 | — |
+| DELETE | `/Items` | missing | Q1 | GET query branch ignores method; DELETE returns item list |
+| GET | `/Items/Counts` | implemented | Q2 | ignores userId and isFavorite queries; Artist/Song/Album/MusicVideo/Trailer/Book/Program counts hard-coded 0 |
+| DELETE | `/Items/{itemId}` | partial | — | playlist/collection delete only; media items return 403 |
+| GET | `/Items/{itemId}/Ancestors` | implemented | Q1 | — |
+| GET | `/Items/{itemId}/CriticReviews` | missing | — | — |
+| GET | `/Items/{itemId}/Download` | implemented | — | shared attachment download; redirect mode 302 unless attachment=1 |
+| GET | `/Items/{itemId}/File` | implemented | — | shared attachment download; redirect mode 302 unless attachment=1 |
+| GET | `/Items/{itemId}/Similar` | implemented | Q4 | reads limit only of 4 query params |
+| GET | `/Items/{itemId}/ThemeMedia` | partial | Q4 | only ThemeSong rows queried; ThemeVideosResult/SoundtrackSongsResult empty; missing OwnerId; ignores userId/inherit/sort params |
+| GET | `/Items/{itemId}/ThemeSongs` | implemented | Q4 | QueryResult lacks ThemeMediaResult.OwnerId; ignores userId/inheritFromParent/sortBy/sortOrder |
+| GET | `/Items/{itemId}/ThemeVideos` | stub | Q4 | always empty QueryResult; no theme-video query |
+| GET | `/Libraries/AvailableOptions` | missing | Q2 | — |
+| POST | `/Library/Media/Updated` | implemented | B:MediaUpdateInfoDto | admin-only; reads Updates[].Path, ignores UpdateType; targeted scan or full-scan fallback; 204 |
+| GET | `/Library/MediaFolders` | implemented | Q1 | — |
+| POST | `/Library/Movies/Added` | missing | Q2 | — |
+| POST | `/Library/Movies/Updated` | missing | Q2 | — |
+| GET | `/Library/PhysicalPaths` | missing | — | — |
+| POST | `/Library/Refresh` | implemented | — | admin+scanner guard for trigger; always 204 |
+| POST | `/Library/Series/Added` | missing | Q1 | — |
+| POST | `/Library/Series/Updated` | missing | Q1 | — |
+| GET | `/Movies/{itemId}/Similar` | implemented | Q4 | reads limit only of 4 query params |
+| GET | `/Shows/{itemId}/Similar` | implemented | Q4 | reads limit only of 4 query params |
+| GET | `/Trailers/{itemId}/Similar` | missing | Q4 | — |
+
+### LibraryStructure — 8 operations (1 implemented, 0 partial, 0 stub, 7 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| DELETE | `/Library/VirtualFolders` | missing | Q2 | GET branch ignores method; returns folder list, does not remove |
+| GET | `/Library/VirtualFolders` | implemented | — | VirtualFolderInfo maps 4/8 fields (missing LibraryOptions/PrimaryImageItemId/RefreshProgress/RefreshStatus) |
+| POST | `/Library/VirtualFolders` | missing | Q4 · B:AddVirtualFolderDto | GET branch ignores method; returns folder list, does not add |
+| POST | `/Library/VirtualFolders/LibraryOptions` | missing | B:UpdateLibraryOptionsDto | — |
+| POST | `/Library/VirtualFolders/Name` | missing | Q3 | — |
+| DELETE | `/Library/VirtualFolders/Paths` | missing | Q3 | — |
+| POST | `/Library/VirtualFolders/Paths` | missing | Q1 · B:MediaPathDto | — |
+| POST | `/Library/VirtualFolders/Paths/Update` | missing | B:UpdateMediaPathRequestDto | — |
+
+### LiveTv — 41 operations (0 implemented, 0 partial, 2 stub, 39 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/LiveTv/ChannelMappingOptions` | missing | Q1 | — |
+| POST | `/LiveTv/ChannelMappings` | missing | B:SetChannelMappingDto | — |
+| GET | `/LiveTv/Channels` | stub | Q21 | always empty QueryResult |
+| GET | `/LiveTv/Channels/{channelId}` | missing | Q1 | — |
+| GET | `/LiveTv/GuideInfo` | missing | — | — |
+| GET | `/LiveTv/Info` | stub | — | always IsEnabled=false |
+| DELETE | `/LiveTv/ListingProviders` | missing | Q1 | — |
+| POST | `/LiveTv/ListingProviders` | missing | Q3 · B:ListingsProviderInfo | — |
+| GET | `/LiveTv/ListingProviders/Default` | missing | — | — |
+| GET | `/LiveTv/ListingProviders/Lineups` | missing | Q4 | — |
+| GET | `/LiveTv/ListingProviders/SchedulesDirect/Countries` | missing | — | — |
+| GET | `/LiveTv/LiveRecordings/{recordingId}/stream` | missing | — | — |
+| GET | `/LiveTv/LiveStreamFiles/{streamId}/stream.{container}` | missing | — | — |
+| GET | `/LiveTv/Programs` | missing | Q27 | — |
+| POST | `/LiveTv/Programs` | missing | B:GetProgramsDto | — |
+| GET | `/LiveTv/Programs/Recommended` | missing | Q16 | — |
+| GET | `/LiveTv/Programs/{programId}` | missing | Q1 | — |
+| GET | `/LiveTv/Recordings` | missing | Q19 | — |
+| GET | `/LiveTv/Recordings/Folders` | missing | Q1 | — |
+| GET | `/LiveTv/Recordings/Groups` | missing | Q1 | — |
+| GET | `/LiveTv/Recordings/Groups/{groupId}` | missing | — | — |
+| GET | `/LiveTv/Recordings/Series` | missing | Q14 | — |
+| DELETE | `/LiveTv/Recordings/{recordingId}` | missing | — | — |
+| GET | `/LiveTv/Recordings/{recordingId}` | missing | Q1 | — |
+| GET | `/LiveTv/SeriesTimers` | missing | Q2 | — |
+| POST | `/LiveTv/SeriesTimers` | missing | B:SeriesTimerInfoDto | — |
+| DELETE | `/LiveTv/SeriesTimers/{timerId}` | missing | — | — |
+| GET | `/LiveTv/SeriesTimers/{timerId}` | missing | — | — |
+| POST | `/LiveTv/SeriesTimers/{timerId}` | missing | B:SeriesTimerInfoDto | — |
+| GET | `/LiveTv/Timers` | missing | Q4 | — |
+| POST | `/LiveTv/Timers` | missing | B:TimerInfoDto | — |
+| GET | `/LiveTv/Timers/Defaults` | missing | Q1 | — |
+| DELETE | `/LiveTv/Timers/{timerId}` | missing | — | — |
+| GET | `/LiveTv/Timers/{timerId}` | missing | — | — |
+| POST | `/LiveTv/Timers/{timerId}` | missing | B:TimerInfoDto | — |
+| DELETE | `/LiveTv/TunerHosts` | missing | Q1 | — |
+| POST | `/LiveTv/TunerHosts` | missing | B:TunerHostInfo | — |
+| GET | `/LiveTv/TunerHosts/Types` | missing | — | — |
+| GET | `/LiveTv/Tuners/Discover` | missing | Q1 | — |
+| GET | `/LiveTv/Tuners/Discvover` | missing | Q1 | — |
+| POST | `/LiveTv/Tuners/{tunerId}/Reset` | missing | — | — |
+
+### Localization — 4 operations (4 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Localization/Countries` | implemented | — | — |
+| GET | `/Localization/Cultures` | implemented | — | — |
+| GET | `/Localization/Options` | implemented | — | static single LocalizationOption |
+| GET | `/Localization/ParentalRatings` | implemented | — | — |
+
+### Lyrics — 6 operations (0 implemented, 0 partial, 0 stub, 6 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| DELETE | `/Audio/{itemId}/Lyrics` | missing | — | — |
+| GET | `/Audio/{itemId}/Lyrics` | missing | — | — |
+| POST | `/Audio/{itemId}/Lyrics` | missing | Q1 · B:text/plain | — |
+| GET | `/Audio/{itemId}/RemoteSearch/Lyrics` | missing | — | — |
+| POST | `/Audio/{itemId}/RemoteSearch/Lyrics/{lyricId}` | missing | — | — |
+| GET | `/Providers/Lyrics/{lyricId}` | missing | — | — |
+
+### MediaInfo — 5 operations (2 implemented, 0 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Items/{itemId}/PlaybackInfo` | implemented | Q1 | PlaybackInfoResponse lacks ErrorCode; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex |
+| POST | `/Items/{itemId}/PlaybackInfo` | implemented | Q14 · B:PlaybackInfoDto | PlaybackInfoResponse lacks ErrorCode; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex |
+| POST | `/LiveStreams/Close` | missing | Q1 | — |
+| POST | `/LiveStreams/Open` | missing | Q12 · B:OpenLiveStreamDto | — |
+| GET | `/Playback/BitrateTest` | missing | Q1 | — |
+
+### MediaSegments — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/MediaSegments/{itemId}` | implemented | Q1 | — |
+
+### Movies — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Movies/Recommendations` | implemented | Q5 | reads parentId/limit only; one SimilarToRecentlyPlayed recommendation when history exists; otherwise [] |
+
+### MusicGenres — 2 operations (0 implemented, 0 partial, 1 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/MusicGenres` | stub | Q18 | always empty QueryResult |
+| GET | `/MusicGenres/{genreName}` | missing | Q1 | — |
+
+### Package — 6 operations (0 implemented, 0 partial, 0 stub, 6 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Packages` | missing | — | — |
+| POST | `/Packages/Installed/{name}` | missing | Q3 | — |
+| DELETE | `/Packages/Installing/{packageId}` | missing | — | — |
+| GET | `/Packages/{name}` | missing | Q1 | — |
+| GET | `/Repositories` | missing | — | — |
+| POST | `/Repositories` | missing | B:array | — |
+
+### Persons — 2 operations (2 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Persons` | implemented | Q13 | returns QueryResult of synthetic Person DTOs; reads searchTerm/limit only of 13 query params |
+| GET | `/Persons/{name}` | implemented | Q1 | — |
+
+### Playlists — 11 operations (4 implemented, 2 partial, 0 stub, 5 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/Playlists` | partial | Q4 · B:CreatePlaylistDto | accepts Name/Ids via query or JSON; ignores UserId/MediaType/Users/IsPublic |
+| GET | `/Playlists/{playlistId}` | missing | — | path exists for POST only; GET returns 404 |
+| POST | `/Playlists/{playlistId}` | partial | B:UpdatePlaylistDto | updates Name/Overview only; ignores Ids/Users/IsPublic |
+| DELETE | `/Playlists/{playlistId}/Items` | implemented | Q1 | — |
+| GET | `/Playlists/{playlistId}/Items` | implemented | Q8 | adds PlaylistItemId; reads no official query params (paging/fields/images/userId ignored) |
+| POST | `/Playlists/{playlistId}/Items` | implemented | Q2 | accepts ids query; ignores userId query |
+| POST | `/Playlists/{playlistId}/Items/{itemId}/Move/{newIndex}` | implemented | — | — |
+| GET | `/Playlists/{playlistId}/Users` | missing | — | — |
+| DELETE | `/Playlists/{playlistId}/Users/{userId}` | missing | — | — |
+| GET | `/Playlists/{playlistId}/Users/{userId}` | missing | — | — |
+| POST | `/Playlists/{playlistId}/Users/{userId}` | missing | B:UpdatePlaylistUserDto | — |
+
+### Playstate — 9 operations (6 implemented, 0 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| DELETE | `/PlayingItems/{itemId}` | missing | Q5 | — |
+| POST | `/PlayingItems/{itemId}` | missing | Q7 | — |
+| POST | `/PlayingItems/{itemId}/Progress` | missing | Q11 | — |
+| POST | `/Sessions/Playing` | implemented | B:PlaybackStartInfo | accepts ItemId/MediaSourceId/PositionTicks/IsPaused/AudioStreamIndex/SubtitleStreamIndex; ignores other PlaybackStartInfo fields; 204 |
+| POST | `/Sessions/Playing/Ping` | implemented | Q1 | — |
+| POST | `/Sessions/Playing/Progress` | implemented | B:PlaybackProgressInfo | accepts ItemId/MediaSourceId/PositionTicks/IsPaused/AudioStreamIndex/SubtitleStreamIndex; ignores other PlaybackProgressInfo fields; 204 |
+| POST | `/Sessions/Playing/Stopped` | implemented | B:PlaybackStopInfo | accepts ItemId/MediaSourceId/PositionTicks/IsPaused/AudioStreamIndex/SubtitleStreamIndex; ignores Failed/NextMediaType/queue fields; 204 |
+| DELETE | `/UserPlayedItems/{itemId}` | implemented | Q1 | — |
+| POST | `/UserPlayedItems/{itemId}` | implemented | Q2 | — |
+
+### Plugins — 9 operations (0 implemented, 0 partial, 1 stub, 8 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Plugins` | stub | — | always [] |
+| DELETE | `/Plugins/{pluginId}` | missing | — | — |
+| GET | `/Plugins/{pluginId}/Configuration` | missing | — | — |
+| POST | `/Plugins/{pluginId}/Configuration` | missing | — | — |
+| POST | `/Plugins/{pluginId}/Manifest` | missing | — | — |
+| DELETE | `/Plugins/{pluginId}/{version}` | missing | — | — |
+| POST | `/Plugins/{pluginId}/{version}/Disable` | missing | — | — |
+| POST | `/Plugins/{pluginId}/{version}/Enable` | missing | — | — |
+| GET | `/Plugins/{pluginId}/{version}/Image` | missing | — | — |
+
+### QuickConnect — 4 operations (4 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/QuickConnect/Authorize` | implemented | Q2 | — |
+| GET | `/QuickConnect/Connect` | implemented | Q1 | returns 4/8 QuickConnectResult fields (Authenticated, Secret, Code, DateAdded) |
+| GET | `/QuickConnect/Enabled` | implemented | — | — |
+| POST | `/QuickConnect/Initiate` | implemented | — | — |
+
+### RemoteImage — 3 operations (0 implemented, 0 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Items/{itemId}/RemoteImages` | missing | Q5 | — |
+| POST | `/Items/{itemId}/RemoteImages/Download` | missing | Q2 | — |
+| GET | `/Items/{itemId}/RemoteImages/Providers` | missing | — | — |
+
+### ScheduledTasks — 5 operations (0 implemented, 1 partial, 0 stub, 4 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/ScheduledTasks` | partial | Q2 | one virtual scan task; TaskInfo missing CurrentProgressPercentage/LastExecutionResult, adds IsEnabled |
+| DELETE | `/ScheduledTasks/Running/{taskId}` | missing | — | — |
+| POST | `/ScheduledTasks/Running/{taskId}` | missing | — | — |
+| GET | `/ScheduledTasks/{taskId}` | missing | — | — |
+| POST | `/ScheduledTasks/{taskId}/Triggers` | missing | B:array | — |
+
+### Search — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Search/Hints` | implemented | Q18 | reads searchTerm/limit/includeItemTypes only of 18 query params; SearchHint maps 13/29 fields; adds SeriesId |
+
+### Session — 16 operations (2 implemented, 0 partial, 2 stub, 12 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Auth/PasswordResetProviders` | missing | — | — |
+| GET | `/Auth/Providers` | missing | — | — |
+| GET | `/Sessions` | implemented | Q3 | SessionInfoDto maps 15/29 fields; caller session plus admin active streams |
+| POST | `/Sessions/Capabilities` | stub | Q5 | no-op 204; ignores query/body |
+| POST | `/Sessions/Capabilities/Full` | stub | Q1 · B:ClientCapabilitiesDto | no-op 204; ignores query/body |
+| POST | `/Sessions/Logout` | implemented | — | — |
+| POST | `/Sessions/Viewing` | missing | Q2 | — |
+| POST | `/Sessions/{sessionId}/Command` | missing | B:GeneralCommand | — |
+| POST | `/Sessions/{sessionId}/Command/{command}` | missing | — | — |
+| POST | `/Sessions/{sessionId}/Message` | missing | B:MessageCommand | — |
+| POST | `/Sessions/{sessionId}/Playing` | missing | Q7 | — |
+| POST | `/Sessions/{sessionId}/Playing/{command}` | missing | Q2 | — |
+| POST | `/Sessions/{sessionId}/System/{command}` | missing | — | — |
+| DELETE | `/Sessions/{sessionId}/User/{userId}` | missing | — | — |
+| POST | `/Sessions/{sessionId}/User/{userId}` | missing | — | — |
+| POST | `/Sessions/{sessionId}/Viewing` | missing | Q3 | — |
+
+### Startup — 7 operations (0 implemented, 0 partial, 0 stub, 7 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/Startup/Complete` | missing | — | — |
+| GET | `/Startup/Configuration` | missing | — | — |
+| POST | `/Startup/Configuration` | missing | B:StartupConfigurationDto | — |
+| GET | `/Startup/FirstUser` | missing | — | — |
+| POST | `/Startup/RemoteAccess` | missing | B:StartupRemoteAccessDto | — |
+| GET | `/Startup/User` | missing | — | — |
+| POST | `/Startup/User` | missing | B:StartupUserDto | — |
+
+### Studios — 2 operations (2 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Studios` | implemented | Q17 | returns QueryResult of synthetic Studio DTOs; reads parentId only of 17 query params |
+| GET | `/Studios/{name}` | implemented | Q1 | — |
+
+### Subtitle — 10 operations (2 implemented, 2 partial, 0 stub, 6 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/FallbackFont/Fonts` | missing | — | — |
+| GET | `/FallbackFont/Fonts/{name}` | missing | — | — |
+| GET | `/Items/{itemId}/RemoteSearch/Subtitles/{language}` | implemented | Q1 | returns 6/16 RemoteSubtitleInfo fields |
+| POST | `/Items/{itemId}/RemoteSearch/Subtitles/{subtitleId}` | implemented | — | — |
+| GET | `/Providers/Subtitles/Subtitles/{subtitleId}` | missing | — | — |
+| POST | `/Videos/{itemId}/Subtitles` | missing | B:UploadSubtitleDto | — |
+| DELETE | `/Videos/{itemId}/Subtitles/{index}` | missing | — | — |
+| GET | `/Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8` | missing | Q1 | 6-segment subtitle branch reaches text handler with m3u8 ext; no HLS playlist |
+| GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}` | partial | Q8 | external sidecar subtitles only; serves/converts text to WebVTT; ignores 8 query params incl. start/end position |
+| GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/{routeStartPositionTicks}/Stream.{routeFormat}` | partial | Q8 | startTicks path accepted but not used for cue trimming; external sidecars only; ignores 8 query params |
+
+### Suggestions — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Items/Suggestions` | implemented | Q6 | reads limit/type subset of 6 query params |
+
+### SyncPlay — 21 operations (0 implemented, 0 partial, 0 stub, 21 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/SyncPlay/Buffering` | missing | B:BufferRequestDto | — |
+| POST | `/SyncPlay/Join` | missing | B:JoinGroupRequestDto | — |
+| POST | `/SyncPlay/Leave` | missing | — | — |
+| GET | `/SyncPlay/List` | missing | — | — |
+| POST | `/SyncPlay/MovePlaylistItem` | missing | B:MovePlaylistItemRequestDto | — |
+| POST | `/SyncPlay/New` | missing | B:NewGroupRequestDto | — |
+| POST | `/SyncPlay/NextItem` | missing | B:NextItemRequestDto | — |
+| POST | `/SyncPlay/Pause` | missing | — | — |
+| POST | `/SyncPlay/Ping` | missing | B:PingRequestDto | — |
+| POST | `/SyncPlay/PreviousItem` | missing | B:PreviousItemRequestDto | — |
+| POST | `/SyncPlay/Queue` | missing | B:QueueRequestDto | — |
+| POST | `/SyncPlay/Ready` | missing | B:ReadyRequestDto | — |
+| POST | `/SyncPlay/RemoveFromPlaylist` | missing | B:RemoveFromPlaylistRequestDto | — |
+| POST | `/SyncPlay/Seek` | missing | B:SeekRequestDto | — |
+| POST | `/SyncPlay/SetIgnoreWait` | missing | B:IgnoreWaitRequestDto | — |
+| POST | `/SyncPlay/SetNewQueue` | missing | B:PlayRequestDto | — |
+| POST | `/SyncPlay/SetPlaylistItem` | missing | B:SetPlaylistItemRequestDto | — |
+| POST | `/SyncPlay/SetRepeatMode` | missing | B:SetRepeatModeRequestDto | — |
+| POST | `/SyncPlay/SetShuffleMode` | missing | B:SetShuffleModeRequestDto | — |
+| POST | `/SyncPlay/Stop` | missing | — | — |
+| POST | `/SyncPlay/Unpause` | missing | — | — |
+
+### System — 10 operations (4 implemented, 1 partial, 0 stub, 5 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/System/Endpoint` | partial | — | static IsLocal=false/IsInNetwork=true; does not reflect peer address |
+| GET | `/System/Info` | implemented | — | missing PackageName; adds ServerType |
+| GET | `/System/Info/Public` | implemented | — | — |
+| GET | `/System/Logs` | missing | — | — |
+| GET | `/System/Logs/Log` | missing | Q1 | — |
+| GET | `/System/Ping` | implemented | — | — |
+| POST | `/System/Ping` | implemented | — | — |
+| POST | `/System/Restart` | missing | — | — |
+| POST | `/System/Shutdown` | missing | — | — |
+| GET | `/System/WakeOnLanInfo` | missing | — | — |
+
+### TimeSync — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/GetUtcTime` | missing | — | — |
+
+### Tmdb — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Tmdb/ClientConfiguration` | missing | — | — |
+
+### Trailers — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Trailers` | missing | Q84 | — |
+
+### Trickplay — 2 operations (2 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Videos/{itemId}/Trickplay/{width}/tiles.m3u8` | implemented | Q1 | serves pre-generated trickplay playlists only; never generates tiles |
+| GET | `/Videos/{itemId}/Trickplay/{width}/{index}.jpg` | implemented | Q1 | serves pre-generated tiles only; never generates tiles |
+
+### TvShows — 4 operations (4 implemented, 0 partial, 0 stub, 0 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Shows/NextUp` | implemented | Q15 | reads limit/seriesId/parentId/enableResumable only of 15 query params |
+| GET | `/Shows/Upcoming` | implemented | Q9 | BaseItemDto field omissions apply; ignores image/userdata query params |
+| GET | `/Shows/{seriesId}/Episodes` | implemented | Q14 | honors season/startIndex/limit/sortBy subset; BaseItemDto field omissions apply |
+| GET | `/Shows/{seriesId}/Seasons` | implemented | Q9 | BaseItemDto field omissions apply; ignores image/userdata query params |
+
+### UniversalAudio — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Audio/{itemId}/universal` | missing | Q18 | — |
+
+### User — 14 operations (7 implemented, 4 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Users` | implemented | Q2 | no isHidden/isDisabled filters; non-admin receives only own UserDto |
+| POST | `/Users` | missing | Q1 · B:UserDto | path exists for GET, not POST |
+| POST | `/Users/AuthenticateByName` | implemented | B:AuthenticateUserByName | accepts Username and Pw (plus Password alias); returns AuthenticationResult |
+| POST | `/Users/AuthenticateWithQuickConnect` | implemented | B:QuickConnectDto | — |
+| POST | `/Users/Configuration` | partial | Q1 · B:UserConfiguration | ignores userId query; honors only 6 preference fields (no CastReceiverId etc.) |
+| POST | `/Users/ForgotPassword` | missing | B:ForgotPasswordDto | — |
+| POST | `/Users/ForgotPassword/Pin` | missing | B:ForgotPasswordPinDto | — |
+| GET | `/Users/Me` | implemented | — | — |
+| POST | `/Users/New` | partial | B:CreateUserByName | rejects passwords shorter than 4 incl. empty; official Password is optional |
+| POST | `/Users/Password` | partial | Q1 · B:UpdateUserPassword | self-service only; ignores userId query and CurrentPassword/ResetPassword fields |
+| GET | `/Users/Public` | implemented | — | — |
+| DELETE | `/Users/{userId}` | implemented | — | — |
+| GET | `/Users/{userId}` | implemented | — | — |
+| POST | `/Users/{userId}/Policy` | partial | B:UserPolicy | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating only; rejects self-demotion |
+
+### UserLibrary — 10 operations (7 implemented, 0 partial, 1 stub, 2 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Items/Latest` | implemented | Q11 | reads parentId/limit/includeItemTypes/isPlayed; uses caller ACL; ignores userId/image/field/userdata/group params |
+| GET | `/Items/Root` | implemented | Q1 | — |
+| GET | `/Items/{itemId}` | implemented | Q1 | detail mapping; BaseItemDto covers 55/153 official fields |
+| GET | `/Items/{itemId}/Intros` | stub | Q1 | always empty QueryResult |
+| GET | `/Items/{itemId}/LocalTrailers` | implemented | Q1 | bare BaseItemDto[]; Trailer rows only; limit 50 |
+| GET | `/Items/{itemId}/SpecialFeatures` | implemented | Q1 | bare BaseItemDto[]; Extra rows only; limit 100 |
+| DELETE | `/UserFavoriteItems/{itemId}` | implemented | Q1 | — |
+| POST | `/UserFavoriteItems/{itemId}` | implemented | Q1 | — |
+| DELETE | `/UserItems/{itemId}/Rating` | missing | Q1 | — |
+| POST | `/UserItems/{itemId}/Rating` | missing | Q2 | — |
+
+### UserViews — 2 operations (1 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/UserViews` | implemented | Q4 | uses caller; ignores userId/includeExternalContent/presetViews; honors includeHidden |
+| GET | `/UserViews/GroupingOptions` | missing | Q1 | official path absent; controller-only /Users/{userId}/GroupingOptions alias returns [] |
+
+### VideoAttachments — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Videos/{videoId}/{mediaSourceId}/Attachments/{index}` | missing | — | — |
+
+### Videos — 5 operations (2 implemented, 0 partial, 0 stub, 3 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| POST | `/Videos/MergeVersions` | missing | Q1 | — |
+| GET | `/Videos/{itemId}/AdditionalParts` | missing | Q1 | — |
+| DELETE | `/Videos/{itemId}/AlternateSources` | missing | — | — |
+| GET | `/Videos/{itemId}/stream` | implemented | Q51 | direct-play only; honors mediaSourceId; ignores transcoding/startTicks query params |
+| GET | `/Videos/{itemId}/stream.{container}` | implemented | Q50 | direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params |
+
+### Years — 2 operations (0 implemented, 0 partial, 0 stub, 2 missing)
+
+| Method | Path | Status | Contract | Gap / evidence |
+|---|---|---|---|---|
+| GET | `/Years` | missing | Q15 | — |
+| GET | `/Years/{year}` | missing | Q1 | — |
+
+## Appendix B: Controller-only routes (35)
+
+Extracted from the 10.10.7 core controller attributes, excluding routes that match the OpenAPI method+path shape. Support counts: **18 supported, 6 partial, 2 stub, 9 missing**.
+
+| Method | Controller-only path | Controller | Tektifin support | Evidence / gap |
+|---|---|---|---|---|
+| GET | `/QuickConnect/Initiate` | QuickConnectController | supported | GET alias; official spec only declares POST /QuickConnect/Initiate. |
+| POST | `/System/MediaEncoder/Path` | ConfigurationController | missing | No encoder path configuration (zero-transcode anti-goal). |
+| POST | `/Users/{userId}` | UserController | missing | No legacy update-user alias; spec uses POST /Users. |
+| POST | `/Users/{userId}/Authenticate` | UserController | missing | Legacy per-user authenticate alias not dispatched. |
+| POST | `/Users/{userId}/Configuration` | UserController | supported | Targets path UID with self/admin check; inherits the 6-field partial UserConfiguration body. |
+| POST | `/Users/{userId}/EasyPassword` | UserController | missing | No easy-password/PIN support. |
+| DELETE | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Removes favorite via caller state; ignores path `userId`. |
+| POST | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Sets favorite via caller state; ignores path `userId`. |
+| GET | `/Users/{userId}/GroupingOptions` | UserViewsController | stub | Always returns `[]`. |
+| DELETE | `/Users/{userId}/Images/{imageType}` | ImageController | partial | Targets self/admin; always deletes `Primary`, ignoring `imageType`. |
+| GET | `/Users/{userId}/Images/{imageType}` | ImageController | partial | Public read; always serves `Primary`, ignoring `imageType`. |
+| POST | `/Users/{userId}/Images/{imageType}` | ImageController | partial | Self/admin upload; always writes `Primary`, ignoring `imageType`. |
+| GET | `/Users/{userId}/Images/{imageType}/{imageIndex}` | ImageController | partial | Always serves `Primary`; ignores type and index. |
+| DELETE | `/Users/{userId}/Images/{imageType}/{index}` | ImageController | partial | Always deletes `Primary`; ignores type and index. |
+| POST | `/Users/{userId}/Images/{imageType}/{index}` | ImageController | partial | Always writes `Primary`; ignores type and index. |
+| GET | `/Users/{userId}/Items` | ItemsController | supported | Uses caller ACL/user data; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/Latest` | UserLibraryController | supported | Uses caller ACL/user data; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/Resume` | ItemsController | supported | Uses caller ACL/user data; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/Root` | UserLibraryController | supported | Returns the virtual root for the caller. |
+| GET | `/Users/{userId}/Items/{itemId}` | UserLibraryController | supported | Uses caller via `handleGetItem`; ignores path `userId`. |
+| GET | `/Users/{userId}/Items/{itemId}/Intros` | UserLibraryController | stub | Always returns an empty QueryResult. |
+| GET | `/Users/{userId}/Items/{itemId}/LocalTrailers` | UserLibraryController | supported | Uses caller; Trailer rows only, limit 50. |
+| DELETE | `/Users/{userId}/Items/{itemId}/Rating` | UserLibraryController | missing | Rating endpoints are absent. |
+| POST | `/Users/{userId}/Items/{itemId}/Rating` | UserLibraryController | missing | Rating endpoints are absent. |
+| GET | `/Users/{userId}/Items/{itemId}/SpecialFeatures` | UserLibraryController | supported | Uses caller; Extra rows only, limit 100. |
+| GET | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; UserItemDataDto lacks `Likes`/`Rating`. |
+| POST | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; accepts the 5-field partial update subset. |
+| POST | `/Users/{userId}/Password` | UserController | supported | Targets path UID with self/admin check; admin skips current-password check; accepts `CurrentPw`/`NewPw` only. |
+| DELETE | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks unplayed via caller state; ignores path `userId`. |
+| POST | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks played via caller state; ignores path `userId`. |
+| DELETE | `/Users/{userId}/PlayingItems/{itemId}` | PlaystateController | missing | Legacy playing-items control aliases are absent. |
+| POST | `/Users/{userId}/PlayingItems/{itemId}` | PlaystateController | missing | Legacy playing-items control aliases are absent. |
+| POST | `/Users/{userId}/PlayingItems/{itemId}/Progress` | PlaystateController | missing | Legacy playing-items progress alias is absent. |
+| GET | `/Users/{userId}/Suggestions` | SuggestionsController | supported | Uses caller; ignores path `userId`. |
+| GET | `/Users/{userId}/Views` | UserViewsController | supported | Uses caller; ignores path `userId`. |
+
+## Appendix C: Non-spec and extra routes
+
+| Route pattern | Classification | Notes |
+|---|---|---|
+| GET `/healthz` | custom public | Tektifin-only liveness probe (`{"ok":true,"server":...}`), not Jellyfin. |
+| GET `/socket` | real Jellyfin WebSocket, absent from OpenAPI | RFC 6455 hub (`KeepAlive`, `ForceKeepAlive`, `SessionsStart`, `UserDataChanged`, `LibraryChanged`), auth required, bounded clients. |
+| GET `/System/Info/Storage` | forward-compatible | Custom 7-folder storage path map; becomes an official 12.4.0 route but is outside the 10.10.7 score. |
+| GET `/Shows/{seriesId}/NextUp` | custom alias | Pins the series and delegates to `/Shows/NextUp`; not in the 10.10.7 spec or core controller route set. |
+| GET `/UserItems/ItemUserData?itemId=` | custom legacy alias | Reads caller user data; not in 10.10.7 OpenAPI/controllers. |
+| POST `/Users/{userId}/Items/{itemId}/HideFromResume` | custom extra | Dismiss-from-Continue-Watching toggle for the Web UI; unsupported by stock 10.10.7 routes. |
+| GET `/Videos/{itemId}/DirectUrl` | custom extra | Web UI JSON with signed direct URL plus proxy fallback; not a Jellyfin API route. |
+| GET `/Videos/{itemId}/Subtitles/{index}/Stream.{format}` | custom 5-segment alias | Non-standard subtitle route alias; official templates use 6 or 7 segments. |
+| GET `/Users/{userId}/Items/{itemId}/ThemeMedia` | custom user-scoped aliases | Three non-spec user-scoped routes (`ThemeMedia`, `ThemeSongs`, `ThemeVideos`) delegate to the item theme handler. |
+| GET `/Playlists` | extra method on spec path | Custom playlist list (QueryResult); official 10.10.7 only has POST `/Playlists`. |
+| GET `/Collections` | extra method on spec path | Custom collection list (QueryResult); official 10.10.7 only has POST `/Collections`. |
+| GET `/Collections/{collectionId}/Items` | extra method on spec path | Custom collection item list; official controller only has POST/DELETE on this path. |
