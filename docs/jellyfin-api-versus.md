@@ -147,7 +147,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | POST | `/Users/Configuration` | User | ignores userId query; honors only 6 preference fields (no CastReceiverId etc.) |
 | POST | `/Users/New` | User | rejects passwords shorter than 4 incl. empty; official Password is optional |
 | POST | `/Users/Password` | User | self-service only; ignores userId query and CurrentPassword/ResetPassword fields |
-| POST | `/Users/{userId}/Policy` | User | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating only; rejects self-demotion |
+| POST | `/Users/{userId}/Policy` | User | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating/EnableRemoteAccess/AccessSchedules only; rejects self-demotion |
 | GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}` | Subtitle | external sidecar subtitles only; serves/converts text to WebVTT; ignores 8 query params incl. start/end position |
 | GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/{routeStartPositionTicks}/Stream.{routeFormat}` | Subtitle | startTicks path accepted but not used for cue trimming; external sidecars only; ignores 8 query params |
 
@@ -208,15 +208,16 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 
 - `CustomAuthenticationHandler` calls the auth service, returns `NoResult` when no token is present, treats an `AuthenticationException` as no result, and turns `SecurityException` into a failed authentication. A non-API-key administrator and **any API key** get the administrator role; ordinary users get the user role.
 - Token extraction accepts `Authorization` / `X-Emby-Authorization` MediaBrowser parameters, `X-Emby-Token`, `X-MediaBrowser-Token`, and query `ApiKey` / `api_key` / `Token` / `token`.
-- `DefaultAuthorizationHandler` allows API keys without restriction; for user tokens it enforces remote-access permission unless the user is an administrator and enforces parental schedule when the requirement asks for `ValidateParentalSchedule`. Missing user IDs throw a resource-not-found error. Admin/elevated/collection-management are policy attributes on controllers rather than one blanket admin check.
+- `DefaultAuthorizationHandler` allows API keys without restriction. For user tokens it enforces remote-access permission (before the admin shortcut), lets administrators bypass parental schedules, and checks parental schedules for non-admins when the requirement asks for `ValidateParentalSchedule`. Missing user IDs throw a resource-not-found error. Admin/elevated/collection-management are policy attributes on controllers rather than one blanket admin check.
 - Anonymous routes include `/System/Info/Public`, `/System/Ping` (any method, JSON string `"Jellyfin Server"`), `/Branding/Configuration`, `/Branding/Css*`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/Public`, `/Users/AuthenticateByName`, `/Users/AuthenticateWithQuickConnect`, anonymous item-image reads (GET/HEAD), and anonymous user-image reads (GET).
 
-**Tektifin behavior:**
+**Tektifin behavior (P0-3):**
 
 - Public switch admits `/healthz`, `/System/Info/Public`, `/System/Ping` (any method), `/Branding/Configuration`, `/Branding/Css` and `/Branding/Css.css`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/AuthenticateWithQuickConnect`, `/Users/Public`, `/Users/AuthenticateByName`, item image GET/HEAD, and user image GET.
-- Every other request is resolved through `store.LookupSession(cm.Token)` after token extraction; missing/unknown token returns plain-text `401 Unauthorized` before dispatch. Static API keys live in the sessions table and resolve as their linked user's session; Tektifin does not promote every API key to administrator independently of the linked user.
-- Tektifin has **no remote-access toggle or parental-schedule enforcement** in auth middleware. Authorization is handler-local: admin checks (`u.IsAdmin`), ownership checks, and per-item library/parental-rating checks via `canAccessItem`. This is why several admin/collection semantics differ (for example `/Collections` is hard admin-only rather than honoring `EnableCollectionManagement`).
-- API keys: `ParseMediaBrowserAuth` recognizes the same header/query locations as official Jellyfin, including query `ApiKey`, `api_key`, `Token`, and `token`.
+- Every other request is resolved through `store.LookupSession(cm.Token)` after token extraction; missing/unknown token returns the empty ASP.NET-style `401` authentication challenge (no body/content-type) before dispatch. `ParseMediaBrowserAuth` recognizes the same header/query locations as official Jellyfin, including query `ApiKey`, `api_key`, `Token`, and `token`.
+- **API keys:** sessions flagged `IsAPIKey` receive the Administrator role for that request and bypass remote-access and parental-schedule restrictions, matching `CustomAuthenticationHandler`/`DefaultAuthorizationHandler`; the linked store account remains non-admin when resolved directly.
+- **Remote access and parental schedules:** `EnableRemoteAccess` (default true) and `AccessSchedules` are persisted on users (migrated columns). Login enforces remote-access permission and schedules (`SecurityException` -> 403 production body); token middleware rejects remote users without `EnableRemoteAccess` with the empty policy 403 and enforces non-admin schedules in local server time (inclusive start/end, `Sunday`..`Saturday`/`Everyday`/`Weekday`/`Weekend`). Admins bypass schedules after authentication, API keys bypass both, and `IgnoreParentalControl` routes (`GET /Users/{userId}`, `GET /System/Info`) skip schedule checks. `POST /Users/{userId}/Policy` persists these fields; the `UserPolicy` response DTO still omits `AccessSchedules` until P1-7.
+- Authorization for other capabilities remains handler-local: admin checks (`u.IsAdmin`), ownership checks, and per-item library/parental-rating checks via `canAccessItem`. This is why several admin/collection semantics still differ (for example `/Collections` is hard admin-only rather than honoring `EnableCollectionManagement`).
 
 ### 4.3 Errors, status codes, and content types
 
@@ -233,7 +234,14 @@ Official `ExceptionMiddleware` catches unhandled exceptions and maps them as fol
 
 In production the official middleware writes `Content-Type: text/plain` and the fixed body `"Error processing request."` (development mode writes a normalized exception message). Success paths use 200 with JSON, 204 for many mutations, 302 for signed redirect/download flows, and 409/413 on specific endpoints.
 
-Tektifin uses direct `http.Error(...)` calls with **handler-specific plain-text messages** and status codes (for example `403 "admin required"`, `404 "item not found"`, `403 "cannot delete item"`, `400 "password must be at least 4 characters"`, `429 "Too many authentication attempts"`), plus `http.NotFound`. Status codes usually land in the right class, but bodies are **not** wire-compatible with official production error bodies, and method-insensitive branches can return 200 where official returns 204/400/404/405. Any client matching error text or relying on official middleware middleware ordering will observe differences; the roadmap's Tier 1 golden tests cover both positive and negative cases.
+Tektifin now routes every API error through `internal/jellyfin/wire.go`:
+
+- `writeWireException` mirrors the exception-class mapping above (`ArgumentException` 400, `AuthenticationException` 401, `SecurityException` 403, not-found 404, `MethodNotAllowedException` 405, other 500), writing `Content-Type: text/plain` and the fixed body `"Error processing request."` without a trailing newline.
+- Authentication challenges (missing/invalid token), authorization-policy denials, and unknown routes return empty `401`, `403`, and `404` responses with no content type, matching the ASP.NET middleware/policy paths verified by Tier 1 capture.
+- Malformed JSON and missing required binding fields return RFC 9110 ProblemDetails JSON (`type`, `title`, `status`, `errors`, `traceId`); Quick Connect matches the controller's explicit JSON-string `"Unknown secret"` 404 and required-query/code validation.
+- Extension statuses not produced by the .NET exception mapper (429 rate limit, 501/502/503) keep their status with the same production text body; `Retry-After` is preserved on 429. Validation field wording remains a simplified approximation of ASP.NET model-binding messages, and method-insensitive branches can still return 200 where official returns 204/400/404/405.
+
+Tier 1 replay now passes the entire negative auth/error matrix with those nine divergence entries removed.
 
 ### 4.4 Query parameters
 
@@ -300,7 +308,7 @@ There are **78 request-body-bearing operations**, all `POST`; **22** of those ar
 | POST /Users/Configuration | UserConfiguration (16 fields) + query `userId` | Ignores `userId` query; applies 6 fields (`AudioLanguagePreference`, `SubtitleLanguagePreference`, `SubtitleMode`, `OrderedViews`, `MyMediaExcludes`, `HidePlayedInLatest`); 204. |
 | POST /Users/New | CreateUserByName (`Name` required, optional `Password`) | Admin-only; requires `Password` length ≥4 (rejects empty optional password); returns UserDto. |
 | POST /Users/Password | UpdateUserPassword (4 fields) + query `userId` | Accepts `CurrentPw`/`NewPw`; self-service only via this path; ignores query `userId`, `CurrentPassword`, `ResetPassword`; controller-only `/Users/{userId}/Password` targets path UID with self/admin check; 204. |
-| POST /Users/{userId}/Policy | UserPolicy (43 fields; 2 required) | Applies `IsAdministrator`, `EnableAllFolders`, `EnabledFolders`, `MaxParentalRating` only; refuses self-demotion; 204. |
+| POST /Users/{userId}/Policy | UserPolicy (43 fields; 2 required) | Applies `IsAdministrator`, `EnableAllFolders`, `EnabledFolders`, `MaxParentalRating`, `EnableRemoteAccess`, and `AccessSchedules`; refuses self-demotion; 204. |
 
 **Cross-cutting body notes**
 
@@ -1073,7 +1081,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | GET | `/Users/Public` | implemented | — | — |
 | DELETE | `/Users/{userId}` | implemented | — | — |
 | GET | `/Users/{userId}` | implemented | — | — |
-| POST | `/Users/{userId}/Policy` | partial | B:UserPolicy | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating only; rejects self-demotion |
+| POST | `/Users/{userId}/Policy` | partial | B:UserPolicy | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating/EnableRemoteAccess/AccessSchedules only; rejects self-demotion |
 
 ### UserLibrary — 10 operations (7 implemented, 0 partial, 1 stub, 2 missing)
 

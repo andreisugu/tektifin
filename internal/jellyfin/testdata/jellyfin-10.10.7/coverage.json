@@ -2712,7 +2712,7 @@
    "operationId": "UpdateUserPolicy",
    "tag": "User",
    "status": "partial",
-   "note": "applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating only; rejects self-demotion"
+   "note": "applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating/EnableRemoteAccess/AccessSchedules only; rejects self-demotion"
   },
   {
    "method": "DELETE",

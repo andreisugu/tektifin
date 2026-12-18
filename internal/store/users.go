@@ -20,26 +20,28 @@ var ErrAuthFailed = errors.New("authentication failed")
 
 // User represents an isolated Tektifin user account.
 type User struct {
-	ID                 string   `json:"id"`
-	Username           string   `json:"username"`
-	PasswordHash       string   `json:"-"`
-	IsAdmin            bool     `json:"is_admin"`
-	StreamMode         string   `json:"stream_mode"` // "auto" | "redirect" | "proxy"
-	AudioLang          string   `json:"audio_lang"`
-	SubtitleLang       string   `json:"subtitle_lang"`
-	SubtitleMode       string   `json:"subtitle_mode"` // "Default" | "Always" | "OnlyForced" | "None" | "Smart"
-	LANRedirect        bool     `json:"lan_redirect"`
-	AniListToken       string   `json:"-"`
-	AniListLinked      bool     `json:"anilist_linked"`
-	EnabledLibraries   []string `json:"enabled_libraries"` // empty = all libraries enabled
-	MaxParentalRating  int      `json:"max_parental_rating"`
-	AvatarTag          string   `json:"avatar_tag"`
-	OrderedViews       []string `json:"ordered_views"`
-	MyMediaExcludes    []string `json:"my_media_excludes"`
-	HidePlayedInLatest bool     `json:"hide_played_in_latest"`
-	CreatedAt          int64    `json:"created_at"`
-	LastLoginAt        int64    `json:"last_login_at"`
-	LastActivityAt     int64    `json:"last_activity_at"`
+	ID                 string           `json:"id"`
+	Username           string           `json:"username"`
+	PasswordHash       string           `json:"-"`
+	IsAdmin            bool             `json:"is_admin"`
+	StreamMode         string           `json:"stream_mode"` // "auto" | "redirect" | "proxy"
+	AudioLang          string           `json:"audio_lang"`
+	SubtitleLang       string           `json:"subtitle_lang"`
+	SubtitleMode       string           `json:"subtitle_mode"` // "Default" | "Always" | "OnlyForced" | "None" | "Smart"
+	LANRedirect        bool             `json:"lan_redirect"`
+	AniListToken       string           `json:"-"`
+	AniListLinked      bool             `json:"anilist_linked"`
+	EnabledLibraries   []string         `json:"enabled_libraries"` // empty = all libraries enabled
+	MaxParentalRating  int              `json:"max_parental_rating"`
+	AvatarTag          string           `json:"avatar_tag"`
+	OrderedViews       []string         `json:"ordered_views"`
+	MyMediaExcludes    []string         `json:"my_media_excludes"`
+	HidePlayedInLatest bool             `json:"hide_played_in_latest"`
+	EnableRemoteAccess bool             `json:"enable_remote_access"`
+	AccessSchedules    []AccessSchedule `json:"access_schedules"`
+	CreatedAt          int64            `json:"created_at"`
+	LastLoginAt        int64            `json:"last_login_at"`
+	LastActivityAt     int64            `json:"last_activity_at"`
 }
 
 // Session represents an authenticated Jellyfin client token or static API key.
@@ -77,17 +79,19 @@ func (s *Store) CreateUser(username, password string, isAdmin bool, streamMode s
 	}
 	now := nowUnix()
 	u := &User{
-		ID:               NewRandomID(),
-		Username:         username,
-		PasswordHash:     string(hash),
-		IsAdmin:          isAdmin,
-		StreamMode:       streamMode,
-		SubtitleLang:     "eng",
-		SubtitleMode:     "Default",
-		EnabledLibraries: []string{},
-		OrderedViews:     []string{},
-		MyMediaExcludes:  []string{},
-		CreatedAt:        now,
+		ID:                 NewRandomID(),
+		Username:           username,
+		PasswordHash:       string(hash),
+		IsAdmin:            isAdmin,
+		StreamMode:         streamMode,
+		SubtitleLang:       "eng",
+		SubtitleMode:       "Default",
+		EnabledLibraries:   []string{},
+		OrderedViews:       []string{},
+		MyMediaExcludes:    []string{},
+		EnableRemoteAccess: true,
+		AccessSchedules:    []AccessSchedule{},
+		CreatedAt:          now,
 	}
 	adminInt := 0
 	if isAdmin {
@@ -139,23 +143,31 @@ func (s *Store) ChangeOwnPassword(userID, currentPw, newPw string, skipCurrentCh
 	return s.UpdateUserPassword(u.ID, newPw)
 }
 
-const selectUserCols = `id, username, password_hash, is_admin, stream_mode, audio_lang, subtitle_lang, subtitle_mode, lan_redirect, anilist_token, enabled_libraries_json, max_parental_rating, avatar_tag, ordered_views_json, my_media_excludes_json, hide_played_in_latest, created_at, last_login_at, last_activity_at`
+const selectUserCols = `id, username, password_hash, is_admin, stream_mode, audio_lang, subtitle_lang, subtitle_mode, lan_redirect, anilist_token, enabled_libraries_json, max_parental_rating, avatar_tag, ordered_views_json, my_media_excludes_json, hide_played_in_latest, created_at, last_login_at, last_activity_at, enable_remote_access, access_schedules_json`
 
 func scanUser(r rowScanner) (*User, error) {
 	var u User
-	var adminInt, lanInt, hidePlayedInt int
-	var enLibsJSON, ordViewsJSON, excJSON string
+	var adminInt, lanInt, hidePlayedInt, remoteInt int
+	var enLibsJSON, ordViewsJSON, excJSON, schedJSON string
 	if err := r.Scan(
 		&u.ID, &u.Username, &u.PasswordHash, &adminInt, &u.StreamMode,
 		&u.AudioLang, &u.SubtitleLang, &u.SubtitleMode, &lanInt, &u.AniListToken,
 		&enLibsJSON, &u.MaxParentalRating, &u.AvatarTag, &ordViewsJSON, &excJSON, &hidePlayedInt,
-		&u.CreatedAt, &u.LastLoginAt, &u.LastActivityAt,
+		&u.CreatedAt, &u.LastLoginAt, &u.LastActivityAt, &remoteInt, &schedJSON,
 	); err != nil {
 		return nil, err
 	}
 	u.IsAdmin = adminInt != 0
 	u.LANRedirect = lanInt != 0
 	u.HidePlayedInLatest = hidePlayedInt != 0
+	u.EnableRemoteAccess = remoteInt != 0
+	u.AccessSchedules = []AccessSchedule{}
+	if schedJSON != "" {
+		_ = json.Unmarshal([]byte(schedJSON), &u.AccessSchedules)
+	}
+	if u.AccessSchedules == nil {
+		u.AccessSchedules = []AccessSchedule{}
+	}
 	u.AniListLinked = strings.TrimSpace(u.AniListToken) != ""
 	if u.SubtitleMode == "" {
 		u.SubtitleMode = "Default"
@@ -394,13 +406,13 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 	}
 	var sess Session
 	var u User
-	var apiInt, adminInt, lanInt, hidePlayedInt int
-	var enLibsJSON, ordViewsJSON, excJSON string
+	var apiInt, adminInt, lanInt, hidePlayedInt, remoteInt int
+	var enLibsJSON, ordViewsJSON, excJSON, schedJSON string
 	err := s.reader().QueryRow(`
 		SELECT s.token, s.user_id, s.client, s.device, s.device_id, s.version, s.is_api_key, s.label, s.created_at, s.last_seen_at,
 		       u.id, u.username, u.password_hash, u.is_admin, u.stream_mode, u.audio_lang, u.subtitle_lang, u.subtitle_mode, u.lan_redirect, u.anilist_token,
 		       u.enabled_libraries_json, u.max_parental_rating, u.avatar_tag, u.ordered_views_json, u.my_media_excludes_json, u.hide_played_in_latest,
-		       u.created_at, u.last_login_at, u.last_activity_at
+		       u.created_at, u.last_login_at, u.last_activity_at, u.enable_remote_access, u.access_schedules_json
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token = ?`, token,
@@ -408,7 +420,7 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 		&sess.Token, &sess.UserID, &sess.Client, &sess.Device, &sess.DeviceID, &sess.Version, &apiInt, &sess.Label, &sess.CreatedAt, &sess.LastSeenAt,
 		&u.ID, &u.Username, &u.PasswordHash, &adminInt, &u.StreamMode, &u.AudioLang, &u.SubtitleLang, &u.SubtitleMode, &lanInt, &u.AniListToken,
 		&enLibsJSON, &u.MaxParentalRating, &u.AvatarTag, &ordViewsJSON, &excJSON, &hidePlayedInt,
-		&u.CreatedAt, &u.LastLoginAt, &u.LastActivityAt,
+		&u.CreatedAt, &u.LastLoginAt, &u.LastActivityAt, &remoteInt, &schedJSON,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil, ErrNotFound
@@ -421,6 +433,14 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 	u.IsAdmin = adminInt != 0
 	u.LANRedirect = lanInt != 0
 	u.HidePlayedInLatest = hidePlayedInt != 0
+	u.EnableRemoteAccess = remoteInt != 0
+	u.AccessSchedules = []AccessSchedule{}
+	if schedJSON != "" {
+		_ = json.Unmarshal([]byte(schedJSON), &u.AccessSchedules)
+	}
+	if u.AccessSchedules == nil {
+		u.AccessSchedules = []AccessSchedule{}
+	}
 	u.AniListLinked = strings.TrimSpace(u.AniListToken) != ""
 	if u.SubtitleMode == "" {
 		u.SubtitleMode = "Default"

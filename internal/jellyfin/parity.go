@@ -210,14 +210,22 @@ func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	var body struct {
-		IsAdministrator   *bool     `json:"IsAdministrator"`
-		EnableAllFolders  *bool     `json:"EnableAllFolders"`
-		EnabledFolders    *[]string `json:"EnabledFolders"`
-		MaxParentalRating *int      `json:"MaxParentalRating"`
+		IsAdministrator    *bool                   `json:"IsAdministrator"`
+		EnableAllFolders   *bool                   `json:"EnableAllFolders"`
+		EnabledFolders     *[]string               `json:"EnabledFolders"`
+		MaxParentalRating  *int                    `json:"MaxParentalRating"`
+		EnableRemoteAccess *bool                   `json:"EnableRemoteAccess"`
+		AccessSchedules    *[]store.AccessSchedule `json:"AccessSchedules"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
+	}
+	if body.AccessSchedules != nil {
+		if err := store.ValidateAccessSchedules(*body.AccessSchedules); err != nil {
+			writeWireValidationProblem(w, "AccessSchedules", err.Error())
+			return
+		}
 	}
 	// An admin locking themselves out of the admin UI cannot be undone from the
 	// client, so self-demotion is rejected.
@@ -248,6 +256,16 @@ func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request,
 	if err := h.store.UpdateUserPermissions(target.ID, enabledLibs, maxRating); err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
+	}
+	if body.EnableRemoteAccess != nil || body.AccessSchedules != nil {
+		if err := h.store.UpdateUserAccessPolicy(target.ID, body.EnableRemoteAccess, body.AccessSchedules); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeWireException(w, wireExceptionResourceNotFound)
+				return
+			}
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -57,6 +57,9 @@ type Handler struct {
 	// keeps item detail at one storage listing per item per 10 minutes.
 	trickMu    sync.Mutex
 	trickCache map[string]trickplayCacheEntry
+
+	// now is injectable in tests for deterministic parental-schedule checks.
+	now func() time.Time
 }
 
 // NewHandler wires all Jellyfin API dependencies.
@@ -74,6 +77,7 @@ func NewHandler(cfg *config.Config, st *store.Store, dav storage.Backend, fetche
 		ws:         NewWSHub(),
 		serverID:   serverID,
 		trickCache: make(map[string]trickplayCacheEntry),
+		now:        time.Now,
 	}
 	h.bgCtx, h.bgCancel = context.WithCancel(context.Background())
 	h.trustedProxies = parseIPNets(cfg.GetTrustedProxies())
@@ -263,6 +267,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	sess, u, err := h.store.LookupSession(cm.Token)
 	if err != nil {
 		writeAuthChallenge(w)
+		return
+	}
+	if !h.authorizeSession(w, r, sess, u, lowSegs, lowerTrim) {
 		return
 	}
 	r = withAuth(r, u, sess, cm)
@@ -732,6 +739,9 @@ func (h *Handler) handleAuthenticateWithQuickConnect(w http.ResponseWriter, r *h
 		writeWireException(w, wireExceptionAuthentication)
 		return
 	}
+	if !h.authorizeLogin(w, r, u) {
+		return
+	}
 	cm := ParseMediaBrowserAuth(r)
 	if cm.Client == "" {
 		cm = e.ClientMeta
@@ -904,6 +914,9 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	h.auth.reset(ip)
+	if !h.authorizeLogin(w, r, u) {
+		return
+	}
 	cm := ParseMediaBrowserAuth(r)
 	sess, err := h.store.CreateSession(u.ID, cm.Client, cm.Device, cm.DeviceID, cm.Version, false, "")
 	if err != nil {

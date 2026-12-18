@@ -422,7 +422,7 @@ func toUserDto(u *store.User, serverID string, hasCollections bool) UserDto {
 		Policy: UserPolicy{
 			IsAdministrator:                u.IsAdmin,
 			EnableUserPreferenceAccess:     true,
-			EnableRemoteAccess:             true,
+			EnableRemoteAccess:             u.EnableRemoteAccess,
 			EnableMediaPlayback:            true,
 			EnableAudioPlaybackTranscoding: false,
 			EnableVideoPlaybackTranscoding: false,
