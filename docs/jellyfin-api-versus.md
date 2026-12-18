@@ -424,6 +424,20 @@ The official core controllers expose **35 routes that are not in the 10.10.7 Ope
 | GET `/Collections` | extra method on spec path | Custom collection list (QueryResult); official 10.10.7 only has POST `/Collections`. |
 | GET `/Collections/{collectionId}/Items` | extra method on spec path | Custom collection item list; official controller only has POST/DELETE on this path. |
 
+### 4.9 First authentic Tier 1 capture findings (2026-12-18)
+
+A first golden capture from unmodified Jellyfin 10.10.7 in rootful Podman is checked in as `internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json` (image digest `sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`). It replays 31 steps across public endpoints, auth/users, system probes, the complete Quick Connect flow, and negative auth/error cases. The replay test and explicit divergence allowlist live in `internal/jellyfin/testdata/jellyfin-10.10.7/golden/allowlist.json`.
+
+New wire-level findings from that capture (beyond the source/schema audit):
+
+- **`GET /Users/Public`:** official Jellyfin hides the default `IsHidden` admin and returns `[]` after setup; Tektifin returns the admin user in the array. Recorded as `USERS_PUBLIC_ADMIN_VISIBLE`.
+- **`GET /Branding/Configuration`:** official omits null `LoginDisclaimer`/`CustomCss` and returns only `{"SplashscreenEnabled":false}`; Tektifin emits all three keys as empty strings. Recorded as `BRANDING_NULL_FIELDS_OMITTED`.
+- **`GET /System/Info`:** official's actual response omits `ProductName`, `StartupWizardCompleted`, and has no `ServerType`; Tektifin embeds `PublicSystemInfo` (adding the former two) and adds `ServerType`. Recorded as `SYSTEM_INFO_WIRE_EXTRA_KEYS`.
+- **Auth/error wire semantics:** official returns empty-body `401` for missing/invalid tokens, empty-body `403` for a non-admin calling `POST /Users/New`, empty-body `404` for an unknown route, production `text/plain` `"Error processing request."` for `401` wrong password and `400` missing user, and RFC 9110 ProblemDetails JSON for malformed bodies / missing required query fields. Tektifin returns endpoint-specific plain-text bodies (and 404 for missing QuickConnect secret and missing user) — P0-3's centralized wire policy target.
+- **Quick Connect:** the full initiate → connect → authorize → connect → authenticate flow is captured; Tektifin's `/QuickConnect/Connect` returns 4 of 8 official fields (`DeviceId`, `DeviceName`, `AppName`, `AppVersion` missing), matching the audit.
+
+These differences are explicitly allowlisted in Tier 1 replay so CI stays green while P0-3/P1 close them; any new unexpected drift fails.
+
 ## 5. Client-workflow read of the gaps
 
 | Workflow | What works today | Highest-impact gaps |
@@ -438,7 +452,7 @@ The official core controllers expose **35 routes that are not in the 10.10.7 Ope
 
 ## 6. Verification and reproducibility
 
-This audit is a **source and schema comparison**, not a claim that a live differential run has already passed. The evidence pack consists of the pinned official OpenAPI document (hash above), 10.10.7 controller/middleware source inspection, and direct reads of `internal/jellyfin/` handlers/DTOs at commit `4ec74ca`. Existing in-process tests under `internal/jellyfin/*_test.go` exercise current routes but are not a substitute for wire captures from official Jellyfin. The [roadmap](jellyfin-api-roadmap.md#2-real-test-strategy) defines the Tier 0/1/2 authentic test strategy (stdlib contract inventory, checked-in real-10.10.7 golden fixtures, and opt-in rootful-Podman live differential harness) and release gates for changing any status in this document.
+The route/DTO comparison is backed by the pinned official OpenAPI document (hash above), 10.10.7 controller/middleware source inspection, direct reads of `internal/jellyfin/` handlers/DTOs at commit `4ec74ca`, and the first authentic Tier 1 golden capture from unmodified Jellyfin 10.10.7 in rootful Podman (`testdata/jellyfin-10.10.7/golden/tier1.json`, provenance/hash in `manifest.json`). The Tier 0 inventory and Tier 1 replay tests run offline in CI; the opt-in Tier 2 live differential harness is defined in the [roadmap](jellyfin-api-roadmap.md#2-real-test-strategy).
 
 ## Appendix A: Complete 10.10.7 OpenAPI scorecard (362 operations)
 

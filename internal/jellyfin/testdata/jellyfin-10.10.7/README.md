@@ -29,3 +29,27 @@ Verify or regenerate `contract.json` and `manifest.json` from the official
 python3 scripts/gen-jellyfin-contract.py --spec /path/to/spec-20250515174440.json --check
 # omit --check to rewrite contract.json and manifest.json
 ```
+
+## Tier 1 golden wire fixture
+
+`golden/tier1.json` is the first authentic capture from unmodified
+`docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`
+running in rootful Podman. It covers public discovery/branding/ping, admin and
+viewer authentication, `/Users/New`, `/Users/Me`, `/Users`, `/System/Info`,
+`/System/Endpoint`, the full Quick Connect flow, and negative auth/error cases.
+Volatile tokens, IDs, timestamps and host values are normalized by the redactor
+recorded in the fixture provenance. `golden/allowlist.json` lists every known
+current Tektifin divergence from the captured official behavior, with a reason
+code; stale allowlist entries fail the Go replay test.
+
+The replay test runs offline in normal CI:
+`go test ./internal/jellyfin -run TestTier1GoldenFixtureReplay`.
+
+Recapture the authentic fixture (rootful Podman only; never Docker):
+
+```bash
+sudo podman pull docker.io/jellyfin/jellyfin:10.10.7
+# Ensure sudo credentials are active for this terminal, or run the command as
+# root and let the script return generated files to SUDO_UID/SUDO_GID.
+python3 scripts/jellyfin-harness.py capture
+```

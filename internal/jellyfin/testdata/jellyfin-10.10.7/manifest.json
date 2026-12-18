@@ -24,6 +24,9 @@
   "queryParameters": 1665,
   "requestBodyOperations": 78
  },
- "fixtureImageDigest": null,
- "fixtureHashes": []
+ "fixtureImageDigest": "sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123",
+ "fixtureHashes": [
+  "golden/tier1.json:sha256:4b5867499c6d6aac216dde33562a4d53808cefcc24aa8de58b8f4f864ba63aed",
+  "golden/allowlist.json:sha256:f350e6ea3d814282433e437dec8a583cc5d4393816b2ce6a64c9f93e76e170b2"
+ ]
 }

@@ -240,8 +240,11 @@ func TestTier0ContractInventory(t *testing.T) {
 	if !reflect.DeepEqual(manifest.Counts, wantCounts) {
 		t.Fatalf("manifest counts = %+v, want %+v", manifest.Counts, wantCounts)
 	}
-	if manifest.FixtureImageDigest != nil || len(manifest.FixtureHashes) != 0 {
-		t.Fatalf("unexpected fixture provenance in Tier 0 manifest: %+v", manifest)
+	if manifest.FixtureImageDigest == nil || !strings.HasPrefix(*manifest.FixtureImageDigest, "sha256:") {
+		t.Fatalf("manifest missing Tier 1 fixture image digest: %+v", manifest)
+	}
+	if len(manifest.FixtureHashes) == 0 {
+		t.Fatalf("manifest missing Tier 1 fixture hashes: %+v", manifest)
 	}
 }
 

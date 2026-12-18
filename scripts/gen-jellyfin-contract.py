@@ -222,6 +222,14 @@ def main() -> int:
     spec_bytes = args.spec.read_bytes()
     spec = json.loads(spec_bytes)
     contract, manifest = build_contract(spec, spec_bytes, args.spec.name)
+    existing_manifest = args.out_dir / "manifest.json"
+    if existing_manifest.exists():
+        try:
+            existing = json.loads(existing_manifest.read_bytes())
+            manifest["fixtureImageDigest"] = existing.get("fixtureImageDigest")
+            manifest["fixtureHashes"] = existing.get("fixtureHashes", [])
+        except (json.JSONDecodeError, OSError):
+            pass
     args.out_dir.mkdir(parents=True, exist_ok=True)
     ok_contract = write_or_check(args.out_dir / "contract.json", contract, args.check)
     ok_manifest = write_or_check(args.out_dir / "manifest.json", manifest, args.check)
