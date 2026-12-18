@@ -5,7 +5,9 @@ Subcommands:
   capture  start official Jellyfin 10.10.7 in rootful Podman, run the Tier 1
            golden scenarios, normalize volatile values, and write
            internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json
-  diff     (added in the Tier 2 slice) run the live differential harness
+  diff     start official Jellyfin and local Tektifin on loopback, replay the
+           golden scenarios live against both, verify anti-goal/resource/cleanup
+           gates, and write a JSON differential report
 
 The harness never uses Docker. It invokes `podman` directly when run as root
 (for example via `sudo -S -p '' python3 ...`) and `sudo podman` otherwise.
@@ -207,6 +209,11 @@ class JellyfinContainer:
         self.base_url: str | None = None
         self.digest: str | None = None
         self.pinned_ref: str | None = None
+        self.cleanup: dict[str, Any] = {
+            "containerRemoved": None,
+            "tempDirRemoved": None,
+            "errors": [],
+        }
 
     def __enter__(self) -> "JellyfinContainer":
         ensure_rootful_podman()
@@ -240,13 +247,27 @@ class JellyfinContainer:
         return self
 
     def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> None:
+        errors: list[str] = []
         if self.name:
-            run_podman(["rm", "-f", self.name], check=False, timeout=60)
-            _CONTAINERS.discard(self.name)
+            name = self.name
+            proc = run_podman(["rm", "-f", name], check=False, timeout=60)
+            listing = run_podman(["ps", "-a", "--format", "{{.Names}}"], check=False, timeout=30)
+            names = set(listing.stdout.split()) if listing.returncode == 0 else set()
+            removed = proc.returncode == 0 and listing.returncode == 0 and name not in names
+            if not removed:
+                errors.append(f"official container {name} still present after rm -f")
+            _CONTAINERS.discard(name)
             self.name = None
+            self.cleanup["containerRemoved"] = removed
         if self.tmpdir:
-            shutil.rmtree(self.tmpdir, ignore_errors=True)
+            tmpdir = self.tmpdir
+            shutil.rmtree(tmpdir, ignore_errors=True)
+            removed_tmp = not Path(tmpdir).exists()
+            if not removed_tmp:
+                errors.append(f"official temp dir {tmpdir} still present")
             self.tmpdir = None
+            self.cleanup["tempDirRemoved"] = removed_tmp
+        self.cleanup["errors"] = errors
 
 
 def substitute(value: Any, variables: dict[str, str]) -> Any:
@@ -745,6 +766,572 @@ def capture_fixture(image: str) -> Path:
     return GOLDEN_PATH
 
 
+class TektifinServer:
+    def __init__(self, binary: str, *, rss_limit_kib: int = 128 * 1024) -> None:
+        self.binary = Path(binary).resolve()
+        self.rss_limit_kib = rss_limit_kib
+        self.tmpdir: str | None = None
+        self.proc: subprocess.Popen[bytes] | None = None
+        self.base_url: str | None = None
+        self.log_path: Path | None = None
+        self.max_rss_kib = 0
+        self.cleanup: dict[str, Any] = {
+            "tektifinStopped": None,
+            "tempDirRemoved": None,
+            "errors": [],
+        }
+
+    def __enter__(self) -> "TektifinServer":
+        if not self.binary.is_file() or not os.access(self.binary, os.X_OK):
+            raise HarnessError(f"Tektifin binary not executable: {self.binary}")
+        self.tmpdir = tempfile.mkdtemp(prefix="tektifin-tier2-")
+        root = Path(self.tmpdir)
+        data_dir = root / "data"
+        media_dir = root / "media"
+        images_dir = data_dir / "images"
+        for directory in (data_dir, media_dir, images_dir):
+            directory.mkdir(parents=True, exist_ok=True)
+        port = free_loopback_port()
+        config_path = root / "config.yml"
+        config = "\n".join([
+            f"server_name: {json.dumps('Tektifin')}",
+            f"listen_addr: {json.dumps(f'127.0.0.1:{port}')}",
+            f"public_url: {json.dumps(f'http://127.0.0.1:{port}')}",
+            f"data_dir: {json.dumps(str(data_dir))}",
+            f"media_dir: {json.dumps(str(media_dir))}",
+            f"secrets_path: {json.dumps(str(root / 'secrets.yml'))}",
+            f"stream_secret_path: {json.dumps(str(root / 'stream.secret'))}",
+            "scan_interval_minutes: 0",
+            "libraries: []",
+            "",
+        ])
+        config_path.write_text(config)
+        add_proc = subprocess.run(
+            [str(self.binary), "user", "add", "-config", str(config_path), "-admin", ADMIN_USER],
+            input=ADMIN_PASSWORD + "\n",
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        if add_proc.returncode != 0:
+            self.stop()
+            raise HarnessError(f"failed seeding Tektifin admin: {add_proc.stderr.strip()}")
+        self.log_path = root / "tektifin.log"
+        log_file = self.log_path.open("wb")
+        try:
+            self.proc = subprocess.Popen(
+                [str(self.binary), "serve", "-config", str(config_path)],
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+            )
+        finally:
+            log_file.close()
+        self.base_url = f"http://127.0.0.1:{port}"
+        deadline = time.monotonic() + 30.0
+        last_error = "no response"
+        while time.monotonic() < deadline:
+            if self.proc.poll() is not None:
+                exit_code = self.proc.returncode
+                log_tail = self.log_path.read_text(errors="replace")[-1200:]
+                self.stop()
+                raise HarnessError(f"Tektifin exited during startup ({exit_code}): {log_tail}")
+            try:
+                status, _headers, body = http_request(self.base_url, "GET", "/System/Info/Public", timeout=2.0)
+                if status == 200:
+                    data = json.loads(body)
+                    if data.get("Version") == SPEC_VERSION and data.get("StartupWizardCompleted"):
+                        self.sample_rss_kib()
+                        return self
+                    last_error = f"unexpected public system info: {data.get('Version')!r}"
+            except Exception as exc:  # noqa: BLE001 - polling reports the last error
+                last_error = str(exc)
+            time.sleep(0.2)
+        log_tail = self.log_path.read_text(errors="replace")[-1200:] if self.log_path else ""
+        self.stop()
+        raise HarnessError(f"Tektifin did not become ready: {last_error}\n{log_tail}")
+
+    def sample_rss_kib(self) -> int:
+        if not self.proc:
+            return self.max_rss_kib
+        try:
+            status_text = Path(f"/proc/{self.proc.pid}/status").read_text()
+        except OSError:
+            return self.max_rss_kib
+        for line in status_text.splitlines():
+            if line.startswith("VmRSS:"):
+                try:
+                    rss = int(line.split()[1])
+                except (IndexError, ValueError):
+                    return self.max_rss_kib
+                if rss > self.max_rss_kib:
+                    self.max_rss_kib = rss
+                return rss
+        return self.max_rss_kib
+
+    def descendant_processes(self) -> list[dict[str, Any]]:
+        if not self.proc:
+            return []
+        table: dict[int, dict[str, Any]] = {}
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            try:
+                status_text = (entry / "status").read_text()
+                cmdline_raw = (entry / "cmdline").read_bytes()
+            except OSError:
+                continue
+            name = ""
+            ppid = 0
+            for line in status_text.splitlines():
+                if line.startswith("Name:"):
+                    name = line.split(":", 1)[1].strip()
+                elif line.startswith("PPid:"):
+                    try:
+                        ppid = int(line.split(":", 1)[1].strip())
+                    except ValueError:
+                        ppid = 0
+            cmdline = " ".join(part for part in cmdline_raw.decode("utf-8", "replace").split("\0") if part)
+            table[pid] = {"pid": pid, "ppid": ppid, "name": name, "cmdline": cmdline}
+        children: dict[int, list[int]] = {}
+        for pid, item in table.items():
+            children.setdefault(item["ppid"], []).append(pid)
+        out: list[dict[str, Any]] = []
+        stack = list(children.get(self.proc.pid, []))
+        seen: set[int] = set()
+        while stack:
+            pid = stack.pop()
+            if pid in seen:
+                continue
+            seen.add(pid)
+            if pid in table:
+                out.append(table[pid])
+                stack.extend(children.get(pid, []))
+        return out
+
+    def find_transcoder_descendants(self) -> list[dict[str, Any]]:
+        forbidden = {"ffmpeg", "ffprobe", "avconv"}
+        found: list[dict[str, Any]] = []
+        for item in self.descendant_processes():
+            name = str(item.get("name", "")).lower()
+            cmd = str(item.get("cmdline", "")).lower()
+            if name in forbidden or any(token in cmd.split() for token in forbidden):
+                found.append(item)
+        return found
+
+    def stop(self) -> None:
+        errors: list[str] = []
+        if self.proc:
+            if self.proc.poll() is None:
+                self.proc.terminate()
+                try:
+                    self.proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    try:
+                        self.proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        errors.append("Tektifin process did not stop after SIGKILL")
+            stopped = self.proc.poll() is not None
+            if not stopped:
+                errors.append("Tektifin process still running")
+            self.cleanup["tektifinStopped"] = stopped
+            self.proc = None
+        if self.tmpdir:
+            tmpdir = self.tmpdir
+            shutil.rmtree(tmpdir, ignore_errors=True)
+            removed = not Path(tmpdir).exists()
+            if not removed:
+                errors.append(f"Tektifin temp dir {tmpdir} still present")
+            self.cleanup["tempDirRemoved"] = removed
+            self.tmpdir = None
+        self.cleanup["errors"] = errors
+
+    def __exit__(self, _exc_type: Any, _exc: Any, _tb: Any) -> None:
+        self.stop()
+
+
+def tier2_load_allowlist() -> dict[str, dict[str, Any]]:
+    path = GOLDEN_PATH.parent / "allowlist.json"
+    if not path.exists():
+        raise HarnessError(f"missing Tier 1 allowlist: {path.relative_to(REPO_ROOT)}")
+    data = json.loads(path.read_text())
+    if data.get("schemaVersion") != 1:
+        raise HarnessError("unsupported allowlist schemaVersion")
+    out: dict[str, dict[str, Any]] = {}
+    for item in data.get("divergences", []):
+        step = item.get("step")
+        reason = item.get("reason")
+        if not step or not reason:
+            raise HarnessError("allowlist entry missing step/reason")
+        if step in out:
+            raise HarnessError(f"duplicate allowlist entry {step}")
+        out[step] = item
+    return out
+
+
+def tier2_json_kind(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if isinstance(value, str):
+        return "string"
+    if isinstance(value, list):
+        return "array"
+    if isinstance(value, dict):
+        return "object"
+    return type(value).__name__
+
+
+def tier2_display_path(path: str) -> str:
+    return "$" + path
+
+
+def tier2_join_key(path: str, key: str) -> str:
+    return key if path == "" else f"{path}.{key}"
+
+
+def tier2_compare_shape(expected: Any, actual: Any, depth: int, path: str, diff: dict[str, list[str]]) -> None:
+    if depth <= 0:
+        return
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            diff["kind"].append(f"{tier2_display_path(path)}: expected object, got {tier2_json_kind(actual)}")
+            return
+        for key in expected:
+            if key not in actual:
+                diff["missing"].append(tier2_join_key(path, key))
+        for key in actual:
+            if key not in expected:
+                diff["extra"].append(tier2_join_key(path, key))
+        for key, exp_val in expected.items():
+            if key not in actual:
+                continue
+            act_val = actual[key]
+            child_path = tier2_join_key(path, key)
+            if depth > 1:
+                tier2_compare_shape(exp_val, act_val, depth - 1, child_path, diff)
+            elif tier2_json_kind(exp_val) != tier2_json_kind(act_val):
+                diff["kind"].append(
+                    f"{tier2_display_path(child_path)}: expected {tier2_json_kind(exp_val)}, got {tier2_json_kind(act_val)}"
+                )
+        return
+    if isinstance(expected, list):
+        if not isinstance(actual, list):
+            diff["kind"].append(f"{tier2_display_path(path)}: expected array, got {tier2_json_kind(actual)}")
+            return
+        if len(expected) != len(actual):
+            diff["length"].append(f"{tier2_display_path(path)}: expected {len(expected)} items, got {len(actual)}")
+        for index in range(min(len(expected), len(actual))):
+            tier2_compare_shape(expected[index], actual[index], depth, f"{path}[{index}]", diff)
+        return
+    if tier2_json_kind(expected) != tier2_json_kind(actual):
+        diff["kind"].append(
+            f"{tier2_display_path(path)}: expected {tier2_json_kind(expected)}, got {tier2_json_kind(actual)}"
+        )
+
+
+def tier2_body_equal(kind: str, official_body: Any, tekt_body: Any) -> bool:
+    if kind == "empty":
+        return True
+    return official_body == tekt_body
+
+
+def tier2_compare_live(
+    key: str,
+    official: dict[str, Any],
+    tektifin: dict[str, Any],
+    rule: dict[str, Any] | None,
+    depth: int = 1,
+) -> tuple[list[str], list[str], bool]:
+    """Compare normalized live responses; return (unexpected differences, allowed notes, rule_used)."""
+    unexpected: list[str] = []
+    allowed: list[str] = []
+    used = False
+    allow_status = bool(rule and rule.get("allowStatus"))
+    allow_ct = bool(rule and rule.get("allowContentType"))
+    allow_body = bool(rule and rule.get("allowBody"))
+    if official["status"] != tektifin["status"]:
+        message = f"status: official={official['status']} tektifin={tektifin['status']}"
+        if allow_status:
+            used = True
+            allowed.append(message)
+        else:
+            unexpected.append(message)
+    if official["contentType"] != tektifin["contentType"]:
+        message = f"content-type: official={official['contentType']!r} tektifin={tektifin['contentType']!r}"
+        if allow_ct:
+            used = True
+            allowed.append(message)
+        else:
+            unexpected.append(message)
+    if official["bodyKind"] != tektifin["bodyKind"]:
+        message = f"body kind: official={official['bodyKind']} tektifin={tektifin['bodyKind']}"
+        if allow_body:
+            used = True
+            allowed.append(message)
+            return unexpected, allowed, used
+        unexpected.append(message)
+        return unexpected, allowed, used
+    if allow_body:
+        if not tier2_body_equal(official["bodyKind"], official["body"], tektifin["body"]):
+            used = True
+            allowed.append("body differs (explicitly allowlisted)")
+        return unexpected, allowed, used
+    if official["bodyKind"] == "text":
+        if official["body"] != tektifin["body"]:
+            unexpected.append(f"text body: official={official['body']!r} tektifin={tektifin['body']!r}")
+        return unexpected, allowed, used
+    if official["bodyKind"] == "empty":
+        return unexpected, allowed, used
+    # Both JSON: compare structural shape at the configured depth.
+    return tier2_compare_json_shapes(key, official["body"], tektifin["body"], rule, unexpected, allowed, used, depth)
+
+
+def tier2_compare_json_shapes(
+    key: str,
+    expected: Any,
+    actual: Any,
+    rule: dict[str, Any] | None,
+    unexpected: list[str],
+    allowed: list[str],
+    used: bool,
+    depth: int = 1,
+) -> tuple[list[str], list[str], bool]:
+    diff: dict[str, list[str]] = {"missing": [], "extra": [], "kind": [], "length": []}
+    tier2_compare_shape(expected, actual, depth, "", diff)
+    allowed_missing = set(rule.get("allowMissingKeys", [])) if rule else set()
+    allowed_extra = set(rule.get("allowExtraKeys", [])) if rule else set()
+    for item in diff["missing"]:
+        if item in allowed_missing:
+            used = True
+            allowed.append(f"missing key {item} (allowlisted)")
+        else:
+            unexpected.append(f"missing response key {item}")
+    for item in diff["extra"]:
+        if item in allowed_extra:
+            used = True
+            allowed.append(f"extra key {item} (allowlisted)")
+        else:
+            unexpected.append(f"extra response key {item}")
+    for item in diff["kind"]:
+        unexpected.append(f"type mismatch: {item}")
+    for item in diff["length"]:
+        unexpected.append(f"length mismatch: {item}")
+    return unexpected, allowed, used
+
+
+def tier2_fixture_drift(step: dict[str, Any], live_official: dict[str, Any]) -> list[str]:
+    expected = step["response"]
+    drifted: list[str] = []
+    if live_official["status"] != expected["status"]:
+        drifted.append(f"status fixture={expected['status']} live={live_official['status']}")
+    if live_official["contentType"] != expected["contentType"]:
+        drifted.append(f"contentType fixture={expected['contentType']!r} live={live_official['contentType']!r}")
+    if live_official["bodyKind"] != expected["bodyKind"]:
+        drifted.append(f"bodyKind fixture={expected['bodyKind']} live={live_official['bodyKind']}")
+        return drifted
+    if expected["bodyKind"] == "text" and live_official["body"] != expected["body"]:
+        drifted.append("text body differs from stored fixture")
+    if expected["bodyKind"] == "json":
+        diff: dict[str, list[str]] = {"missing": [], "extra": [], "kind": [], "length": []}
+        depth = int(step.get("shapeDepth") or 1)
+        tier2_compare_shape(expected["body"], live_official["body"], depth, "", diff)
+        for category in ("missing", "extra", "kind", "length"):
+            for item in diff[category]:
+                drifted.append(f"{category}: {item}")
+    return drifted
+
+
+def tier2_run_scenarios(base_url: str, scenarios: list[dict[str, Any]], tektifin: TektifinServer | None = None) -> dict[str, dict[str, Any]]:
+    results: dict[str, dict[str, Any]] = {}
+    for scenario in scenarios:
+        variables: dict[str, str] = {}
+        for step in scenario["steps"]:
+            key = f"{scenario['id']}/{step['id']}"
+            status, headers, body, parsed = execute_fixture_request(base_url, step, variables)
+            normalized = normalize_response(status, headers, body)
+            check_body = parsed if parsed is not None else normalized["body"]
+            validate_value_checks(step, check_body)
+            results[key] = normalized
+            if tektifin is not None:
+                tektifin.sample_rss_kib()
+    return results
+
+
+def tier2_run_diff(image: str, binary: str, report_arg: str | None) -> int:
+    fixture = json.loads(GOLDEN_PATH.read_text())
+    allowlist = tier2_load_allowlist()
+    scenarios = fixture["scenarios"]
+    fixture_digest = fixture["provenance"]["imageDigest"]
+    report_path = Path(report_arg) if report_arg else Path(tempfile.gettempdir()) / "tektifin-jellyfin-diff-report.json"
+    report: dict[str, Any] = {
+        "schemaVersion": 1,
+        "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "engine": "podman-rootful",
+        "fixture": {
+            "imageDigest": fixture_digest,
+            "scenarioVersion": fixture["provenance"]["scenarioVersion"],
+        },
+        "steps": [],
+        "usedAllowlist": [],
+        "staleAllowlist": [],
+        "fixtureDrift": [],
+        "antiGoalCheck": {"checked": False, "transcoderProcesses": [], "passed": False},
+        "resourceCheck": {"maxRssKiB": 0, "limitRssKiB": 128 * 1024, "passed": False},
+        "cleanup": {"passed": False, "errors": []},
+        "error": None,
+        "passed": False,
+    }
+    jf: JellyfinContainer | None = None
+    tekt: TektifinServer | None = None
+    try:
+        ensure_rootful_podman()
+        digest, _pinned = inspect_image(image)
+        if digest != fixture_digest:
+            raise HarnessError(
+                f"image digest {digest} does not match fixture provenance {fixture_digest}; recapture fixtures first"
+            )
+        jf = JellyfinContainer(image)
+        jf.__enter__()
+        report["servers"] = {
+            "official": {"baseUrl": jf.base_url, "imageDigest": jf.digest, "version": SPEC_VERSION},
+        }
+        tekt = TektifinServer(binary)
+        tekt.__enter__()
+        report["servers"]["tektifin"] = {"baseUrl": tekt.base_url, "version": SPEC_VERSION}
+        official_results = tier2_run_scenarios(jf.base_url, scenarios)
+        tekt_results = tier2_run_scenarios(tekt.base_url, scenarios, tektifin=tekt)
+
+        used_keys: set[str] = set()
+        unexpected_steps = 0
+        allowed_steps = 0
+        matched_steps = 0
+        for scenario in scenarios:
+            for step in scenario["steps"]:
+                key = f"{scenario['id']}/{step['id']}"
+                official = official_results[key]
+                tektifin_resp = tekt_results[key]
+                rule = allowlist.get(key)
+                depth = int(step.get("shapeDepth") or 1)
+                unexpected, allowed, used = tier2_compare_live(key, official, tektifin_resp, rule, depth)
+                drift = tier2_fixture_drift(step, official)
+                if drift:
+                    report["fixtureDrift"].append({"step": key, "differences": drift})
+                if used:
+                    used_keys.add(key)
+                if unexpected:
+                    unexpected_steps += 1
+                    result = "unexpected-difference"
+                elif used:
+                    allowed_steps += 1
+                    result = "allowed-divergence"
+                else:
+                    matched_steps += 1
+                    result = "match"
+                report["steps"].append({
+                    "step": key,
+                    "result": result,
+                    "officialStatus": official["status"],
+                    "tektifinStatus": tektifin_resp["status"],
+                    "allowed": allowed,
+                    "unexpected": unexpected,
+                })
+
+        transcoders = tekt.find_transcoder_descendants()
+        report["antiGoalCheck"] = {
+            "checked": True,
+            "transcoderProcesses": transcoders,
+            "passed": len(transcoders) == 0,
+        }
+        report["resourceCheck"] = {
+            "maxRssKiB": tekt.max_rss_kib,
+            "limitRssKiB": 128 * 1024,
+            "passed": tekt.max_rss_kib <= 128 * 1024,
+        }
+        report["usedAllowlist"] = sorted(used_keys)
+        report["staleAllowlist"] = sorted(set(allowlist) - used_keys)
+        report["summary"] = {
+            "scenarios": len(scenarios),
+            "steps": len(report["steps"]),
+            "matched": matched_steps,
+            "allowedDivergenceSteps": allowed_steps,
+            "unexpectedDifferenceSteps": unexpected_steps,
+            "fixtureDriftSteps": len(report["fixtureDrift"]),
+        }
+        report["passed"] = (
+            unexpected_steps == 0
+            and not report["staleAllowlist"]
+            and not report["fixtureDrift"]
+            and report["antiGoalCheck"]["passed"]
+            and report["resourceCheck"]["passed"]
+        )
+    except HarnessError as exc:
+        report["error"] = str(exc)
+    except Exception as exc:  # noqa: BLE001 - report every harness failure
+        report["error"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        if tekt is not None:
+            tekt.stop()
+        if jf is not None:
+            jf.__exit__(None, None, None)
+
+    cleanup_errors: list[str] = []
+    jf_cleanup = jf.cleanup if jf else {}
+    tekt_cleanup = tekt.cleanup if tekt else {}
+    cleanup_errors.extend(jf_cleanup.get("errors", []))
+    cleanup_errors.extend(tekt_cleanup.get("errors", []))
+    cleanup_ok = (
+        jf_cleanup.get("containerRemoved") is True
+        and jf_cleanup.get("tempDirRemoved") is True
+        and tekt_cleanup.get("tektifinStopped") is True
+        and tekt_cleanup.get("tempDirRemoved") is True
+        and not cleanup_errors
+    )
+    report["cleanup"] = {
+        "officialContainerRemoved": jf_cleanup.get("containerRemoved") is True,
+        "officialTempDirRemoved": jf_cleanup.get("tempDirRemoved") is True,
+        "tektifinStopped": tekt_cleanup.get("tektifinStopped") is True,
+        "tektifinTempDirRemoved": tekt_cleanup.get("tempDirRemoved") is True,
+        "errors": cleanup_errors,
+        "passed": cleanup_ok,
+    }
+    if not cleanup_ok:
+        report["passed"] = False
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_rendered = json.dumps(report, indent=1, ensure_ascii=False) + "\n"
+    fd, temp_report = tempfile.mkstemp(prefix=f".{report_path.name}.", dir=str(report_path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(report_rendered)
+        os.replace(temp_report, report_path)
+    except Exception:
+        try:
+            os.unlink(temp_report)
+        except OSError:
+            pass
+        raise
+    _chown_outputs([report_path])
+    summary = report.get("summary", {})
+    print(
+        "differential report:",
+        report_path,
+        f"| passed={report['passed']}",
+        f"| steps={summary.get('steps', 0)}",
+        f"| matched={summary.get('matched', 0)}",
+        f"| allowed={summary.get('allowedDivergenceSteps', 0)}",
+        f"| unexpected={summary.get('unexpectedDifferenceSteps', 0)}",
+        f"| staleAllowlist={len(report['staleAllowlist'])}",
+        f"| cleanup={cleanup_ok}",
+    )
+    if report.get("error"):
+        print(f"harness error: {report['error']}", file=sys.stderr)
+    return 0 if report["passed"] else 1
+
+
 def _chown_outputs(paths: list[Path]) -> None:
     if os.geteuid() != 0:
         return
@@ -762,14 +1349,18 @@ def _chown_outputs(paths: list[Path]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["capture"], help="harness operation to run")
+    parser.add_argument("command", choices=["capture", "diff"], help="harness operation to run")
     parser.add_argument("--image", default=DEFAULT_IMAGE, help="official Jellyfin image reference (default: %(default)s)")
+    parser.add_argument("--binary", default=str(REPO_ROOT / "tekt"), help="Tektifin binary for diff mode (default: ./tekt)")
+    parser.add_argument("--report", default=None, help="diff report output path (default: system temp dir)")
     args = parser.parse_args()
     try:
         if args.command == "capture":
             path = capture_fixture(args.image)
             print(f"captured Tier 1 golden fixture: {path.relative_to(REPO_ROOT)} ({path.stat().st_size} bytes)")
             return 0
+        if args.command == "diff":
+            return tier2_run_diff(args.image, args.binary, args.report)
     except HarnessError as exc:
         print(f"harness error: {exc}", file=sys.stderr)
         return 1

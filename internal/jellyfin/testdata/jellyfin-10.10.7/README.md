@@ -53,3 +53,21 @@ sudo podman pull docker.io/jellyfin/jellyfin:10.10.7
 # root and let the script return generated files to SUDO_UID/SUDO_GID.
 python3 scripts/jellyfin-harness.py capture
 ```
+
+## Tier 2 live differential harness
+
+The opt-in rootful-Podman differential runner starts both the pinned official
+Jellyfin image and a local `tekt` binary on loopback, replays the golden
+scenarios live against both servers, compares normalized status/header/shape
+responses using the shared allowlist, checks for transcoder descendants and
+Tektifin RSS, verifies container/process/temp-dir cleanup, and writes a JSON
+report (default `/tmp/tektifin-jellyfin-diff-report.json`):
+
+```bash
+make build
+JELLYFIN_DIFF=1 make test-differential
+# Optional: TEKTIFIN_DIFF_REPORT=/path/report.json
+```
+
+The target refuses to run unless `JELLYFIN_DIFF=1` is set, so default CI stays
+offline. The script uses `sudo podman` / rootful Podman only (never Docker).
