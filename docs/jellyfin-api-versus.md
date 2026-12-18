@@ -814,7 +814,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | DELETE | `/Packages/Installing/{packageId}` | missing | — | — |
 | GET | `/Packages/{name}` | missing | Q1 | — |
 | GET | `/Repositories` | missing | — | — |
-| POST | `/Repositories` | missing | B:array | — |
+| POST | `/Repositories` | missing | B:array<RepositoryInfo> | — |
 
 ### Persons — 2 operations (2 implemented, 0 partial, 0 stub, 0 missing)
 
@@ -892,7 +892,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | DELETE | `/ScheduledTasks/Running/{taskId}` | missing | — | — |
 | POST | `/ScheduledTasks/Running/{taskId}` | missing | — | — |
 | GET | `/ScheduledTasks/{taskId}` | missing | — | — |
-| POST | `/ScheduledTasks/{taskId}/Triggers` | missing | B:array | — |
+| POST | `/ScheduledTasks/{taskId}/Triggers` | missing | B:array<TaskTriggerInfo> | — |
 
 ### Search — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
 

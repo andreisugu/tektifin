@@ -1,0 +1,29 @@
+{
+ "spec": {
+  "openapi": "3.0.1",
+  "version": "10.10.7",
+  "jellyfinVersion": "10.10.7",
+  "sourceFile": "spec-20250515174440.json",
+  "sha256": "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
+ },
+ "generator": "scripts/gen-jellyfin-contract.py",
+ "contractFile": "contract.json",
+ "contractSha256": "80c7633cb9856e359fc1802ceb18f20fdd8eb04dc16f6cc10565805a3253dd53",
+ "counts": {
+  "paths": 309,
+  "operations": 362,
+  "methods": {
+   "DELETE": 32,
+   "GET": 201,
+   "POST": 129
+  },
+  "headOperations": 20,
+  "tags": 60,
+  "schemas": 340,
+  "queryOperations": 187,
+  "queryParameters": 1665,
+  "requestBodyOperations": 78
+ },
+ "fixtureImageDigest": null,
+ "fixtureHashes": []
+}

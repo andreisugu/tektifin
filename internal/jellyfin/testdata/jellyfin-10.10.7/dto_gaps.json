@@ -1,0 +1,521 @@
+{
+ "specSha256": "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664",
+ "comparisons": [
+  {
+   "goType": "BaseItemDto",
+   "schema": "BaseItemDto",
+   "oursFields": 55,
+   "officialFields": 153,
+   "missing": [
+    "AirDays",
+    "AirTime",
+    "AirsAfterSeasonNumber",
+    "AirsBeforeEpisodeNumber",
+    "AirsBeforeSeasonNumber",
+    "Album",
+    "AlbumArtist",
+    "AlbumArtists",
+    "AlbumCount",
+    "AlbumId",
+    "AlbumPrimaryImageTag",
+    "Altitude",
+    "Aperture",
+    "ArtistCount",
+    "ArtistItems",
+    "Artists",
+    "AspectRatio",
+    "Audio",
+    "CameraMake",
+    "CameraModel",
+    "ChannelId",
+    "ChannelName",
+    "ChannelNumber",
+    "ChannelPrimaryImageTag",
+    "ChannelType",
+    "CompletionPercentage",
+    "CriticRating",
+    "CumulativeRunTimeTicks",
+    "CurrentProgram",
+    "CustomRating",
+    "DateLastMediaAdded",
+    "DisplayOrder",
+    "DisplayPreferencesId",
+    "EnableMediaSourceDisplay",
+    "EndDate",
+    "EpisodeCount",
+    "EpisodeTitle",
+    "ExposureTime",
+    "ExternalUrls",
+    "FocalLength",
+    "ForcedSortName",
+    "HasLyrics",
+    "Height",
+    "ImageOrientation",
+    "IsHD",
+    "IsKids",
+    "IsLive",
+    "IsMovie",
+    "IsNews",
+    "IsPlaceHolder",
+    "IsPremiere",
+    "IsRepeat",
+    "IsSeries",
+    "IsSports",
+    "IsoSpeedRating",
+    "IsoType",
+    "Latitude",
+    "LocalTrailerCount",
+    "LockData",
+    "LockedFields",
+    "Longitude",
+    "MediaSourceCount",
+    "MovieCount",
+    "MusicVideoCount",
+    "NormalizationGain",
+    "Number",
+    "ParentArtImageTag",
+    "ParentArtItemId",
+    "ParentLogoImageTag",
+    "ParentLogoItemId",
+    "ParentPrimaryImageItemId",
+    "ParentPrimaryImageTag",
+    "ParentThumbImageTag",
+    "ParentThumbItemId",
+    "PartCount",
+    "PlayAccess",
+    "PreferredMetadataCountryCode",
+    "PreferredMetadataLanguage",
+    "PrimaryImageAspectRatio",
+    "ProductionLocations",
+    "ProgramCount",
+    "ProgramId",
+    "RemoteTrailers",
+    "ScreenshotImageTags",
+    "SeriesCount",
+    "SeriesStudio",
+    "SeriesThumbImageTag",
+    "SeriesTimerId",
+    "ShutterSpeed",
+    "Software",
+    "SongCount",
+    "SourceType",
+    "SpecialFeatureCount",
+    "StartDate",
+    "TimerId",
+    "TrailerCount",
+    "Video3DFormat",
+    "Width"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "UserDto",
+   "schema": "UserDto",
+   "oursFields": 12,
+   "officialFields": 14,
+   "missing": [
+    "PrimaryImageAspectRatio",
+    "ServerName"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "UserConfiguration",
+   "schema": "UserConfiguration",
+   "oursFields": 15,
+   "officialFields": 16,
+   "missing": [
+    "CastReceiverId"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "UserPolicy",
+   "schema": "UserPolicy",
+   "oursFields": 27,
+   "officialFields": 43,
+   "missing": [
+    "AccessSchedules",
+    "AllowedTags",
+    "BlockUnratedItems",
+    "BlockedChannels",
+    "BlockedMediaFolders",
+    "BlockedTags",
+    "EnableCollectionManagement",
+    "EnableContentDeletionFromFolders",
+    "EnableLyricManagement",
+    "EnablePublicSharing",
+    "EnableSubtitleManagement",
+    "ForceRemoteSourceTranscoding",
+    "InvalidLoginAttemptCount",
+    "LoginAttemptsBeforeLockout",
+    "MaxActiveSessions",
+    "RemoteClientBitrateLimit"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "SessionInfoDto",
+   "schema": "SessionInfoDto",
+   "oursFields": 15,
+   "officialFields": 29,
+   "missing": [
+    "AdditionalUsers",
+    "Capabilities",
+    "DeviceType",
+    "HasCustomDeviceName",
+    "LastPausedDate",
+    "LastPlaybackCheckIn",
+    "NowPlayingQueue",
+    "NowPlayingQueueFullItems",
+    "NowViewingItem",
+    "PlaylistItemId",
+    "RemoteEndPoint",
+    "SupportedCommands",
+    "TranscodingInfo",
+    "UserPrimaryImageTag"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "PlayerStateInfo",
+   "schema": "PlayerStateInfo",
+   "oursFields": 8,
+   "officialFields": 12,
+   "missing": [
+    "LiveStreamId",
+    "PlaybackOrder",
+    "RepeatMode",
+    "VolumeLevel"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "AuthenticationResult",
+   "schema": "AuthenticationResult",
+   "oursFields": 4,
+   "officialFields": 4,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "PublicSystemInfo",
+   "schema": "PublicSystemInfo",
+   "oursFields": 7,
+   "officialFields": 7,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "SystemInfo",
+   "schema": "SystemInfo",
+   "oursFields": 27,
+   "officialFields": 27,
+   "missing": [
+    "PackageName"
+   ],
+   "extra": [
+    "ServerType"
+   ],
+   "requiredMissing": []
+  },
+  {
+   "goType": "UserItemDataDto",
+   "schema": "UserItemDataDto",
+   "oursFields": 9,
+   "officialFields": 11,
+   "missing": [
+    "Likes",
+    "Rating"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "MediaSourceInfo",
+   "schema": "MediaSourceInfo",
+   "oursFields": 30,
+   "officialFields": 45,
+   "missing": [
+    "AnalyzeDurationMs",
+    "BufferMs",
+    "EncoderPath",
+    "EncoderProtocol",
+    "FallbackMaxStreamingBitrate",
+    "HasSegments",
+    "IsoType",
+    "LiveStreamId",
+    "OpenToken",
+    "RequiredHttpHeaders",
+    "Timestamp",
+    "TranscodingContainer",
+    "TranscodingSubProtocol",
+    "TranscodingUrl",
+    "UseMostCompatibleTranscodingProfile",
+    "Video3DFormat"
+   ],
+   "extra": [
+    "DirectStreamUrl"
+   ],
+   "requiredMissing": []
+  },
+  {
+   "goType": "MediaStreamDto",
+   "schema": "MediaStream",
+   "oursFields": 26,
+   "officialFields": 63,
+   "missing": [
+    "AspectRatio",
+    "AudioSpatialFormat",
+    "BitRate",
+    "BlPresentFlag",
+    "CodecTag",
+    "CodecTimeBase",
+    "ColorPrimaries",
+    "ColorRange",
+    "ColorSpace",
+    "ColorTransfer",
+    "Comment",
+    "DvBlSignalCompatibilityId",
+    "DvLevel",
+    "DvProfile",
+    "DvVersionMajor",
+    "DvVersionMinor",
+    "ElPresentFlag",
+    "IsAVC",
+    "IsAnamorphic",
+    "IsHearingImpaired",
+    "Level",
+    "LocalizedDefault",
+    "LocalizedExternal",
+    "LocalizedForced",
+    "LocalizedHearingImpaired",
+    "LocalizedUndefined",
+    "NalLengthSize",
+    "PacketLength",
+    "PixelFormat",
+    "Profile",
+    "RefFrames",
+    "ReferenceFrameRate",
+    "Rotation",
+    "RpuPresentFlag",
+    "Score",
+    "TimeBase",
+    "VideoDoViTitle"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "PlaybackInfoResponse",
+   "schema": "PlaybackInfoResponse",
+   "oursFields": 2,
+   "officialFields": 3,
+   "missing": [
+    "ErrorCode"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "MediaSegmentDto",
+   "schema": "MediaSegmentDto",
+   "oursFields": 5,
+   "officialFields": 5,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "TrickplayInfo",
+   "schema": "TrickplayInfo",
+   "oursFields": 7,
+   "officialFields": 7,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "ChapterDto",
+   "schema": "ChapterInfo",
+   "oursFields": 2,
+   "officialFields": 5,
+   "missing": [
+    "ImageDateModified",
+    "ImagePath",
+    "ImageTag"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "NameGuidPair",
+   "schema": "NameGuidPair",
+   "oursFields": 2,
+   "officialFields": 2,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "SearchHintResult",
+   "schema": "SearchHintResult",
+   "oursFields": 2,
+   "officialFields": 2,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "SearchHint",
+   "schema": "SearchHint",
+   "oursFields": 13,
+   "officialFields": 29,
+   "missing": [
+    "Album",
+    "AlbumArtist",
+    "AlbumId",
+    "Artists",
+    "BackdropImageItemId",
+    "BackdropImageTag",
+    "ChannelId",
+    "ChannelName",
+    "EndDate",
+    "EpisodeCount",
+    "IsFolder",
+    "MatchedTerm",
+    "SongCount",
+    "StartDate",
+    "Status",
+    "ThumbImageItemId",
+    "ThumbImageTag"
+   ],
+   "extra": [
+    "SeriesId"
+   ],
+   "requiredMissing": []
+  },
+  {
+   "goType": "RemoteSubtitleInfo",
+   "schema": "RemoteSubtitleInfo",
+   "oursFields": 6,
+   "officialFields": 16,
+   "missing": [
+    "AiTranslated",
+    "Author",
+    "Comment",
+    "CommunityRating",
+    "DateCreated",
+    "DownloadCount",
+    "Forced",
+    "FrameRate",
+    "HearingImpaired",
+    "MachineTranslated"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "ImageInfoDto",
+   "schema": "ImageInfo",
+   "oursFields": 6,
+   "officialFields": 8,
+   "missing": [
+    "Height",
+    "Width"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "CultureDto",
+   "schema": "CultureDto",
+   "oursFields": 5,
+   "officialFields": 5,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "CountryInfo",
+   "schema": "CountryInfo",
+   "oursFields": 4,
+   "officialFields": 4,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "ParentalRating",
+   "schema": "ParentalRating",
+   "oursFields": 2,
+   "officialFields": 2,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "LocalizationOption",
+   "schema": "LocalizationOption",
+   "oursFields": 2,
+   "officialFields": 2,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "ExternalIdInfo",
+   "schema": "ExternalIdInfo",
+   "oursFields": 4,
+   "officialFields": 4,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "QueryResult",
+   "schema": "BaseItemDtoQueryResult",
+   "oursFields": 3,
+   "officialFields": 3,
+   "missing": [],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "RemoteSearchCandidate",
+   "schema": "RemoteSearchResult",
+   "oursFields": 6,
+   "officialFields": 12,
+   "missing": [
+    "AlbumArtist",
+    "Artists",
+    "IndexNumber",
+    "IndexNumberEnd",
+    "ParentIndexNumber",
+    "PremiereDate"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  },
+  {
+   "goType": "PersonDto",
+   "schema": "BaseItemPerson",
+   "oursFields": 4,
+   "officialFields": 6,
+   "missing": [
+    "ImageBlurHashes",
+    "PrimaryImageTag"
+   ],
+   "extra": [],
+   "requiredMissing": []
+  }
+ ]
+}
