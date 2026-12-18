@@ -15,25 +15,6 @@
    ]
   },
   {
-   "step": "public_surface/quickconnect-connect-unknown",
-   "reason": "P0-3 wire error policy pending: official returns JSON \"Unknown secret\"; Tektifin returns plain text",
-   "allowContentType": true,
-   "allowBody": true
-  },
-  {
-   "step": "public_surface/quickconnect-connect-missing",
-   "reason": "P0-3 wire error policy pending: official model validation returns 400 ProblemDetails JSON; Tektifin returns 404 text",
-   "allowStatus": true,
-   "allowContentType": true,
-   "allowBody": true
-  },
-  {
-   "step": "auth_and_errors/viewer-create-forbidden",
-   "reason": "P0-3 auth challenge parity pending: official policy returns 403 with empty body; Tektifin returns plain-text admin required",
-   "allowContentType": true,
-   "allowBody": true
-  },
-  {
    "step": "auth_and_errors/admin-system-info",
    "reason": "SYSTEM_INFO_WIRE_EXTRA_KEYS: official SystemInfo response omits ProductName, StartupWizardCompleted and ServerType; Tektifin embeds PublicSystemInfo and adds ServerType",
    "allowExtraKeys": [
@@ -41,42 +22,6 @@
     "StartupWizardCompleted",
     "ProductName"
    ]
-  },
-  {
-   "step": "auth_and_errors/no-token-me",
-   "reason": "P0-3 auth challenge parity pending: official 401 has empty body; Tektifin writes plain-text Unauthorized",
-   "allowContentType": true,
-   "allowBody": true
-  },
-  {
-   "step": "auth_and_errors/invalid-token-me",
-   "reason": "P0-3 auth challenge parity pending: official 401 has empty body; Tektifin writes plain-text Unauthorized",
-   "allowContentType": true,
-   "allowBody": true
-  },
-  {
-   "step": "auth_and_errors/wrong-password",
-   "reason": "P0-3 error body parity pending: official middleware writes production text/plain body Error processing request.; Tektifin writes endpoint-specific message",
-   "allowBody": true
-  },
-  {
-   "step": "auth_and_errors/malformed-json",
-   "reason": "P0-3 validation binding parity pending: official returns 400 ProblemDetails JSON; Tektifin returns plain-text invalid json",
-   "allowContentType": true,
-   "allowBody": true
-  },
-  {
-   "step": "auth_and_errors/unknown-route-admin",
-   "reason": "P0-3 404 response parity pending: official 404 is empty; Tektifin http.NotFound writes plain text",
-   "allowContentType": true,
-   "allowBody": true
-  },
-  {
-   "step": "auth_and_errors/nonexistent-user-admin",
-   "reason": "P0-3 error mapping pending: official GET /Users/{missing} returns 400 Error processing request.; Tektifin returns 404 plain text",
-   "allowStatus": true,
-   "allowContentType": true,
-   "allowBody": true
   },
   {
    "step": "quickconnect_flow/qc-connect-pending",

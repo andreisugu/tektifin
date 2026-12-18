@@ -24,7 +24,7 @@ import (
 func (h *Handler) handleCreateCollection(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	q := r.URL.Query()
@@ -47,7 +47,7 @@ func (h *Handler) handleCreateCollection(w http.ResponseWriter, r *http.Request)
 	}
 	col, err := h.store.CreateCollection(name, overview, ids)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"Id": col.ID})
@@ -65,7 +65,7 @@ func (h *Handler) handleListCollections(w http.ResponseWriter, r *http.Request) 
 func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, colID string) {
 	u := currentUser(r)
 	if !u.IsAdmin && r.Method != http.MethodGet {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	switch r.Method {
@@ -88,7 +88,7 @@ func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, 
 		_ = h.store.RemoveCollectionItems(colID, ids)
 		w.WriteHeader(http.StatusNoContent)
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeWireException(w, wireExceptionMethodNotAllowed)
 	}
 }
 
@@ -98,7 +98,7 @@ func (h *Handler) handleHideFromResume(w http.ResponseWriter, r *http.Request, i
 	u := currentUser(r)
 	hide := !strings.EqualFold(queryAny(r.URL.Query(), "hide", "Hide"), "false")
 	if err := h.store.SetHideFromResume(u.ID, itemID, hide); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	if it, err := h.store.GetItem(itemID, u.ID, false); err == nil {
@@ -115,7 +115,7 @@ func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request, t
 	caller := currentUser(r)
 	targetUID = store.NormalizeID(targetUID)
 	if targetUID != caller.ID && !caller.IsAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	var body struct {
@@ -123,16 +123,16 @@ func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request, t
 		NewPw     string `json:"NewPw"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	skipCurrent := caller.IsAdmin && targetUID != caller.ID
 	if err := h.store.ChangeOwnPassword(targetUID, body.CurrentPw, body.NewPw, skipCurrent); err != nil {
 		if errors.Is(err, store.ErrAuthFailed) {
-			http.Error(w, "Current password is incorrect", http.StatusUnauthorized)
+			writeWireException(w, wireExceptionAuthentication)
 			return
 		}
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -144,7 +144,7 @@ func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request, t
 func (h *Handler) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	var body struct {
@@ -152,21 +152,21 @@ func (h *Handler) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"Password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	name := strings.TrimSpace(body.Name)
 	if name == "" {
-		http.Error(w, "name is required", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	if len(body.Password) < 4 {
-		http.Error(w, "password must be at least 4 characters", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	created, err := h.store.CreateUser(name, body.Password, false, h.cfg.GetDefaultStreamMode())
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	writeJSON(w, http.StatusOK, h.userDto(created))
@@ -175,21 +175,21 @@ func (h *Handler) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleDeleteUser(w http.ResponseWriter, r *http.Request, targetUID string) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	// Deleting the calling account would end the admin's own session mid-request,
 	// so Jellyfin refuses it too.
 	if store.NormalizeID(targetUID) == u.ID {
-		http.Error(w, "cannot delete your own account", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	if err := h.store.DeleteUser(targetUID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			http.NotFound(w, r)
+			writeWireException(w, wireExceptionResourceNotFound)
 			return
 		}
-		http.Error(w, "delete failed", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -201,12 +201,12 @@ func (h *Handler) handleDeleteUser(w http.ResponseWriter, r *http.Request, targe
 func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request, targetUID string) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	target, err := h.store.GetUserByID(targetUID)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	var body struct {
@@ -216,13 +216,13 @@ func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request,
 		MaxParentalRating *int      `json:"MaxParentalRating"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	// An admin locking themselves out of the admin UI cannot be undone from the
 	// client, so self-demotion is rejected.
 	if target.ID == u.ID && body.IsAdministrator != nil && !*body.IsAdministrator {
-		http.Error(w, "cannot remove your own administrator privileges", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	isAdmin := target.IsAdmin
@@ -230,7 +230,7 @@ func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request,
 		isAdmin = *body.IsAdministrator
 	}
 	if err := h.store.UpdateUserSettings(target.ID, isAdmin, target.StreamMode); err != nil {
-		http.Error(w, "update failed", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	// An empty folder list means every library is enabled.
@@ -246,7 +246,7 @@ func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request,
 		maxRating = *body.MaxParentalRating
 	}
 	if err := h.store.UpdateUserPermissions(target.ID, enabledLibs, maxRating); err != nil {
-		http.Error(w, "update failed", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -256,23 +256,23 @@ func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request,
 
 func (h *Handler) handleGetUserImage(w http.ResponseWriter, r *http.Request, uid string) {
 	if h.fetcher == nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	p := h.fetcher.ImageFilePath("user_"+store.NormalizeID(uid), "Primary")
 	if p == "" {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	f, err := os.Open(p)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	ct := "image/jpeg"
@@ -288,22 +288,22 @@ func (h *Handler) handleUploadUserImage(w http.ResponseWriter, r *http.Request, 
 	caller := currentUser(r)
 	targetUID = store.NormalizeID(targetUID)
 	if targetUID != caller.ID && !caller.IsAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	if h.fetcher == nil {
-		http.Error(w, "image cache unavailable", http.StatusServiceUnavailable)
+		writeWireStatus(w, http.StatusServiceUnavailable)
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 2*1024*1024))
 	if err != nil || len(raw) < 32 {
-		http.Error(w, "invalid avatar image", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	// Jellyfin clients send either raw bytes or a base64 payload.
 	tag, _, err := h.fetcher.CacheImageBytes("user_"+targetUID, "Primary", decodeImageUpload(raw))
 	if err != nil {
-		http.Error(w, "failed saving avatar: "+err.Error(), http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	_ = h.store.SetUserAvatarTag(targetUID, tag)
@@ -314,7 +314,7 @@ func (h *Handler) handleDeleteUserImage(w http.ResponseWriter, r *http.Request, 
 	caller := currentUser(r)
 	targetUID = store.NormalizeID(targetUID)
 	if targetUID != caller.ID && !caller.IsAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	if h.fetcher != nil {
@@ -360,7 +360,7 @@ func (h *Handler) handleDeleteDevice(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	id := queryAny(r.URL.Query(), "id", "Id")
 	if err := h.store.DeleteDevice(id, u.ID, u.IsAdmin); err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -371,12 +371,12 @@ func (h *Handler) handleDeleteDevice(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleUpdateItemMetadata(w http.ResponseWriter, r *http.Request, itemID string) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	it, err := h.store.GetItem(itemID, "", false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	var body struct {
@@ -393,7 +393,7 @@ func (h *Handler) handleUpdateItemMetadata(w http.ResponseWriter, r *http.Reques
 		ProviderIds     map[string]string `json:"ProviderIds"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	if strings.TrimSpace(body.Name) != "" {
@@ -431,7 +431,7 @@ func (h *Handler) handleUpdateItemMetadata(w http.ResponseWriter, r *http.Reques
 		it.ProviderIDs = body.ProviderIds
 	}
 	if err := h.store.UpsertItem(it); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	// Editing a Series' rating must reach the Seasons and Episodes already cached,
@@ -445,7 +445,7 @@ func (h *Handler) handleUpdateItemMetadata(w http.ResponseWriter, r *http.Reques
 func (h *Handler) handleRefreshItem(w http.ResponseWriter, r *http.Request, itemID string) {
 	u := currentUser(r)
 	if !u.IsAdmin || h.scanner == nil {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	h.runBackground(2*time.Minute, func(ctx context.Context) {
@@ -472,7 +472,7 @@ func (h *Handler) handleRemoteSearch(w http.ResponseWriter, r *http.Request, kin
 		ItemId string `json:"ItemId"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	q := strings.TrimSpace(body.SearchInfo.Name)
@@ -499,12 +499,12 @@ func (h *Handler) handleRemoteSearch(w http.ResponseWriter, r *http.Request, kin
 func (h *Handler) handleRemoteSearchApply(w http.ResponseWriter, r *http.Request, itemID string) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	it, err := h.store.GetItem(itemID, "", false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	var body struct {
@@ -515,7 +515,7 @@ func (h *Handler) handleRemoteSearchApply(w http.ResponseWriter, r *http.Request
 		ProviderIds    map[string]string `json:"ProviderIds"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	if body.Name != "" {
@@ -561,17 +561,17 @@ func (h *Handler) handleAncestors(w http.ResponseWriter, r *http.Request, itemID
 	u := currentUser(r)
 	chain, lib, err := h.store.GetAncestors(itemID)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	// The chain walks up from the item, so it inherits the item's own restriction;
 	// the library row would otherwise name a library the caller cannot see.
 	if len(chain) > 0 && !h.canAccessItem(u, chain[0]) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	if lib != nil && !u.CanAccessLibrary(lib.ID) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	out := make([]BaseItemDto, 0, len(chain)+1)
@@ -598,7 +598,7 @@ func (h *Handler) handleUpcoming(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleMediaUpdated(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	// Sonarr and Radarr send the changed files as {"Updates":[{"Path":...}]}. The
@@ -657,11 +657,11 @@ func (h *Handler) handleDownload(w http.ResponseWriter, r *http.Request, itemID 
 	u := currentUser(r)
 	it, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil || it.RelPath == "" {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	filename := path.Base(it.RelPath)
@@ -711,7 +711,7 @@ func (h *Handler) handleItemUserData(w http.ResponseWriter, r *http.Request, seg
 	case len(lowSegs) == 5:
 		userID = store.NormalizeID(segs[1])
 		if userID != caller.ID && !caller.IsAdmin {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			writeWireException(w, wireExceptionSecurity)
 			return
 		}
 		itemID = segs[3]
@@ -721,16 +721,16 @@ func (h *Handler) handleItemUserData(w http.ResponseWriter, r *http.Request, seg
 		itemID = queryAny(r.URL.Query(), "itemId", "ItemId")
 	}
 	if itemID == "" {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	it, err := h.store.GetItem(itemID, userID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(caller, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	writeJSON(w, http.StatusOK, toUserDataDto(it))
@@ -746,16 +746,16 @@ func (h *Handler) handleUpdateUserData(w http.ResponseWriter, r *http.Request, u
 		userID = caller.ID
 	}
 	if userID != caller.ID && !caller.IsAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	it, err := h.store.GetItem(itemID, userID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(caller, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 
@@ -768,7 +768,7 @@ func (h *Handler) handleUpdateUserData(w http.ResponseWriter, r *http.Request, u
 	}
 	dec := json.NewDecoder(io.LimitReader(r.Body, 16*1024))
 	if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 
@@ -781,7 +781,7 @@ func (h *Handler) handleUpdateUserData(w http.ResponseWriter, r *http.Request, u
 
 	ud, err := h.store.UpdateUserData(userID, it.ID, body.PlaybackPositionTicks, body.Played, body.IsFavorite, body.PlayCount, lastPlayed)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	h.pushUserDataChanged(userID, ud, it.ID, it.Kind)
@@ -815,11 +815,11 @@ func (h *Handler) handleItemImages(w http.ResponseWriter, r *http.Request, itemI
 	u := currentUser(r)
 	it, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	out := make([]ImageInfoDto, 0, 3)
@@ -847,32 +847,32 @@ func (h *Handler) handleItemImages(w http.ResponseWriter, r *http.Request, itemI
 func (h *Handler) handleUploadItemImage(w http.ResponseWriter, r *http.Request, itemID, imgType string) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	if h.fetcher == nil {
-		http.Error(w, "image cache unavailable", http.StatusServiceUnavailable)
+		writeWireStatus(w, http.StatusServiceUnavailable)
 		return
 	}
 	it, err := h.store.GetItem(itemID, "", false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 4*1024*1024))
 	if err != nil || len(raw) < 32 {
-		http.Error(w, "invalid image", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	kind := canonicalImageKind(imgType)
 	tag, blurHash, err := h.fetcher.CacheImageBytes(it.ID, kind, decodeImageUpload(raw))
 	if err != nil {
-		http.Error(w, "failed saving image: "+err.Error(), http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	applyItemImageTag(it, kind, tag, blurHash)
 	if err := h.store.UpsertItem(it); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -881,12 +881,12 @@ func (h *Handler) handleUploadItemImage(w http.ResponseWriter, r *http.Request, 
 func (h *Handler) handleDeleteItemImage(w http.ResponseWriter, r *http.Request, itemID, imgType string) {
 	u := currentUser(r)
 	if !u.IsAdmin {
-		http.Error(w, "admin required", http.StatusForbidden)
+		writeAuthorizationDenied(w)
 		return
 	}
 	it, err := h.store.GetItem(itemID, "", false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	kind := canonicalImageKind(imgType)
@@ -895,7 +895,7 @@ func (h *Handler) handleDeleteItemImage(w http.ResponseWriter, r *http.Request, 
 	}
 	applyItemImageTag(it, kind, "", "")
 	if err := h.store.UpsertItem(it); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -958,11 +958,11 @@ func (h *Handler) handleExternalIDInfos(w http.ResponseWriter, r *http.Request, 
 	u := currentUser(r)
 	it, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	tmdbHost := "https://www.themoviedb.org/movie/{0}"
@@ -1109,7 +1109,7 @@ func (h *Handler) handleSuggestions(w http.ResponseWriter, r *http.Request) {
 		items, total, err = h.store.QueryItems(filter(nil))
 	}
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	dtos := make([]BaseItemDto, 0, len(items))
@@ -1184,11 +1184,11 @@ func (h *Handler) handleItemExtras(w http.ResponseWriter, r *http.Request, itemI
 	u := currentUser(r)
 	parent, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, parent) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	kind, limit := "Trailer", 50
@@ -1226,11 +1226,11 @@ func (h *Handler) handleItemThemes(w http.ResponseWriter, r *http.Request, itemI
 	u := currentUser(r)
 	parent, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, parent) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	empty := QueryResult{Items: []BaseItemDto{}}

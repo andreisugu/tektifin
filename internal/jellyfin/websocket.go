@@ -571,30 +571,30 @@ func (h *Handler) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		!wsHeaderContains(r.Header, "Connection", "upgrade") ||
 		!wsHeaderContains(r.Header, "Upgrade", "websocket") ||
 		strings.TrimSpace(r.Header.Get("Sec-WebSocket-Key")) == "" {
-		http.Error(w, "invalid websocket upgrade request", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	if v := strings.TrimSpace(r.Header.Get("Sec-WebSocket-Version")); v != "" && v != "13" {
-		http.Error(w, "unsupported websocket version", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	u := currentUser(r)
 	if u == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		writeAuthChallenge(w)
 		return
 	}
 	hub := h.ws
 	if hub == nil {
-		http.Error(w, "websocket unavailable", http.StatusServiceUnavailable)
+		writeWireStatus(w, http.StatusServiceUnavailable)
 		return
 	}
 	if hub.full(wsMaxClients) {
-		http.Error(w, "too many websocket connections", http.StatusServiceUnavailable)
+		writeWireStatus(w, http.StatusServiceUnavailable)
 		return
 	}
 	hj, ok := w.(http.Hijacker)
 	if !ok {
-		http.Error(w, "websocket unsupported", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	conn, rw, err := hj.Hijack()

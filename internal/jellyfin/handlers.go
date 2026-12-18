@@ -262,7 +262,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	cm := ParseMediaBrowserAuth(r)
 	sess, u, err := h.store.LookupSession(cm.Token)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		writeAuthChallenge(w)
 		return
 	}
 	r = withAuth(r, u, sess, cm)
@@ -447,7 +447,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		http.Error(w, "cannot delete item", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 
 	// In-App Metadata Edit, Identify & Single-Item Refresh
@@ -647,7 +647,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		h.handleItemUserData(w, r, segs, lowSegs)
 		return
 	default:
-		http.NotFound(w, r)
+		writeRouteNotFound(w)
 	}
 }
 
@@ -670,9 +670,15 @@ func (h *Handler) handleQuickConnectInitiate(w http.ResponseWriter, r *http.Requ
 
 func (h *Handler) handleQuickConnectConnect(w http.ResponseWriter, r *http.Request) {
 	secret := queryAny(r.URL.Query(), "secret", "Secret")
+	if strings.TrimSpace(secret) == "" {
+		writeWireValidationProblem(w, "secret", "The secret field is required.")
+		return
+	}
 	e, ok := h.qc.Connect(secret)
 	if !ok {
-		http.Error(w, "quick connect secret expired or unknown", http.StatusNotFound)
+		// QuickConnectController catches ResourceNotFoundException and returns
+		// NotFound("Unknown secret"), which serializes as a JSON string.
+		writeJSON(w, http.StatusNotFound, "Unknown secret")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -693,8 +699,12 @@ func (h *Handler) handleQuickConnectAuthorize(w http.ResponseWriter, r *http.Req
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
 		code = body.Code
 	}
+	if strings.TrimSpace(code) == "" {
+		writeWireValidationProblem(w, "code", "The code field is required.")
+		return
+	}
 	if !h.qc.Authorize(code, u.ID) {
-		http.Error(w, "invalid or expired quick connect code", http.StatusNotFound)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	writeJSON(w, http.StatusOK, true)
@@ -704,18 +714,22 @@ func (h *Handler) handleAuthenticateWithQuickConnect(w http.ResponseWriter, r *h
 	var body struct {
 		Secret string `json:"Secret"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil || body.Secret == "" {
-		http.Error(w, "invalid quick connect secret", http.StatusBadRequest)
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body); err != nil {
+		writeWireRequestValidationProblem(w)
+		return
+	}
+	if strings.TrimSpace(body.Secret) == "" {
+		writeWireValidationProblem(w, "Secret", "The Secret field is required.")
 		return
 	}
 	e, ok := h.qc.Consume(body.Secret)
 	if !ok {
-		http.Error(w, "quick connect not authorized", http.StatusUnauthorized)
+		writeWireException(w, wireExceptionAuthentication)
 		return
 	}
 	u, err := h.store.GetUserByID(e.UserID)
 	if err != nil {
-		http.Error(w, "user not found", http.StatusUnauthorized)
+		writeWireException(w, wireExceptionAuthentication)
 		return
 	}
 	cm := ParseMediaBrowserAuth(r)
@@ -724,7 +738,7 @@ func (h *Handler) handleAuthenticateWithQuickConnect(w http.ResponseWriter, r *h
 	}
 	sess, err := h.store.CreateSession(u.ID, cm.Client, cm.Device, cm.DeviceID, cm.Version, false, "")
 	if err != nil {
-		http.Error(w, "session error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	writeJSON(w, http.StatusOK, AuthenticationResult{
@@ -797,7 +811,7 @@ func (h *Handler) handleListUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	users, err := h.store.ListUsers()
 	if err != nil {
-		http.Error(w, "error listing users", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	out := make([]UserDto, 0, len(users))
@@ -812,12 +826,19 @@ func (h *Handler) handleGetUser(w http.ResponseWriter, r *http.Request, uid stri
 	caller := currentUser(r)
 	uid = store.NormalizeID(uid)
 	if uid != caller.ID && !caller.IsAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	target, err := h.store.GetUserByID(uid)
 	if err != nil {
-		http.NotFound(w, r)
+		// Live Jellyfin 10.10.7 rejects Guid.Empty through model validation /
+		// ArgumentException (400 production text). Other missing ids follow the
+		// controller's NotFound("User not found") JSON-string response.
+		if uid == "00000000000000000000000000000000" {
+			writeWireException(w, wireExceptionArgument)
+			return
+		}
+		writeJSON(w, http.StatusNotFound, "User not found")
 		return
 	}
 	writeJSON(w, http.StatusOK, h.userDto(target))
@@ -827,7 +848,7 @@ func (h *Handler) handleUpdateUserConfig(w http.ResponseWriter, r *http.Request,
 	caller := currentUser(r)
 	targetUID = store.NormalizeID(targetUID)
 	if targetUID != caller.ID && !caller.IsAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	var body struct {
@@ -839,11 +860,11 @@ func (h *Handler) handleUpdateUserConfig(w http.ResponseWriter, r *http.Request,
 		HidePlayedInLatest         *bool    `json:"HidePlayedInLatest"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	if err := h.store.UpdateUserPreferences(targetUID, body.AudioLanguagePreference, body.SubtitleLanguagePreference, body.SubtitleMode, nil); err != nil {
-		http.Error(w, "update failed", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	if body.OrderedViews != nil || body.MyMediaExcludes != nil || body.HidePlayedInLatest != nil {
@@ -857,7 +878,7 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 	if ok, retryAfter := h.auth.allow(ip, time.Now()); !ok {
 		seconds := int((retryAfter + time.Second - 1) / time.Second)
 		w.Header().Set("Retry-After", strconv.Itoa(seconds))
-		http.Error(w, "Too many authentication attempts", http.StatusTooManyRequests)
+		writeWireStatus(w, http.StatusTooManyRequests)
 		return
 	}
 	var body struct {
@@ -866,7 +887,7 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 		Password string `json:"Password"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	pw := body.Pw
@@ -876,17 +897,17 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 	u, err := h.store.AuthenticateUser(body.Username, pw)
 	if err != nil {
 		if errors.Is(err, store.ErrAuthFailed) {
-			http.Error(w, "Invalid username or password", http.StatusUnauthorized)
+			writeWireException(w, wireExceptionAuthentication)
 			return
 		}
-		http.Error(w, "auth error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	h.auth.reset(ip)
 	cm := ParseMediaBrowserAuth(r)
 	sess, err := h.store.CreateSession(u.ID, cm.Client, cm.Device, cm.DeviceID, cm.Version, false, "")
 	if err != nil {
-		http.Error(w, "session error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	writeJSON(w, http.StatusOK, AuthenticationResult{
@@ -985,7 +1006,7 @@ func (h *Handler) handleViews(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	libs, err := h.store.ListLibraries()
 	if err != nil {
-		http.Error(w, "db error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	includeHidden := strings.EqualFold(queryAny(r.URL.Query(), "includeHidden", "IncludeHidden"), "true")
@@ -1096,7 +1117,7 @@ func (h *Handler) handleCreatePlaylist(w http.ResponseWriter, r *http.Request) {
 	}
 	pl, err := h.store.CreatePlaylist(u.ID, name, ids)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"Id": pl.ID})
@@ -1116,11 +1137,11 @@ func (h *Handler) handlePlaylistItems(w http.ResponseWriter, r *http.Request, pl
 	u := currentUser(r)
 	pl, err := h.store.GetPlaylist(playlistID)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if pl.UserID != u.ID && !u.IsAdmin {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	switch r.Method {
@@ -1149,7 +1170,7 @@ func (h *Handler) handlePlaylistItems(w http.ResponseWriter, r *http.Request, pl
 		_ = h.store.RemovePlaylistItems(pl.ID, ids)
 		w.WriteHeader(http.StatusNoContent)
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeWireException(w, wireExceptionMethodNotAllowed)
 	}
 }
 
@@ -1161,18 +1182,18 @@ func (h *Handler) handleUpdatePlaylist(w http.ResponseWriter, r *http.Request, p
 		Overview string `json:"Overview"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		writeWireRequestValidationProblem(w)
 		return
 	}
 	switch err := h.store.UpdatePlaylist(u.ID, playlistID, body.Name, body.Overview, u.IsAdmin); {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, store.ErrForbidden):
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 	case errors.Is(err, store.ErrNotFound):
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 	default:
-		http.Error(w, "cannot update playlist", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 	}
 }
 
@@ -1181,18 +1202,18 @@ func (h *Handler) handleMovePlaylistItem(w http.ResponseWriter, r *http.Request,
 	u := currentUser(r)
 	newIndex, err := strconv.Atoi(rawIndex)
 	if err != nil {
-		http.Error(w, "invalid newIndex", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	switch err := h.store.MovePlaylistItem(u.ID, playlistID, itemID, newIndex, u.IsAdmin); {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, store.ErrForbidden):
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 	case errors.Is(err, store.ErrNotFound):
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 	default:
-		http.Error(w, "cannot move playlist item", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 	}
 }
 
@@ -1262,7 +1283,7 @@ func (h *Handler) serveNextUp(w http.ResponseWriter, r *http.Request, seriesID s
 			return
 		}
 		if !h.canAccessItem(u, ser) {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			writeWireException(w, wireExceptionSecurity)
 			return
 		}
 	}
@@ -1435,7 +1456,7 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 
 	items, total, err := h.store.QueryItems(f)
 	if err != nil {
-		http.Error(w, "query error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	dtos := make([]BaseItemDto, 0, len(items))
@@ -1473,7 +1494,7 @@ func (h *Handler) handleGetItem(w http.ResponseWriter, r *http.Request, itemID s
 	u := currentUser(r)
 	if lib, err := h.store.GetLibrary(itemID); err == nil {
 		if !u.CanAccessLibrary(lib.ID) {
-			http.Error(w, "Forbidden", http.StatusForbidden)
+			writeWireException(w, wireExceptionSecurity)
 			return
 		}
 		writeJSON(w, http.StatusOK, toLibraryDto(*lib, h.serverID))
@@ -1489,11 +1510,11 @@ func (h *Handler) handleGetItem(w http.ResponseWriter, r *http.Request, itemID s
 	}
 	it, err := h.store.GetItem(itemID, u.ID, true)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	var sp *store.SeriesPref
@@ -1510,7 +1531,7 @@ func (h *Handler) handleGetItem(w http.ResponseWriter, r *http.Request, itemID s
 func (h *Handler) handleShowSeasons(w http.ResponseWriter, r *http.Request, seriesID string) {
 	u := currentUser(r)
 	if ser, err := h.store.GetItem(seriesID, u.ID, false); err == nil && !h.canAccessItem(u, ser) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	items, total, err := h.store.QueryItems(store.ItemFilter{
@@ -1536,7 +1557,7 @@ func (h *Handler) handleShowSeasons(w http.ResponseWriter, r *http.Request, seri
 func (h *Handler) handleShowEpisodes(w http.ResponseWriter, r *http.Request, seriesID string) {
 	u := currentUser(r)
 	if ser, err := h.store.GetItem(seriesID, u.ID, false); err == nil && !h.canAccessItem(u, ser) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	q := r.URL.Query()
@@ -1621,7 +1642,7 @@ func (h *Handler) handlePlaybackProgress(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	wasPlayed := it.UserData != nil && it.UserData.Played
@@ -1699,20 +1720,20 @@ func (h *Handler) handlePlayedToggle(w http.ResponseWriter, r *http.Request, ite
 	u := currentUser(r)
 	target, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	// user_data is per item, but the item still belongs to a library and rating
 	// the caller may not touch: writing it would leak the title back through
 	// /Users/{id}/Items/Resume and the played filters.
 	if !h.canAccessItem(u, target) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	played := r.Method == http.MethodPost
 	ud, err := h.store.SetPlayed(u.ID, itemID, played)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if played {
@@ -1755,19 +1776,19 @@ func (h *Handler) handleFavoriteToggle(w http.ResponseWriter, r *http.Request, i
 	u := currentUser(r)
 	target, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	// Favoriting returns the title in every favorites list and in the item's own
 	// UserData, so the caller must be allowed to see it first.
 	if !h.canAccessItem(u, target) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	fav := r.Method == http.MethodPost
 	ud, err := h.store.SetFavorite(u.ID, itemID, fav)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	it := &store.Item{ID: store.NormalizeID(itemID), UserData: ud}
@@ -1935,7 +1956,7 @@ func (h *Handler) handleSimilar(w http.ResponseWriter, r *http.Request, itemID s
 	// The baseline item is a path parameter: without this check a capped profile
 	// could use a mature title as a genre/studio seed and read its name back.
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	cands, _ := h.store.SimilarItems(u.ID, it, u.EnabledLibraries, limit, u.MaxParentalRating)
@@ -1985,7 +2006,7 @@ func (h *Handler) handleMovieRecommendations(w http.ResponseWriter, r *http.Requ
 
 func (h *Handler) handleItemImage(w http.ResponseWriter, r *http.Request, itemID, imgType string) {
 	if h.fetcher == nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	itemID = store.NormalizeID(itemID)
@@ -2022,18 +2043,18 @@ func (h *Handler) handleItemImage(w http.ResponseWriter, r *http.Request, itemID
 		}
 	}
 	if filePath == "" {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	f, err := os.Open(filePath)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	defer f.Close()
 	fi, err := f.Stat()
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	ct := "image/jpeg"

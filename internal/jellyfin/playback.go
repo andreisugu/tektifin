@@ -23,11 +23,11 @@ func (h *Handler) handlePlaybackInfo(w http.ResponseWriter, r *http.Request, ite
 	u := currentUser(r)
 	it, err := h.store.GetItem(itemID, u.ID, true)
 	if err != nil {
-		http.Error(w, "item not found", http.StatusNotFound)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	var sp *store.SeriesPref
@@ -107,7 +107,7 @@ func (h *Handler) handleMediaSegments(w http.ResponseWriter, r *http.Request, it
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	segs := it.Segments
@@ -150,11 +150,11 @@ func (h *Handler) handleVideoStream(w http.ResponseWriter, r *http.Request, item
 	u := currentUser(r)
 	it, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil || it.RelPath == "" {
-		http.Error(w, "media not found", http.StatusNotFound)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 
@@ -200,11 +200,11 @@ func (h *Handler) handleDirectUrl(w http.ResponseWriter, r *http.Request, itemID
 	sess := currentSession(r)
 	it, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil || it.RelPath == "" {
-		http.Error(w, "media not found", http.StatusNotFound)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 
@@ -298,21 +298,21 @@ func (h *Handler) handleSubtitleStream(w http.ResponseWriter, r *http.Request, i
 	u := currentUser(r)
 	idx, err := strconv.Atoi(idxStr)
 	if err != nil {
-		http.Error(w, "invalid stream index", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	it, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil {
-		http.Error(w, "item not found", http.StatusNotFound)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	streams, err := h.store.GetMediaStreams(itemID)
 	if err != nil {
-		http.Error(w, "item not found", http.StatusNotFound)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	// Check grouped multi-version streams if sourceID matches an alternate version
@@ -333,7 +333,7 @@ func (h *Handler) handleSubtitleStream(w http.ResponseWriter, r *http.Request, i
 		if strings.EqualFold(ext, "vtt") && strings.HasSuffix(strings.ToLower(s.ExternalRelPath), ".srt") {
 			raw, readErr := h.dav.ReadSmallFile(r.Context(), s.ExternalRelPath, 4*1024*1024)
 			if readErr != nil {
-				http.Error(w, "subtitle unavailable", http.StatusBadGateway)
+				writeWireStatus(w, http.StatusBadGateway)
 				return
 			}
 			w.Header().Set("Content-Type", "text/vtt; charset=utf-8")
@@ -346,7 +346,7 @@ func (h *Handler) handleSubtitleStream(w http.ResponseWriter, r *http.Request, i
 		_ = h.dav.ProxyStream(w, r, s.ExternalRelPath, ct)
 		return
 	}
-	http.Error(w, "subtitle stream not found", http.StatusNotFound)
+	writeWireException(w, wireExceptionResourceNotFound)
 }
 
 // srtToWebVTT converts SubRip cues into valid WebVTT: BOM stripped, line endings
@@ -377,13 +377,13 @@ func (h *Handler) handleRemoteSubtitleSearch(w http.ResponseWriter, r *http.Requ
 	}
 	it, err := h.store.GetItem(itemID, "", false)
 	if err != nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	// Remote search spends outbound requests and echoes the item's provider ids
 	// and title back, so it is scoped like any other item read.
 	if u := currentUser(r); !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	imdb := it.ProviderIDs["Imdb"]
@@ -427,23 +427,23 @@ func (h *Handler) handleRemoteSubtitleSearch(w http.ResponseWriter, r *http.Requ
 // downloads .srt, writes it next to the video on the WebDAV share via PUT, and registers it as an external MediaStream!
 func (h *Handler) handleRemoteSubtitleDownload(w http.ResponseWriter, r *http.Request, itemID, subToken string) {
 	if h.subs == nil {
-		http.Error(w, "subtitles disabled", http.StatusNotImplemented)
+		writeWireStatus(w, http.StatusNotImplemented)
 		return
 	}
 	it, err := h.store.GetItem(itemID, "", false)
 	if err != nil || it.RelPath == "" {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	// The download writes a file into the item's folder on the media share, so an
 	// unrestricted caller must not reach it through a shared item id.
 	if u := currentUser(r); !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 	lang, data, err := h.subs.DownloadToken(r.Context(), subToken)
 	if err != nil || len(data) == 0 {
-		http.Error(w, "subtitle download failed", http.StatusBadGateway)
+		writeWireStatus(w, http.StatusBadGateway)
 		return
 	}
 	// lang becomes a filename segment: a token carrying "../../evil" would let the
@@ -455,12 +455,12 @@ func (h *Handler) handleRemoteSubtitleDownload(w http.ResponseWriter, r *http.Re
 	subName := fmt.Sprintf("%s.%s.srt", stem, lang)
 	subRelPath := path.Join(dir, subName)
 	if path.Dir(subRelPath) != path.Clean(dir) {
-		http.Error(w, "invalid subtitle path", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 
 	if err := h.dav.PutFile(r.Context(), subRelPath, data, "application/x-subrip; charset=utf-8"); err != nil {
-		http.Error(w, "failed saving subtitle to storage: "+err.Error(), http.StatusBadGateway)
+		writeWireStatus(w, http.StatusBadGateway)
 		return
 	}
 
@@ -614,27 +614,27 @@ func isTrickplayTileName(name string) bool {
 func (h *Handler) trickplayTarget(w http.ResponseWriter, r *http.Request, itemID, width string) (string, TrickplayInfo, bool) {
 	u := currentUser(r)
 	if h.dav == nil {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return "", TrickplayInfo{}, false
 	}
 	it, err := h.store.GetItem(itemID, u.ID, false)
 	if err != nil || it.RelPath == "" {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return "", TrickplayInfo{}, false
 	}
 	if !h.canAccessItem(u, it) {
-		http.Error(w, "Forbidden", http.StatusForbidden)
+		writeWireException(w, wireExceptionSecurity)
 		return "", TrickplayInfo{}, false
 	}
 	wantWidth, err := strconv.Atoi(width)
 	if err != nil || wantWidth <= 0 {
-		http.Error(w, "invalid trickplay width", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return "", TrickplayInfo{}, false
 	}
 	root := trickplayRootFor(it)
 	entries, err := h.dav.ListDir(r.Context(), root)
 	if err != nil {
-		http.Error(w, "trickplay storage error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return "", TrickplayInfo{}, false
 	}
 	for _, e := range entries {
@@ -651,7 +651,7 @@ func (h *Handler) trickplayTarget(w http.ResponseWriter, r *http.Request, itemID
 		}
 		return dir, info, true
 	}
-	http.NotFound(w, r)
+	writeWireException(w, wireExceptionResourceNotFound)
 	return "", TrickplayInfo{}, false
 }
 
@@ -663,7 +663,7 @@ func (h *Handler) handleTrickplayTile(w http.ResponseWriter, r *http.Request, it
 		return
 	}
 	if !isTrickplayTileName(name) {
-		http.Error(w, "invalid trickplay tile", http.StatusBadRequest)
+		writeWireException(w, wireExceptionArgument)
 		return
 	}
 	// Tile sheets are immutable once generated, so clients may cache them for a day.
@@ -681,7 +681,7 @@ func (h *Handler) handleTrickplayPlaylist(w http.ResponseWriter, r *http.Request
 	}
 	entries, err := h.dav.ListDir(r.Context(), dir)
 	if err != nil {
-		http.Error(w, "trickplay storage error", http.StatusInternalServerError)
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	tiles := make([]int, 0, len(entries))
@@ -694,7 +694,7 @@ func (h *Handler) handleTrickplayPlaylist(w http.ResponseWriter, r *http.Request
 		}
 	}
 	if len(tiles) == 0 {
-		http.NotFound(w, r)
+		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 	sort.Ints(tiles)

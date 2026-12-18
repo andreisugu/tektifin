@@ -1077,9 +1077,18 @@ def tier2_compare_live(
         unexpected.append(message)
         return unexpected, allowed, used
     if allow_body:
-        if not tier2_body_equal(official["bodyKind"], official["body"], tektifin["body"]):
-            used = True
-            allowed.append("body differs (explicitly allowlisted)")
+        # Shape parity is still structural; volatile value differences do not
+        # count as an observed divergence once the body kind/shape match.
+        if official["bodyKind"] == "text":
+            if official["body"] != tektifin["body"]:
+                used = True
+                allowed.append("text body differs (explicitly allowlisted)")
+        elif official["bodyKind"] == "json":
+            diff: dict[str, list[str]] = {"missing": [], "extra": [], "kind": [], "length": []}
+            tier2_compare_shape(official["body"], tektifin["body"], 1, "", diff)
+            if any(diff[category] for category in ("missing", "extra", "kind", "length")):
+                used = True
+                allowed.append("JSON body shape differs (explicitly allowlisted)")
         return unexpected, allowed, used
     if official["bodyKind"] == "text":
         if official["body"] != tektifin["body"]:

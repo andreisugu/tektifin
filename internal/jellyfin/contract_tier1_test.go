@@ -504,9 +504,24 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 					return
 				}
 				if hasRule && rule.AllowBody {
-					// Known body divergence: still verify value checks above, then accept.
-					if !tier1BodyEqual(actualBodyKind, actualBody, step.Response.Body) {
-						diverged = true
+					// Known body divergence: still verify value checks above, then
+					// accept body differences. Shape parity does not count as a
+					// divergence just because volatile values (e.g. traceId) differ.
+					switch actualBodyKind {
+					case "text":
+						if actualBody != step.Response.Body {
+							diverged = true
+						}
+					case "json":
+						depth := step.ShapeDepth
+						if depth <= 0 {
+							depth = 1
+						}
+						diff := &tier1ShapeDiff{}
+						tier1CompareShape(step.Response.Body, actualBody, depth, "", diff)
+						if len(diff.missingKeys)+len(diff.extraKeys)+len(diff.kindMismatch)+len(diff.lengthDiff) > 0 {
+							diverged = true
+						}
 					}
 					if diverged {
 						usedDivergences[key] = true
