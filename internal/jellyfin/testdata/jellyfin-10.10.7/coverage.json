@@ -2615,8 +2615,8 @@
    "path": "/Users",
    "operationId": "UpdateUser",
    "tag": "User",
-   "status": "missing",
-   "note": "path exists for GET, not POST"
+   "status": "implemented",
+   "note": "legacy UpdateUser renames Name and persists/merges full 16-field Configuration; admin/self/EnableUserPreferenceAccess ACL; lenient partial bodies accepted unlike official UserDto model validation"
   },
   {
    "method": "POST",
@@ -2639,24 +2639,24 @@
    "path": "/Users/Configuration",
    "operationId": "UpdateUserConfiguration",
    "tag": "User",
-   "status": "partial",
-   "note": "ignores userId query; honors only 6 preference fields (no CastReceiverId etc.)"
+   "status": "implemented",
+   "note": "full 16-field UserConfiguration persisted (incl CastReceiverId); query userId and admin/self/preference ACL; omitted fields merge with current values as a lenient superset; invalid CastReceiverId keeps prior valid receiver"
   },
   {
    "method": "POST",
    "path": "/Users/ForgotPassword",
    "operationId": "ForgotPassword",
    "tag": "User",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "local existing user writes mode-0600 passwordreset<id>.json with 30-minute PIN and returns PinCode; unknown/remote returns InNetworkRequired; default provider fallback matches official"
   },
   {
    "method": "POST",
    "path": "/Users/ForgotPassword/Pin",
    "operationId": "ForgotPasswordPin",
    "tag": "User",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "redeems matching reset files (hyphen-insensitive PIN match), stores submitted PIN as password, deletes files; expired files pruned on redemption; unmatched returns 404 production text"
   },
   {
    "method": "GET",
@@ -2671,16 +2671,16 @@
    "path": "/Users/New",
    "operationId": "CreateUserByName",
    "tag": "User",
-   "status": "partial",
-   "note": "rejects passwords shorter than 4 incl. empty; official Password is optional"
+   "status": "implemented",
+   "note": "optional/empty/short passwords accepted; 10.10.7 defaults (IsHidden=true, HidePlayedInLatest=true, CastReceiverId=F007D354); admin elevation only; username regex validation"
   },
   {
    "method": "POST",
    "path": "/Users/Password",
    "operationId": "UpdateUserPassword",
    "tag": "User",
-   "status": "partial",
-   "note": "self-service only; ignores userId query and CurrentPassword/ResetPassword fields"
+   "status": "implemented",
+   "note": "honors userId query and legacy route; CurrentPw/NewPw/ResetPassword; ignores legacy CurrentPassword like official; admin changing another skips current check; password changes revoke other non-API-key sessions; ResetPassword clears non-admin password without revoking"
   },
   {
    "method": "GET",
@@ -2711,8 +2711,8 @@
    "path": "/Users/{userId}/Policy",
    "operationId": "UpdateUserPolicy",
    "tag": "User",
-   "status": "partial",
-   "note": "applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating/EnableRemoteAccess/AccessSchedules only; rejects self-demotion"
+   "status": "implemented",
+   "note": "persists full 43-field UserPolicy incl extras/schedules (transcode flags inert); last-admin/admin-disable/last-enabled guards; disabling revokes other non-API-key sessions; partial payloads merge leniently vs official required provider IDs; EnableLyricManagement round-trips true while official 10.10.7 DTO hardcodes false"
   },
   {
    "method": "DELETE",

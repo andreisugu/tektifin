@@ -11,20 +11,20 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 
 | Status | Operations | Share of 362 | Meaning |
 |---|---:|---:|---|
-| **implemented** | 96 | 26.5% | Method + path dispatched; primary flow works within direct-play scope. Query/DTO/body omissions are recorded in notes. |
-| **partial** | 19 | 5.2% | Route is dispatched, but a material operation, shape, or request-semantics gap exists. |
+| **implemented** | 103 | 28.5% | Method + path dispatched; primary flow works within direct-play scope. Query/DTO/body omissions are recorded in notes. |
+| **partial** | 15 | 4.1% | Route is dispatched, but a material operation, shape, or request-semantics gap exists. |
 | **stub** | 11 | 3.0% | Fixed empty/no-op response without real backing behavior. |
-| **missing** | 236 | 65.2% | Operation is absent, or a wrong branch/path collision intercepts it without implementing the operation. |
-| **Touched (implemented + partial + stub)** | **126** | **34.8%** | Anything that responds on the official operation's route/method. |
+| **missing** | 233 | 64.4% | Operation is absent, or a wrong branch/path collision intercepts it without implementing the operation. |
+| **Touched (implemented + partial + stub)** | **129** | **35.6%** | Anything that responds on the official operation's route/method. |
 
 **Headline findings**
 
 - The OpenAPI surface is **309 paths and 362 standard operations** (201 GET, 129 POST, 32 DELETE; 20 HEAD operations excluded). The real core controller surface has **396 non-HEAD route-method pairs**: **35 controller-only routes** plus **1 spec-only operation** (`GET /Tmdb/ClientConfiguration` from the bundled TMDb provider controller) relative to the spec.
-- **96 operations are implemented cleanly enough to count as `implemented`**, but **61 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
-- The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **55 / 153** official fields, `MediaStream` **26 / 63**, `MediaSourceInfo` **30 / 45**, `SessionInfoDto` **15 / 29**, and `UserPolicy` **27 / 43**.
+- **103 operations are implemented cleanly enough to count as `implemented`**, but **68 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
+- The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **55 / 153** official fields, `MediaStream` **26 / 63**, `MediaSourceInfo` **30 / 45**, `SessionInfoDto` **15 / 29**, and `UserPolicy` **43 / 43**.
 - Query-parameter debt is concentrated in a few high-fanout operations: `GET /Items` has **86** official query params, and the top 20 operations account for 895 of the 1,665 query params (53.8%), while the four direct-play stream routes expose **48–51** each. The stream handlers intentionally accept direct-play only.
-- **19 partial** and **11 stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **11** missing operations have an exact collision/shadowing explanation rather than a plain 404.
-- **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **266 non-implemented operations** (`19 partial + 11 stub + 236 missing`).
+- **15 partial** and **11 stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **10** missing operations have an exact collision/shadowing explanation rather than a plain 404.
+- **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **259 non-implemented operations** (`15 partial + 11 stub + 233 missing`).
 <!-- END GENERATED:versus-executive-summary -->
 
 ## 2. Baseline, provenance, and method
@@ -49,7 +49,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 ### 2.3 Scoring rubric and limits
 
 - **implemented** = the exact method + path shape is dispatched and the primary flow works. Optional query omissions, incomplete DTO field coverage, optional request-body subsets, and anti-goal transcoding query parameters are recorded as notes; they do **not** silently become partial.
-- **partial** = a material operation/response-shape/request-semantics gap remains (for example ignoring `imageIndex`, returning legacy `QueryFiltersLegacy` for `Filters2`, returning wrong `POST /Users/New` password semantics, or ignoring most `UserPolicy` fields).
+- **partial** = a material operation/response-shape/request-semantics gap remains (for example ignoring `imageIndex`, returning legacy `QueryFiltersLegacy` for `Filters2`, omitting playlist sharing fields, or ignoring stream/subtitle trim parameters).
 - **stub** = fixed empty/false/no-op response with no real backing behavior (`[]`, empty QueryResult, `IsEnabled=false`, empty CSS, no-op 204).
 - **missing** = no conforming operation. If another branch intercepts the request (for example `POST /Library/VirtualFolders` hitting the GET list branch), the reason is recorded in the note.
 - **Route status is not weighted by client popularity.** JSON key sets/types are compared structurally from DTO struct tags in `internal/jellyfin/` against OpenAPI component schemas. Nullability, enum values, etag/header behavior, and serializer omission rules require the real wire tests described in the roadmap; source/static evidence alone is explicitly not treated as a substitute.
@@ -62,7 +62,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | Method | Operations | Implemented | Partial | Stub | Missing | Implemented % |
 |---|---|---|---|---|---|---|
 | GET | 201 | 62 | 9 | 8 | 122 | 30.8% |
-| POST | 129 | 27 | 8 | 2 | 92 | 20.9% |
+| POST | 129 | 34 | 4 | 2 | 89 | 26.4% |
 | DELETE | 32 | 7 | 2 | 1 | 22 | 21.9% |
 <!-- END GENERATED:versus-method-table -->
 
@@ -76,7 +76,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | Image | 24 | 4 | 4 | 0 | 16 | 16.7% |
 | SyncPlay | 21 | 0 | 0 | 0 | 21 | 0.0% |
 | Session | 16 | 2 | 0 | 2 | 12 | 12.5% |
-| User | 14 | 7 | 4 | 0 | 3 | 50.0% |
+| User | 14 | 14 | 0 | 0 | 0 | 100.0% |
 | ItemLookup | 11 | 4 | 0 | 0 | 7 | 36.4% |
 | Playlists | 11 | 4 | 2 | 0 | 5 | 36.4% |
 | Subtitle | 10 | 2 | 2 | 0 | 6 | 20.0% |
@@ -134,7 +134,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 <!-- END GENERATED:versus-tag-table -->
 
 <!-- BEGIN GENERATED:versus-partial-table -->
-### 3.3 Partial operations (19)
+### 3.3 Partial operations (15)
 
 | Method | Path | Tag | Material gap |
 |---|---|---|---|
@@ -151,10 +151,6 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | POST | `/Playlists/{playlistId}` | Playlists | updates Name/Overview only; ignores Ids/Users/IsPublic |
 | GET | `/ScheduledTasks` | ScheduledTasks | one virtual scan task; TaskInfo missing CurrentProgressPercentage/LastExecutionResult, adds IsEnabled |
 | GET | `/System/Endpoint` | System | static IsLocal=false/IsInNetwork=true; does not reflect peer address |
-| POST | `/Users/Configuration` | User | ignores userId query; honors only 6 preference fields (no CastReceiverId etc.) |
-| POST | `/Users/New` | User | rejects passwords shorter than 4 incl. empty; official Password is optional |
-| POST | `/Users/Password` | User | self-service only; ignores userId query and CurrentPassword/ResetPassword fields |
-| POST | `/Users/{userId}/Policy` | User | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating/EnableRemoteAccess/AccessSchedules only; rejects self-demotion |
 | GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}` | Subtitle | external sidecar subtitles only; serves/converts text to WebVTT; ignores 8 query params incl. start/end position |
 | GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/{routeStartPositionTicks}/Stream.{routeFormat}` | Subtitle | startTicks path accepted but not used for cue trimming; external sidecars only; ignores 8 query params |
 <!-- END GENERATED:versus-partial-table -->
@@ -191,14 +187,13 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | POST | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
 | DELETE | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
 | GET | `/UserViews/GroupingOptions` | official path absent; controller-only /Users/{userId}/GroupingOptions alias returns [] |
-| POST | `/Users` | path exists for GET, not POST |
 | GET | `/Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8` | 6-segment subtitle branch reaches text handler with m3u8 ext; no HLS playlist |
 <!-- END GENERATED:versus-missing-reason-table -->
 
 <!-- BEGIN GENERATED:versus-interpretive-cautions -->
 ### 3.6 Interpretive cautions
 
-- 61 of the 96 implemented operations have notes; only 35 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
+- 68 of the 103 implemented operations have notes; only 35 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
 - Some operations are deliberately limited by the **zero-transcode anti-goal** (`/Videos/.../stream*`, `/Audio/.../stream*`, trickplay generation, direct-play only). They count as implemented because the route and direct-play flow work; their ignored transcode/resize/start-position parameters are called out in notes and in [§4.7](#47-streaming-subtitles-themes-and-images).
 - The official code has controller-only routes that real clients do call (for example `/Users/{userId}/Items/{itemId}/UserData` and `/Users/{userId}/Items/{itemId}/Rating`). Tektifin's support for those aliases varies even where the OpenAPI path is present or absent; [Appendix B](#appendix-b-controller-only-routes-35) prevents the OpenAPI-only view from hiding that.
 <!-- END GENERATED:versus-interpretive-cautions -->
@@ -223,14 +218,14 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 - `CustomAuthenticationHandler` calls the auth service, returns `NoResult` when no token is present, treats an `AuthenticationException` as no result, and turns `SecurityException` into a failed authentication. A non-API-key administrator and **any API key** get the administrator role; ordinary users get the user role.
 - Token extraction accepts `Authorization` / `X-Emby-Authorization` MediaBrowser parameters, `X-Emby-Token`, `X-MediaBrowser-Token`, and query `ApiKey` / `api_key` / `Token` / `token`.
 - `DefaultAuthorizationHandler` allows API keys without restriction. For user tokens it enforces remote-access permission (before the admin shortcut), lets administrators bypass parental schedules, and checks parental schedules for non-admins when the requirement asks for `ValidateParentalSchedule`. Missing user IDs throw a resource-not-found error. Admin/elevated/collection-management are policy attributes on controllers rather than one blanket admin check.
-- Anonymous routes include `/System/Info/Public`, `/System/Ping` (any method, JSON string `"Jellyfin Server"`), `/Branding/Configuration`, `/Branding/Css*`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/Public`, `/Users/AuthenticateByName`, `/Users/AuthenticateWithQuickConnect`, anonymous item-image reads (GET/HEAD), and anonymous user-image reads (GET).
+- Anonymous routes include `/System/Info/Public`, `/System/Ping` (any method, JSON string `"Jellyfin Server"`), `/Branding/Configuration`, `/Branding/Css*`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/Public`, `/Users/AuthenticateByName`, `/Users/AuthenticateWithQuickConnect`, `/Users/ForgotPassword` (POST), `/Users/ForgotPassword/Pin` (POST), anonymous item-image reads (GET/HEAD), and anonymous user-image reads (GET).
 
 **Tektifin behavior (P0-3):**
 
-- Public switch admits `/healthz`, `/System/Info/Public`, `/System/Ping` (any method), `/Branding/Configuration`, `/Branding/Css` and `/Branding/Css.css`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/AuthenticateWithQuickConnect`, `/Users/Public`, `/Users/AuthenticateByName`, item image GET/HEAD, and user image GET.
+- Public switch admits `/healthz`, `/System/Info/Public`, `/System/Ping` (any method), `/Branding/Configuration`, `/Branding/Css` and `/Branding/Css.css`, `/QuickConnect/Enabled`, `/QuickConnect/Initiate` (GET/POST), `/QuickConnect/Connect` (GET), `/Users/AuthenticateWithQuickConnect`, `/Users/Public`, `/Users/AuthenticateByName`, `/Users/ForgotPassword` (POST), `/Users/ForgotPassword/Pin` (POST), item image GET/HEAD, and user image GET.
 - Every other request is resolved through `store.LookupSession(cm.Token)` after token extraction; missing/unknown token returns the empty ASP.NET-style `401` authentication challenge (no body/content-type) before dispatch. `ParseMediaBrowserAuth` recognizes the same header/query locations as official Jellyfin, including query `ApiKey`, `api_key`, `Token`, and `token`.
 - **API keys:** sessions flagged `IsAPIKey` receive the Administrator role for that request and bypass remote-access and parental-schedule restrictions, matching `CustomAuthenticationHandler`/`DefaultAuthorizationHandler`; the linked store account remains non-admin when resolved directly.
-- **Remote access and parental schedules:** `EnableRemoteAccess` (default true) and `AccessSchedules` are persisted on users (migrated columns). Login enforces remote-access permission and schedules (`SecurityException` -> 403 production body); token middleware rejects remote users without `EnableRemoteAccess` with the empty policy 403 and enforces non-admin schedules in local server time (inclusive start/end, `Sunday`..`Saturday`/`Everyday`/`Weekday`/`Weekend`). Admins bypass schedules after authentication, API keys bypass both, and `IgnoreParentalControl` routes (`GET /Users/{userId}`, `GET /System/Info`) skip schedule checks. `POST /Users/{userId}/Policy` persists these fields; the `UserPolicy` response DTO still omits `AccessSchedules` until P1-7.
+- **Remote access and parental schedules:** `EnableRemoteAccess` (default true) and `AccessSchedules` are persisted on users (migrated columns). Login enforces remote-access permission and schedules (`SecurityException` -> 403 production body); token middleware rejects remote users without `EnableRemoteAccess` with the empty policy 403 and enforces non-admin schedules in local server time (inclusive start/end, `Sunday`..`Saturday`/`Everyday`/`Weekday`/`Weekend`). Admins bypass schedules after authentication, API keys bypass both, and `IgnoreParentalControl` routes (`GET /Users/{userId}`, `GET /System/Info`) skip schedule checks. `POST /Users/{userId}/Policy` persists the full 43-field `UserPolicy` (including `AccessSchedules` and policy extras); transcode capability flags are stored inertly and never enable FFmpeg.
 - Authorization for other capabilities remains handler-local: admin checks (`u.IsAdmin`), ownership checks, and per-item library/parental-rating checks via `canAccessItem`. This is why several admin/collection semantics still differ (for example `/Collections` is hard admin-only rather than honoring `EnableCollectionManagement`).
 
 ### 4.3 Errors, status codes, and content types
@@ -260,7 +255,7 @@ Tier 1 replay now passes the entire negative auth/error matrix with those nine d
 ### 4.4 Query parameters
 
 <!-- BEGIN GENERATED:versus-query-stats -->
-There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 126 touched operations, **81 operations carry 661 query params**; the **106 unimplemented operations carry 1,004 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
+There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 129 touched operations, **82 operations carry 662 query params**; the **105 unimplemented operations carry 1,003 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
 <!-- END GENERATED:versus-query-stats -->
 
 **Top 20 query surfaces:**
@@ -292,7 +287,7 @@ There are **187** query-bearing operations with **1,665** total query parameters
 
 **Query-semantics patterns**
 
-- **Caller-scoped aliases:** `/UserViews`, `/UserItems/Resume`, `/UserItems/{itemId}/UserData` (GET/POST), `/Items/Latest`, `/Items/Counts`, `/Playlists/{playlistId}/Items` POST, `/Users/Configuration`, and `/Users/Password` either ignore the official `userId` query or only honor `userId` in the separate controller-only `/Users/{userId}/...` path. Official endpoints allow an authenticated user/admin to target the queried user id.
+- **Caller-scoped aliases:** `/UserViews`, `/UserItems/Resume`, `/UserItems/{itemId}/UserData` (GET/POST), `/Items/Latest`, `/Items/Counts`, and `/Playlists/{playlistId}/Items` POST either ignore the official `userId` query or only honor `userId` in a separate controller-only `/Users/{userId}/...` path. `POST /Users/Configuration`, `POST /Users/Password`, and legacy `POST /Users` honor `userId` with admin/self ACLs as of P1-1.
 - **Large browse/filter omissions:** `GET /Items` accepts 32 of 86 query params (including `includeItemTypes`, `excludeItemTypes`, `excludeItemIds`, `parentId`, `ids`, `person`, `personIds`, `genres`, `genreIds`, `studios`, `studioIds`, `tags`, `years`, `minCommunityRating`, `officialRatings`, `searchTerm`, `nameStartsWith*`, `nameLessThan`, `sortBy`, `sortOrder`, `startIndex`, `limit`, `recursive`, `isFavorite`, `isPlayed`, `is4K`, `isHD`, `hasSubtitles`, `filters`, `fields`, `enableTotalRecordCount`). Genres/Persons/Studios and Search/Hints accept only 1–3 params of their 13–18 parameter sets; `Shows/NextUp` reads 4 of 15.
 - **Paging/image/userdata params:** `/Playlists/{playlistId}/Items` ignores paging/fields/images/userId; `/Items/Latest` and `/UserItems/Resume` ignore fields/images/userdata/paging variants; `/UserViews` honors `includeHidden` but ignores `userId`, `includeExternalContent`, `presetViews`.
 - **Filters/Filters2:** `GET /Items/Filters` returns the correct `QueryFiltersLegacy` shape but reads only `parentId` (ignoring `userId`, `includeItemTypes`, `mediaTypes`). `GET /Items/Filters2` reuses the same legacy shape instead of official `QueryFilters` (`Genres: NameGuidPair[]`, `Tags: string[]`), and ignores 9 other params.
@@ -302,7 +297,7 @@ There are **187** query-bearing operations with **1,665** total query parameters
 ### 4.5 Request bodies
 
 <!-- BEGIN GENERATED:versus-body-stats -->
-There are **78 request-body-bearing operations**, all `POST`; **22** of those are touched (14 implemented, 7 partial, 1 stub) and **56** are missing. The table below covers every touched body-bearing operation.
+There are **78 request-body-bearing operations**, all `POST`; **25** of those are touched (21 implemented, 3 partial, 1 stub) and **53** are missing. The table below covers every touched body-bearing operation.
 <!-- END GENERATED:versus-body-stats -->
 
 | Operation | Official request schema | Tektifin request handling / gap |
@@ -323,12 +318,15 @@ There are **78 request-body-bearing operations**, all `POST`; **22** of those ar
 | POST /Sessions/Playing/Progress | PlaybackProgressInfo (21 fields) | Same 6-field subset; 204. |
 | POST /Sessions/Playing/Stopped | PlaybackStopInfo (11 fields) | Same reducer; ignores `Failed`, `NextMediaType`, queue fields; 204. |
 | POST /UserItems/{itemId}/UserData | UpdateUserItemDataDto (11 fields) + query `userId` | Writes caller state; ignores `userId` query; accepts `PlaybackPositionTicks`, `Played`, `IsFavorite`, `PlayCount`, `LastPlayedDate`; returns 9-field UserItemDataDto missing `Likes`/`Rating`. |
+| POST /Users | UserDto (14 fields) + query `userId` | Legacy UpdateUser: renames `Name` and persists/merges the full 16-field `UserConfiguration`; admin/self/`EnableUserPreferenceAccess` ACL; accepts partial bodies leniently (official nested `UserPolicy` model validation requires provider IDs); 204. |
 | POST /Users/AuthenticateByName | AuthenticateUserByName (`Username`, `Pw`) | Accepts `Username` and `Pw` (plus `Password` alias); per-IP rate limiter returns 429 + `Retry-After`; 200 AuthenticationResult. |
 | POST /Users/AuthenticateWithQuickConnect | QuickConnectDto (`Secret` required) | Consumes one-time secret; 400 invalid, 401 unauthorized; 200 AuthenticationResult. |
-| POST /Users/Configuration | UserConfiguration (16 fields) + query `userId` | Ignores `userId` query; applies 6 fields (`AudioLanguagePreference`, `SubtitleLanguagePreference`, `SubtitleMode`, `OrderedViews`, `MyMediaExcludes`, `HidePlayedInLatest`); 204. |
-| POST /Users/New | CreateUserByName (`Name` required, optional `Password`) | Admin-only; requires `Password` length ≥4 (rejects empty optional password); returns UserDto. |
-| POST /Users/Password | UpdateUserPassword (4 fields) + query `userId` | Accepts `CurrentPw`/`NewPw`; self-service only via this path; ignores query `userId`, `CurrentPassword`, `ResetPassword`; controller-only `/Users/{userId}/Password` targets path UID with self/admin check; 204. |
-| POST /Users/{userId}/Policy | UserPolicy (43 fields; 2 required) | Applies `IsAdministrator`, `EnableAllFolders`, `EnabledFolders`, `MaxParentalRating`, `EnableRemoteAccess`, and `AccessSchedules`; refuses self-demotion; 204. |
+| POST /Users/Configuration | UserConfiguration (16 fields) + query `userId` | Persists the full 16-field configuration including `CastReceiverId` (validated against `F007D354`/`6F511C87`); honors `userId` with admin/self/`EnableUserPreferenceAccess` ACL; omitted fields merge with current values; 204. |
+| POST /Users/ForgotPassword | ForgotPasswordDto (`EnteredUsername` required) | Local existing user writes mode-0600 `passwordreset<id>.json` with 30-minute PIN and returns `PinCode`, `PinFile`, `PinExpirationDate`; unknown/remote returns `InNetworkRequired`; missing/blank field 400 ProblemDetails; 200 JSON. |
+| POST /Users/ForgotPassword/Pin | ForgotPasswordPinDto (`Pin` required) | Hyphen-insensitive PIN match over reset files; stores submitted PIN (hyphens preserved) as password, deletes matched files, prunes expired files; unmatched 404 production text; 200 `PinRedeemResult`. |
+| POST /Users/New | CreateUserByName (`Name` required, optional `Password`) | Admin-only elevation; accepts omitted, empty, and short passwords; 10.10.7 defaults (`IsHidden=true`, `HidePlayedInLatest=true`, `CastReceiverId=F007D354`); username regex validation; returns UserDto. |
+| POST /Users/Password | UpdateUserPassword (4 fields) + query `userId` | Honors query `userId` and controller-only `/Users/{userId}/Password`; accepts `CurrentPw`/`NewPw`/`ResetPassword` and ignores `CurrentPassword` like official; admin changing another user skips current check; password change revokes other non-API-key sessions; `ResetPassword` clears non-admin password without revoking; 204. |
+| POST /Users/{userId}/Policy | UserPolicy (43 fields; 2 required) | Persists all 43 fields plus schedules/extras (transcode flags inert); admin elevation only; last-admin/admin-disable/last-enabled guards return official 403 JSON strings; disabling revokes other non-API-key sessions; partial payloads merge leniently vs official required provider IDs; 204. |
 
 **Cross-cutting body notes**
 
@@ -346,8 +344,8 @@ The primary DTO diff below is generated from `dto_gaps.json`, which compares JSO
 |---|---|---|---|
 | BaseItemDto | 55 / 153 | 98 / 0 | missing: AirDays, AirTime, AirsAfterSeasonNumber, AirsBeforeEpisodeNumber, AirsBeforeSeasonNumber, Album, AlbumArtist, AlbumArtists, AlbumCount, AlbumId, AlbumPrimaryImageTag, Altitude, Aperture, ArtistCount, ArtistItems, Artists, AspectRatio, Audio, CameraMake, CameraModel, ChannelId, ChannelName, ChannelNumber, ChannelPrimaryImageTag, ChannelType, CompletionPercentage, CriticRating, CumulativeRunTimeTicks, CurrentProgram, CustomRating, DateLastMediaAdded, DisplayOrder, DisplayPreferencesId, EnableMediaSourceDisplay, EndDate, EpisodeCount, EpisodeTitle, ExposureTime, ExternalUrls, FocalLength, ForcedSortName, HasLyrics, Height, ImageOrientation, IsHD, IsKids, IsLive, IsMovie, IsNews, IsPlaceHolder, IsPremiere, IsRepeat, IsSeries, IsSports, IsoSpeedRating, IsoType, Latitude, LocalTrailerCount, LockData, LockedFields, Longitude, MediaSourceCount, MovieCount, MusicVideoCount, NormalizationGain, Number, ParentArtImageTag, ParentArtItemId, ParentLogoImageTag, ParentLogoItemId, ParentPrimaryImageItemId, ParentPrimaryImageTag, ParentThumbImageTag, ParentThumbItemId, PartCount, PlayAccess, PreferredMetadataCountryCode, PreferredMetadataLanguage, PrimaryImageAspectRatio, ProductionLocations, ProgramCount, ProgramId, RemoteTrailers, ScreenshotImageTags, SeriesCount, SeriesStudio, SeriesThumbImageTag, SeriesTimerId, ShutterSpeed, Software, SongCount, SourceType, SpecialFeatureCount, StartDate, TimerId, TrailerCount, Video3DFormat, Width |
 | UserDto | 12 / 14 | 2 / 0 | missing: PrimaryImageAspectRatio, ServerName |
-| UserConfiguration | 15 / 16 | 1 / 0 | missing: CastReceiverId |
-| UserPolicy | 27 / 43 | 16 / 0 | missing: AccessSchedules, AllowedTags, BlockUnratedItems, BlockedChannels, BlockedMediaFolders, BlockedTags, EnableCollectionManagement, EnableContentDeletionFromFolders, EnableLyricManagement, EnablePublicSharing, EnableSubtitleManagement, ForceRemoteSourceTranscoding, InvalidLoginAttemptCount, LoginAttemptsBeforeLockout, MaxActiveSessions, RemoteClientBitrateLimit |
+| UserConfiguration | 16 / 16 | 0 / 0 | matches |
+| UserPolicy | 43 / 43 | 0 / 0 | matches |
 | SessionInfoDto | 15 / 29 | 14 / 0 | missing: AdditionalUsers, Capabilities, DeviceType, HasCustomDeviceName, LastPausedDate, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems, NowViewingItem, PlaylistItemId, RemoteEndPoint, SupportedCommands, TranscodingInfo, UserPrimaryImageTag |
 | PlayerStateInfo | 8 / 12 | 4 / 0 | missing: LiveStreamId, PlaybackOrder, RepeatMode, VolumeLevel |
 | AuthenticationResult | 4 / 4 | 0 / 0 | matches |
@@ -389,7 +387,7 @@ The primary DTO diff below is generated from `dto_gaps.json`, which compares JSO
 | RecommendationDto | 4 / 4 | Matches one `SimilarToRecentlyPlayed` category when history exists; otherwise `[]` (no other recommendation categories). |
 | CollectionCreationResult / PlaylistCreationResult | 1 / 1 (`Id`) | Matches. |
 
-Key implications for clients: `BaseItemDto` is missing media/browse metadata such as `Artists`/`AlbumArtists`, `MediaSourceCount`, `EpisodeCount`, `SeriesStudio`, `AspectRatio`, `Video3DFormat`, camera fields, and many boolean flags; `MediaStream` lacks color/HDR/Dolby Vision, bitrate/profile/level/pixel format and localized labels; `MediaSourceInfo` lacks transcoding/live fields but is intentionally direct-play-oriented; `UserPolicy` lacks 16 policy fields (while retaining the required `AuthenticationProviderId`/`PasswordResetProviderId` keys), `UserDto` omits `ServerName`/`PrimaryImageAspectRatio`, and `SessionInfoDto`/`PlayerStateInfo` omit capabilities, queues, device endpoint, volume/repeat/playback-order and transcoding info.
+Key implications for clients: `BaseItemDto` is missing media/browse metadata such as `Artists`/`AlbumArtists`, `MediaSourceCount`, `EpisodeCount`, `SeriesStudio`, `AspectRatio`, `Video3DFormat`, camera fields, and many boolean flags; `MediaStream` lacks color/HDR/Dolby Vision, bitrate/profile/level/pixel format and localized labels; `MediaSourceInfo` lacks transcoding/live fields but is intentionally direct-play-oriented; `UserConfiguration` (16/16) and `UserPolicy` (43/43) field sets now match the official schemas (notes document lenient partial input and the official `EnableLyricManagement` mapping quirk), `UserDto` omits `ServerName`/`PrimaryImageAspectRatio`, and `SessionInfoDto`/`PlayerStateInfo` omit capabilities, queues, device endpoint, volume/repeat/playback-order and transcoding info.
 
 ### 4.7 Streaming, subtitles, themes, and images
 
@@ -410,7 +408,7 @@ The official core controllers expose **35 routes that are not in the 10.10.7 Ope
 | POST | `/System/MediaEncoder/Path` | ConfigurationController | missing | No encoder path configuration (zero-transcode anti-goal). |
 | POST | `/Users/{userId}` | UserController | missing | No legacy update-user alias; spec uses POST /Users. |
 | POST | `/Users/{userId}/Authenticate` | UserController | missing | Legacy per-user authenticate alias not dispatched. |
-| POST | `/Users/{userId}/Configuration` | UserController | supported | Targets path UID with self/admin check; inherits the 6-field partial UserConfiguration body. |
+| POST | `/Users/{userId}/Configuration` | UserController | supported | Targets path UID with self/admin check; full 16-field UserConfiguration body with merge semantics. |
 | POST | `/Users/{userId}/EasyPassword` | UserController | missing | No easy-password/PIN support. |
 | DELETE | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Removes favorite via caller state; ignores path `userId`. |
 | POST | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Sets favorite via caller state; ignores path `userId`. |
@@ -433,7 +431,7 @@ The official core controllers expose **35 routes that are not in the 10.10.7 Ope
 | GET | `/Users/{userId}/Items/{itemId}/SpecialFeatures` | UserLibraryController | supported | Uses caller; Extra rows only, limit 100. |
 | GET | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; UserItemDataDto lacks `Likes`/`Rating`. |
 | POST | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; accepts the 5-field partial update subset. |
-| POST | `/Users/{userId}/Password` | UserController | supported | Targets path UID with self/admin check; admin skips current-password check; accepts `CurrentPw`/`NewPw` only. |
+| POST | `/Users/{userId}/Password` | UserController | supported | Targets path UID with self/admin check; admin skips current-password check; accepts `CurrentPw`/`NewPw`/`ResetPassword`, ignores `CurrentPassword`. |
 | DELETE | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks unplayed via caller state; ignores path `userId`. |
 | POST | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks played via caller state; ignores path `userId`. |
 | DELETE | `/Users/{userId}/PlayingItems/{itemId}` | PlaystateController | missing | Legacy playing-items control aliases are absent. |
@@ -459,30 +457,32 @@ The official core controllers expose **35 routes that are not in the 10.10.7 Ope
 | GET `/Collections` | extra method on spec path | Custom collection list (QueryResult); official 10.10.7 only has POST `/Collections`. |
 | GET `/Collections/{collectionId}/Items` | extra method on spec path | Custom collection item list; official controller only has POST/DELETE on this path. |
 
-### 4.9 First authentic Tier 1 capture findings (2026-12-18)
+### 4.9 Authentic Tier 1 capture findings (expanded 2026-12-19)
 
-A first golden capture from unmodified Jellyfin 10.10.7 in rootful Podman is checked in as `internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json` (image digest `sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`). It replays 31 steps across public endpoints, auth/users, system probes, the complete Quick Connect flow, and negative auth/error cases. The replay test and explicit divergence allowlist live in `internal/jellyfin/testdata/jellyfin-10.10.7/golden/allowlist.json`.
+A golden capture from unmodified Jellyfin 10.10.7 in rootful Podman is checked in as `internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json` (image digest `sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`). The current v2 capture replays 61 steps across public endpoints, auth/users, system probes, the complete Quick Connect flow, negative auth/error cases, and the P1-1 user configuration/policy/password/forgot-password matrix. The replay test and explicit divergence allowlist live in `internal/jellyfin/testdata/jellyfin-10.10.7/golden/allowlist.json`.
 
 New wire-level findings from that capture (beyond the source/schema audit):
 
-- **`GET /Users/Public`:** official Jellyfin hides the default `IsHidden` admin and returns `[]` after setup; Tektifin returns the admin user in the array. Recorded as `USERS_PUBLIC_ADMIN_VISIBLE`.
+- **`GET /Users/Public` (closed by P1-1):** official Jellyfin hides the default `IsHidden` admin and returns `[]` after setup; Tektifin now defaults new users to `IsHidden=true` and filters hidden/remote-access/device-restricted users, so the `USERS_PUBLIC_ADMIN_VISIBLE` allowlist entry was removed.
 - **`GET /Branding/Configuration`:** official omits null `LoginDisclaimer`/`CustomCss` and returns only `{"SplashscreenEnabled":false}`; Tektifin emits all three keys as empty strings. Recorded as `BRANDING_NULL_FIELDS_OMITTED`.
 - **`GET /System/Info`:** official's actual response omits `ProductName`, `StartupWizardCompleted`, and has no `ServerType`; Tektifin embeds `PublicSystemInfo` (adding the former two) and adds `ServerType`. Recorded as `SYSTEM_INFO_WIRE_EXTRA_KEYS`.
-- **Auth/error wire semantics (closed by P0-3):** official returns empty-body `401` for missing/invalid tokens, empty-body `403` for a non-admin calling `POST /Users/New`, empty-body `404` for an unknown route, production `text/plain` `"Error processing request."` for `401` wrong password and `400` missing user, JSON `"Unknown secret"` for an unknown Quick Connect secret, and RFC 9110 ProblemDetails JSON for malformed bodies / missing required query fields. Tektifin now emits those exact status/body/content-type semantics through `internal/jellyfin/wire.go`; the nine error-related Tier 1 divergence entries were removed.
+- **Auth/error wire semantics (closed by P0-3):** official returns empty-body `401` for missing/invalid tokens, empty-body `403` for a non-admin calling `POST /Users/New` or `POST /Users/{userId}/Policy`, empty-body `404` for an unknown route, production `text/plain` `"Error processing request."` for `401` wrong password, `400` missing user, and `404` unmatched forgot-password PIN, JSON `"Unknown secret"` for an unknown Quick Connect secret, and RFC 9110 ProblemDetails JSON for malformed bodies / missing required query or body fields. Tektifin emits those exact status/body/content-type semantics through `internal/jellyfin/wire.go`; the nine error-related Tier 1 divergence entries were removed.
 - **Quick Connect:** the full initiate → connect → authorize → connect → authenticate flow is captured; Tektifin's `/QuickConnect/Connect` returns 4 of 8 official fields (`DeviceId`, `DeviceName`, `AppName`, `AppVersion` missing), matching the audit.
+- **P1-1 user semantics:** official `/Users/New` accepts omitted, empty, and short passwords and defaults new users to `IsHidden=true`, `HidePlayedInLatest=true`, empty subtitle preference, and `CastReceiverId=F007D354`. `/Users/Password` ignores the legacy `CurrentPassword` field, accepts a two-character `NewPw`, returns 403 JSON `"Invalid user or password entered."` for a wrong current password (including cross-user non-admin 403 `"User is not allowed to update the password."`), and skips current-password checks when an admin changes another user. `ResetPassword` clears a non-admin password to passwordless login. `/Users/ForgotPassword` returns `PinCode` + `PinFile` + `PinExpirationDate` for a local existing user (writes `/config/passwordreset<uuid>.json` with a 30-minute PIN) and `InNetworkRequired` for unknown users; invalid PIN returns 404 production text. `/Users/{userId}/Policy` persists all policy fields, returns 403 JSON strings `"There must be at least one user in the system with administrative access."` and `"Administrators cannot be disabled."`, and its `GetUserDto` action hardcodes `EnableLyricManagement=false` even when the permission was stored true (Tektifin persists and round-trips the supplied value, documented in the ledger note).
+- **Legacy `POST /Users`:** official accepts a full `UserDto` and updates `Name` + `Configuration`; because nested `UserPolicy` carries required provider IDs, omitting `Policy` triggers model-validation ProblemDetails. Tektifin accepts the same full payload and also tolerates partial bodies as a lenient superset (documented in the ledger note).
 
-The remaining five non-error differences (`/Users/Public` hidden-user filtering, `/Branding/Configuration` null fields, `/System/Info` extra keys, and QuickConnect Connect's 4/8 fields) stay explicitly allowlisted for later phases; any new unexpected drift fails Tier 1 replay.
+The remaining four non-error allowlist entries (Branding null fields, System/Info extra keys, and QuickConnect Connect's pending/approved 4/8-field responses) stay explicitly allowlisted for later phases; any new unexpected drift fails Tier 1 replay.
 
 ## 5. Client-workflow read of the gaps
 
 | Workflow | What works today | Highest-impact gaps |
 |---|---|---|
-| Native client sign-in/startup | Public info/ping, basic auth, Quick Connect (initiate/connect/authorize/exchange; connect returns 4/8 fields), public user/item images, localization tables, wire-compatible auth/error responses | Server name/image DTO fields, `/Users/New` optional password, full password reset/user policy response fields, session capability storage |
+| Native client sign-in/startup | Public info/ping, basic auth, Quick Connect (initiate/connect/authorize/exchange; connect returns 4/8 fields), public user/item images, localization tables, wire-compatible auth/error responses, user creation/config/policy/password/forgot-password flows | Server name/image DTO fields, session capability storage |
 | Browse/search | `/Items`, `/Items/Latest`, `/UserItems/Resume`, Shows NextUp/Upcoming/Seasons/Episodes, Search Hints, Genres/Persons/Studios, Suggestions, Root, Ancestors, Similar, canonical `BaseItemDto` subset | `BaseItemDto` 98 missing fields; `/Items` 54 ignored query params; `Filters2` wrong shape; userId-scoped query semantics; full `/Items/Filters` filters; years/trailers/critics/reviews |
 | Playback state & sessions | Direct-play streams with Range/HEAD, playback progress start/progress/stop, active sessions, `/PlaybackInfo` source/audio/subtitle overrides | `/PlaybackInfo.ErrorCode`, 14 SessionInfo/4 PlayerState fields, no-op session capabilities, missing rating aliases and playing-items aliases, remote-control commands absent |
 | Collections/Playlists | Basic list/create/add/remove/move/rename and ACL filtering; playlist entries expose `PlaylistItemId` | Missing `GET /Playlists/{id}`; create/update ignore sharing/user/media fields; playlist users endpoints absent; Collections admin-only and ignores `parentId`/`isLocked` |
 | Artwork | Original image serving, ETag/304/Range, item image upload/delete, pre-generated trickplay, public image GET/HEAD | Type-indexed image read/write/delete, reorder, `/UserImage`, entity/studio/person/genre images, splashscreen, image index in URL/query; resize intentionally anti-goal |
-| Admin/ops | Users/CRUD subset, device list/delete, storage map, one virtual scan task, library refresh/updated webhooks, API-key admin API | Most user policy/config fields, device options/info, task detail/triggers/start/stop, logs/activity, virtual-folder mutations, API-key Jellyfin routes `/Auth/Keys` |
+| Admin/ops | Full Jellyfin user create/update/policy/config/password flows, device list/delete, storage map, one virtual scan task, library refresh/updated webhooks, API-key admin API | Device options/info, task detail/triggers/start/stop, logs/activity, virtual-folder mutations, API-key Jellyfin routes `/Auth/Keys` |
 | Rich media/co-op | Themes songs (songs only), local trailers/extras, AniSkip segments | Theme videos/media completeness, intros, subtitles upload/delete/trim, SyncPlay (21), music/books deferred, Live TV/HLS/plugins anti-goals |
 
 ## 6. Verification and reproducibility
@@ -1092,24 +1092,24 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 |---|---|---|---|---|
 | GET | `/Audio/{itemId}/universal` | missing | Q18 | — |
 
-### User — 14 operations (7 implemented, 4 partial, 0 stub, 3 missing)
+### User — 14 operations (14 implemented, 0 partial, 0 stub, 0 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
 | GET | `/Users` | implemented | Q2 | no isHidden/isDisabled filters; non-admin receives only own UserDto |
-| POST | `/Users` | missing | Q1 · B:UserDto | path exists for GET, not POST |
+| POST | `/Users` | implemented | Q1 · B:UserDto | legacy UpdateUser renames Name and persists/merges full 16-field Configuration; admin/self/EnableUserPreferenceAccess ACL; lenient partial bodies accepted unlike official UserDto model validation |
 | POST | `/Users/AuthenticateByName` | implemented | B:AuthenticateUserByName | accepts Username and Pw (plus Password alias); returns AuthenticationResult |
 | POST | `/Users/AuthenticateWithQuickConnect` | implemented | B:QuickConnectDto | — |
-| POST | `/Users/Configuration` | partial | Q1 · B:UserConfiguration | ignores userId query; honors only 6 preference fields (no CastReceiverId etc.) |
-| POST | `/Users/ForgotPassword` | missing | B:ForgotPasswordDto | — |
-| POST | `/Users/ForgotPassword/Pin` | missing | B:ForgotPasswordPinDto | — |
+| POST | `/Users/Configuration` | implemented | Q1 · B:UserConfiguration | full 16-field UserConfiguration persisted (incl CastReceiverId); query userId and admin/self/preference ACL; omitted fields merge with current values as a lenient superset; invalid CastReceiverId keeps prior valid receiver |
+| POST | `/Users/ForgotPassword` | implemented | B:ForgotPasswordDto | local existing user writes mode-0600 passwordreset<id>.json with 30-minute PIN and returns PinCode; unknown/remote returns InNetworkRequired; default provider fallback matches official |
+| POST | `/Users/ForgotPassword/Pin` | implemented | B:ForgotPasswordPinDto | redeems matching reset files (hyphen-insensitive PIN match), stores submitted PIN as password, deletes files; expired files pruned on redemption; unmatched returns 404 production text |
 | GET | `/Users/Me` | implemented | — | — |
-| POST | `/Users/New` | partial | B:CreateUserByName | rejects passwords shorter than 4 incl. empty; official Password is optional |
-| POST | `/Users/Password` | partial | Q1 · B:UpdateUserPassword | self-service only; ignores userId query and CurrentPassword/ResetPassword fields |
+| POST | `/Users/New` | implemented | B:CreateUserByName | optional/empty/short passwords accepted; 10.10.7 defaults (IsHidden=true, HidePlayedInLatest=true, CastReceiverId=F007D354); admin elevation only; username regex validation |
+| POST | `/Users/Password` | implemented | Q1 · B:UpdateUserPassword | honors userId query and legacy route; CurrentPw/NewPw/ResetPassword; ignores legacy CurrentPassword like official; admin changing another skips current check; password changes revoke other non-API-key sessions; ResetPassword clears non-admin password without revoking |
 | GET | `/Users/Public` | implemented | — | — |
 | DELETE | `/Users/{userId}` | implemented | — | — |
 | GET | `/Users/{userId}` | implemented | — | — |
-| POST | `/Users/{userId}/Policy` | partial | B:UserPolicy | applies IsAdministrator/EnableAllFolders/EnabledFolders/MaxParentalRating/EnableRemoteAccess/AccessSchedules only; rejects self-demotion |
+| POST | `/Users/{userId}/Policy` | implemented | B:UserPolicy | persists full 43-field UserPolicy incl extras/schedules (transcode flags inert); last-admin/admin-disable/last-enabled guards; disabling revokes other non-API-key sessions; partial payloads merge leniently vs official required provider IDs; EnableLyricManagement round-trips true while official 10.10.7 DTO hardcodes false |
 
 ### UserLibrary — 10 operations (7 implemented, 0 partial, 1 stub, 2 missing)
 
@@ -1167,7 +1167,7 @@ Extracted from the 10.10.7 core controller attributes, excluding routes that mat
 | POST | `/System/MediaEncoder/Path` | ConfigurationController | missing | No encoder path configuration (zero-transcode anti-goal). |
 | POST | `/Users/{userId}` | UserController | missing | No legacy update-user alias; spec uses POST /Users. |
 | POST | `/Users/{userId}/Authenticate` | UserController | missing | Legacy per-user authenticate alias not dispatched. |
-| POST | `/Users/{userId}/Configuration` | UserController | supported | Targets path UID with self/admin check; inherits the 6-field partial UserConfiguration body. |
+| POST | `/Users/{userId}/Configuration` | UserController | supported | Targets path UID with self/admin check; full 16-field UserConfiguration body with merge semantics. |
 | POST | `/Users/{userId}/EasyPassword` | UserController | missing | No easy-password/PIN support. |
 | DELETE | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Removes favorite via caller state; ignores path `userId`. |
 | POST | `/Users/{userId}/FavoriteItems/{itemId}` | UserLibraryController | supported | Sets favorite via caller state; ignores path `userId`. |
@@ -1190,7 +1190,7 @@ Extracted from the 10.10.7 core controller attributes, excluding routes that mat
 | GET | `/Users/{userId}/Items/{itemId}/SpecialFeatures` | UserLibraryController | supported | Uses caller; Extra rows only, limit 100. |
 | GET | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; UserItemDataDto lacks `Likes`/`Rating`. |
 | POST | `/Users/{userId}/Items/{itemId}/UserData` | ItemsController | supported | Honors path `userId` with self-or-admin check; accepts the 5-field partial update subset. |
-| POST | `/Users/{userId}/Password` | UserController | supported | Targets path UID with self/admin check; admin skips current-password check; accepts `CurrentPw`/`NewPw` only. |
+| POST | `/Users/{userId}/Password` | UserController | supported | Targets path UID with self/admin check; admin skips current-password check; accepts `CurrentPw`/`NewPw`/`ResetPassword`, ignores `CurrentPassword`. |
 | DELETE | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks unplayed via caller state; ignores path `userId`. |
 | POST | `/Users/{userId}/PlayedItems/{itemId}` | PlaystateController | supported | Marks played via caller state; ignores path `userId`. |
 | DELETE | `/Users/{userId}/PlayingItems/{itemId}` | PlaystateController | missing | Legacy playing-items control aliases are absent. |

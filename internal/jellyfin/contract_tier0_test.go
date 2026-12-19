@@ -328,13 +328,13 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 	if len(coverageByKey) != len(contractOps) {
 		t.Fatalf("coverage covers %d operations, contract has %d", len(coverageByKey), len(contractOps))
 	}
-	wantCounts := map[string]int{"implemented": 96, "partial": 19, "stub": 11, "missing": 236}
+	wantCounts := map[string]int{"implemented": 103, "partial": 15, "stub": 11, "missing": 233}
 	if !reflect.DeepEqual(statusCounts, wantCounts) {
 		t.Fatalf("coverage status counts = %v, want %v", statusCounts, wantCounts)
 	}
 	wantMethodStatus := map[string]map[string]int{
 		"GET":    {"implemented": 62, "partial": 9, "stub": 8, "missing": 122},
-		"POST":   {"implemented": 27, "partial": 8, "stub": 2, "missing": 92},
+		"POST":   {"implemented": 34, "partial": 4, "stub": 2, "missing": 89},
 		"DELETE": {"implemented": 7, "partial": 2, "stub": 1, "missing": 22},
 	}
 	if !reflect.DeepEqual(methodStatus, wantMethodStatus) {
@@ -349,7 +349,6 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 		"POST /UserImage",
 		"DELETE /UserImage",
 		"GET /UserViews/GroupingOptions",
-		"POST /Users",
 		"POST /Items/{itemId}/Images/{imageType}/{imageIndex}/Index",
 		"GET /Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8",
 	}
@@ -367,11 +366,11 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 	}
 	doc := string(docBytes)
 	for _, fragment := range []string{
-		"| **implemented** | 96 | 26.5% |",
-		"| **partial** | 19 | 5.2% |",
+		"| **implemented** | 103 | 28.5% |",
+		"| **partial** | 15 | 4.1% |",
 		"| **stub** | 11 | 3.0% |",
-		"| **missing** | 236 | 65.2% |",
-		"| **Touched (implemented + partial + stub)** | **126** | **34.8%** |",
+		"| **missing** | 233 | 64.4% |",
+		"| **Touched (implemented + partial + stub)** | **129** | **35.6%** |",
 	} {
 		if !strings.Contains(doc, fragment) {
 			t.Fatalf("versus doc missing summary fragment %q", fragment)
@@ -421,7 +420,7 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 				key, row.status, row.contract, row.note, op.Status, tier0ContractLabel(contractOp), wantNote)
 		}
 	}
-	statusLine := "**96 implemented / 19 partial / 11 stub / 236 missing**"
+	statusLine := "**103 implemented / 15 partial / 11 stub / 233 missing**"
 	for _, rel := range []string{
 		filepath.Join("..", "..", "docs", "jellyfin-api-roadmap.md"),
 		filepath.Join("..", "..", "docs", "jellyfin-parity.md"),

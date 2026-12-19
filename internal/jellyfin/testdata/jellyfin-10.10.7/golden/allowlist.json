@@ -2,11 +2,6 @@
  "schemaVersion": 1,
  "divergences": [
   {
-   "step": "public_surface/users-public",
-   "reason": "USERS_PUBLIC_ADMIN_VISIBLE: official hides IsHidden admin from /Users/Public; Tektifin lists it (found by Tier 1 capture)",
-   "allowBody": true
-  },
-  {
    "step": "public_surface/branding-configuration",
    "reason": "BRANDING_NULL_FIELDS_OMITTED: official omits null LoginDisclaimer/CustomCss while Tektifin emits empty strings; audit covers Branding options",
    "allowExtraKeys": [

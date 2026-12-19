@@ -8,8 +8,8 @@
   "pinnedImageRef": "docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123",
   "engine": "podman-rootful",
   "harness": "scripts/jellyfin-harness.py",
-  "scenarioVersion": "tier1-scenarios-v1",
-  "capturedAt": "2026-12-18T21:41:56Z",
+  "scenarioVersion": "tier1-scenarios-v2",
+  "capturedAt": "2026-12-19T08:52:01Z",
   "redaction": {
    "rulesVersion": "tier1-redaction-v1",
    "rules": [
@@ -222,7 +222,7 @@
          "The secret field is required."
         ]
        },
-       "traceId": "00-90c2d1f85bb89ea3878aee6bbc04e514-1e0f85af2d932219-00"
+       "traceId": "00-f4a3cca7512d08c35973d103bfcc0b97-9e0ceaa597ef51c6-00"
       }
      }
     }
@@ -1156,7 +1156,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Username | LineNumber: 0 | BytePositionInLine: 12."
         ]
        },
-       "traceId": "00-45a5886ce57d152cba917f2a9f99bdf0-737c84ef177ad21d-00"
+       "traceId": "00-6e4478f3a6a9a4c9ab053b5b797e9bb4-2ee6242ef06b48e1-00"
       }
      }
     },
@@ -1581,6 +1581,1975 @@
        },
        "AccessToken": "<redacted>",
        "ServerId": "<redacted-id>"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "user_policy_flow",
+   "description": "P1-1 user creation, configuration, policy, password and forgot-password flows with admin/viewer/self ACL checks.",
+   "steps": [
+    {
+     "id": "p11-auth-admin",
+     "description": "Admin login for user policy workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p11-auth-viewer",
+     "description": "Viewer login for user policy workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "viewer",
+       "Pw": "tier1-viewer-password"
+      }
+     },
+     "capture": {
+      "viewer_token": "AccessToken"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "viewer"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "viewer",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "viewer",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p11-create-passwordless",
+     "description": "Admin creates a user with omitted Password",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "passwordless"
+      }
+     },
+     "capture": {
+      "passwordless_id": "Id"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "Name",
+       "equals": "passwordless"
+      },
+      {
+       "path": "HasPassword",
+       "equals": false
+      },
+      {
+       "path": "HasConfiguredPassword",
+       "equals": false
+      },
+      {
+       "path": "Configuration.HidePlayedInLatest",
+       "equals": true
+      },
+      {
+       "path": "Configuration.SubtitleLanguagePreference",
+       "equals": ""
+      },
+      {
+       "path": "Configuration.CastReceiverId",
+       "equals": "F007D354"
+      },
+      {
+       "path": "Policy.IsHidden",
+       "equals": true
+      },
+      {
+       "path": "Policy.IsDisabled",
+       "equals": false
+      },
+      {
+       "path": "Policy.SyncPlayAccess",
+       "equals": "CreateAndJoinGroups"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "passwordless",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": false,
+       "HasConfiguredPassword": false,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p11-create-short-password",
+     "description": "Admin creates a user with a two-character password",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "shortuser",
+       "Password": "ab"
+      }
+     },
+     "capture": {
+      "short_id": "Id"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "Name",
+       "equals": "shortuser"
+      },
+      {
+       "path": "HasPassword",
+       "equals": true
+      },
+      {
+       "path": "HasConfiguredPassword",
+       "equals": true
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "shortuser",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p11-create-forbidden-role",
+     "description": "Negative: non-admin POST /Users/New",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "blocked-user"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-config-admin",
+     "description": "Admin updates another user's full UserConfiguration via query userId",
+     "method": "POST",
+     "path": "/Users/Configuration?userId={{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "AudioLanguagePreference": "jpn",
+       "PlayDefaultAudioTrack": false,
+       "SubtitleLanguagePreference": "spa",
+       "DisplayMissingEpisodes": true,
+       "GroupedFolders": [
+        "00000000000000000000000000000001"
+       ],
+       "SubtitleMode": "Always",
+       "DisplayCollectionsView": true,
+       "EnableLocalPassword": true,
+       "OrderedViews": [
+        "00000000000000000000000000000002"
+       ],
+       "LatestItemsExcludes": [
+        "00000000000000000000000000000003"
+       ],
+       "MyMediaExcludes": [
+        "00000000000000000000000000000004"
+       ],
+       "HidePlayedInLatest": true,
+       "RememberAudioSelections": false,
+       "RememberSubtitleSelections": false,
+       "EnableNextEpisodeAutoPlay": false,
+       "CastReceiverId": "6F511C87"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-config-roundtrip",
+     "description": "Admin reads back the full persisted UserConfiguration",
+     "method": "GET",
+     "path": "/Users/{{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "Configuration.AudioLanguagePreference",
+       "equals": "jpn"
+      },
+      {
+       "path": "Configuration.PlayDefaultAudioTrack",
+       "equals": false
+      },
+      {
+       "path": "Configuration.SubtitleLanguagePreference",
+       "equals": "spa"
+      },
+      {
+       "path": "Configuration.DisplayMissingEpisodes",
+       "equals": true
+      },
+      {
+       "path": "Configuration.SubtitleMode",
+       "equals": "Always"
+      },
+      {
+       "path": "Configuration.DisplayCollectionsView",
+       "equals": true
+      },
+      {
+       "path": "Configuration.EnableLocalPassword",
+       "equals": true
+      },
+      {
+       "path": "Configuration.HidePlayedInLatest",
+       "equals": true
+      },
+      {
+       "path": "Configuration.RememberAudioSelections",
+       "equals": false
+      },
+      {
+       "path": "Configuration.RememberSubtitleSelections",
+       "equals": false
+      },
+      {
+       "path": "Configuration.EnableNextEpisodeAutoPlay",
+       "equals": false
+      },
+      {
+       "path": "Configuration.CastReceiverId",
+       "equals": "6F511C87"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "passwordless",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": false,
+       "HasConfiguredPassword": false,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "AudioLanguagePreference": "jpn",
+        "PlayDefaultAudioTrack": false,
+        "SubtitleLanguagePreference": "spa",
+        "DisplayMissingEpisodes": true,
+        "GroupedFolders": [
+         "00000000000000000000000000000001"
+        ],
+        "SubtitleMode": "Always",
+        "DisplayCollectionsView": true,
+        "EnableLocalPassword": true,
+        "OrderedViews": [
+         "00000000000000000000000000000002"
+        ],
+        "LatestItemsExcludes": [
+         "00000000000000000000000000000003"
+        ],
+        "MyMediaExcludes": [
+         "00000000000000000000000000000004"
+        ],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": false,
+        "RememberSubtitleSelections": false,
+        "EnableNextEpisodeAutoPlay": false,
+        "CastReceiverId": "6F511C87"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p11-config-self",
+     "description": "Viewer updates their own UserConfiguration",
+     "method": "POST",
+     "path": "/Users/Configuration",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "SubtitleMode": "OnlyForced"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-config-cross-user",
+     "description": "Negative: viewer updates another user's configuration",
+     "method": "POST",
+     "path": "/Users/Configuration?userId={{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "SubtitleMode": "Smart"
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "User configuration update not allowed"
+      }
+     ],
+     "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "User configuration update not allowed"
+     }
+    },
+    {
+     "id": "p11-legacy-update-admin",
+     "description": "Admin updates Name and Configuration via legacy POST /Users",
+     "method": "POST",
+     "path": "/Users?userId={{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "passwordless-renamed",
+       "Configuration": {
+        "AudioLanguagePreference": "jpn",
+        "PlayDefaultAudioTrack": false,
+        "SubtitleLanguagePreference": "spa",
+        "DisplayMissingEpisodes": true,
+        "GroupedFolders": [
+         "00000000000000000000000000000001"
+        ],
+        "SubtitleMode": "Smart",
+        "DisplayCollectionsView": true,
+        "EnableLocalPassword": true,
+        "OrderedViews": [
+         "00000000000000000000000000000002"
+        ],
+        "LatestItemsExcludes": [
+         "00000000000000000000000000000003"
+        ],
+        "MyMediaExcludes": [
+         "00000000000000000000000000000004"
+        ],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": false,
+        "RememberSubtitleSelections": false,
+        "EnableNextEpisodeAutoPlay": false,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+       }
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-legacy-roundtrip",
+     "description": "Admin reads back the renamed user and legacy Configuration update",
+     "method": "GET",
+     "path": "/Users/{{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "Name",
+       "equals": "passwordless-renamed"
+      },
+      {
+       "path": "Configuration.SubtitleMode",
+       "equals": "Smart"
+      },
+      {
+       "path": "Configuration.CastReceiverId",
+       "equals": "F007D354"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "passwordless-renamed",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": false,
+       "HasConfiguredPassword": false,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "AudioLanguagePreference": "jpn",
+        "PlayDefaultAudioTrack": false,
+        "SubtitleLanguagePreference": "spa",
+        "DisplayMissingEpisodes": true,
+        "GroupedFolders": [
+         "00000000000000000000000000000001"
+        ],
+        "SubtitleMode": "Smart",
+        "DisplayCollectionsView": true,
+        "EnableLocalPassword": true,
+        "OrderedViews": [
+         "00000000000000000000000000000002"
+        ],
+        "LatestItemsExcludes": [
+         "00000000000000000000000000000003"
+        ],
+        "MyMediaExcludes": [
+         "00000000000000000000000000000004"
+        ],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": false,
+        "RememberSubtitleSelections": false,
+        "EnableNextEpisodeAutoPlay": false,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p11-legacy-self",
+     "description": "Viewer updates own legacy UserDto with Configuration",
+     "method": "POST",
+     "path": "/Users",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "viewer",
+       "Configuration": {
+        "SubtitleMode": "Smart"
+       },
+       "Policy": {
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+       }
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-legacy-forbidden",
+     "description": "Negative: viewer updates another user via legacy POST /Users",
+     "method": "POST",
+     "path": "/Users?userId={{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "blocked",
+       "Configuration": {},
+       "Policy": {
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+       }
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "User update not allowed."
+      }
+     ],
+     "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "User update not allowed."
+     }
+    },
+    {
+     "id": "p11-policy-full-update",
+     "description": "Admin persists the full 43-field UserPolicy",
+     "method": "POST",
+     "path": "/Users/{{passwordless_id}}/Policy",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "IsAdministrator": false,
+       "IsHidden": false,
+       "EnableCollectionManagement": true,
+       "EnableSubtitleManagement": true,
+       "EnableLyricManagement": true,
+       "IsDisabled": false,
+       "MaxParentalRating": 7,
+       "BlockedTags": [
+        "blocked-tag"
+       ],
+       "AllowedTags": [
+        "allowed-tag"
+       ],
+       "EnableUserPreferenceAccess": true,
+       "AccessSchedules": [
+        {
+         "DayOfWeek": "Everyday",
+         "StartHour": 8,
+         "EndHour": 20
+        }
+       ],
+       "BlockUnratedItems": [
+        "Movie"
+       ],
+       "EnableRemoteControlOfOtherUsers": true,
+       "EnableSharedDeviceControl": false,
+       "EnableRemoteAccess": true,
+       "EnableLiveTvManagement": false,
+       "EnableLiveTvAccess": false,
+       "EnableMediaPlayback": true,
+       "EnableAudioPlaybackTranscoding": false,
+       "EnableVideoPlaybackTranscoding": false,
+       "EnablePlaybackRemuxing": false,
+       "ForceRemoteSourceTranscoding": true,
+       "EnableContentDeletion": true,
+       "EnableContentDeletionFromFolders": [
+        "folder-delete"
+       ],
+       "EnableContentDownloading": false,
+       "EnableSyncTranscoding": false,
+       "EnableMediaConversion": false,
+       "EnabledDevices": [
+        "device-allowed"
+       ],
+       "EnableAllDevices": false,
+       "EnabledChannels": [
+        "00000000000000000000000000000012"
+       ],
+       "EnableAllChannels": false,
+       "EnabledFolders": [
+        "00000000000000000000000000000011"
+       ],
+       "EnableAllFolders": false,
+       "InvalidLoginAttemptCount": 2,
+       "LoginAttemptsBeforeLockout": 5,
+       "MaxActiveSessions": 3,
+       "EnablePublicSharing": false,
+       "BlockedMediaFolders": [
+        "00000000000000000000000000000013"
+       ],
+       "BlockedChannels": [
+        "00000000000000000000000000000014"
+       ],
+       "RemoteClientBitrateLimit": 1234,
+       "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+       "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+       "SyncPlayAccess": "JoinGroups"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-policy-roundtrip",
+     "description": "Admin reads back the full persisted UserPolicy",
+     "method": "GET",
+     "path": "/Users/{{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "Policy.IsAdministrator",
+       "equals": false
+      },
+      {
+       "path": "Policy.IsHidden",
+       "equals": false
+      },
+      {
+       "path": "Policy.IsDisabled",
+       "equals": false
+      },
+      {
+       "path": "Policy.EnableCollectionManagement",
+       "equals": true
+      },
+      {
+       "path": "Policy.EnableSubtitleManagement",
+       "equals": true
+      },
+      {
+       "path": "Policy.MaxParentalRating",
+       "equals": 7
+      },
+      {
+       "path": "Policy.BlockedTags.0",
+       "equals": "blocked-tag"
+      },
+      {
+       "path": "Policy.AllowedTags.0",
+       "equals": "allowed-tag"
+      },
+      {
+       "path": "Policy.EnableUserPreferenceAccess",
+       "equals": true
+      },
+      {
+       "path": "Policy.AccessSchedules.0.DayOfWeek",
+       "equals": "Everyday"
+      },
+      {
+       "path": "Policy.AccessSchedules.0.StartHour",
+       "equals": 8
+      },
+      {
+       "path": "Policy.AccessSchedules.0.EndHour",
+       "equals": 20
+      },
+      {
+       "path": "Policy.BlockUnratedItems.0",
+       "equals": "Movie"
+      },
+      {
+       "path": "Policy.EnableRemoteControlOfOtherUsers",
+       "equals": true
+      },
+      {
+       "path": "Policy.EnableSharedDeviceControl",
+       "equals": false
+      },
+      {
+       "path": "Policy.EnableRemoteAccess",
+       "equals": true
+      },
+      {
+       "path": "Policy.EnableMediaPlayback",
+       "equals": true
+      },
+      {
+       "path": "Policy.EnableVideoPlaybackTranscoding",
+       "equals": false
+      },
+      {
+       "path": "Policy.ForceRemoteSourceTranscoding",
+       "equals": true
+      },
+      {
+       "path": "Policy.EnableContentDeletion",
+       "equals": true
+      },
+      {
+       "path": "Policy.EnableContentDownloading",
+       "equals": false
+      },
+      {
+       "path": "Policy.EnabledDevices.0",
+       "equals": "device-allowed"
+      },
+      {
+       "path": "Policy.EnableAllDevices",
+       "equals": false
+      },
+      {
+       "path": "Policy.EnableAllFolders",
+       "equals": false
+      },
+      {
+       "path": "Policy.InvalidLoginAttemptCount",
+       "equals": 2
+      },
+      {
+       "path": "Policy.LoginAttemptsBeforeLockout",
+       "equals": 5
+      },
+      {
+       "path": "Policy.MaxActiveSessions",
+       "equals": 3
+      },
+      {
+       "path": "Policy.EnablePublicSharing",
+       "equals": false
+      },
+      {
+       "path": "Policy.RemoteClientBitrateLimit",
+       "equals": 1234
+      },
+      {
+       "path": "Policy.SyncPlayAccess",
+       "equals": "JoinGroups"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "passwordless-renamed",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": false,
+       "HasConfiguredPassword": false,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "AudioLanguagePreference": "jpn",
+        "PlayDefaultAudioTrack": false,
+        "SubtitleLanguagePreference": "spa",
+        "DisplayMissingEpisodes": true,
+        "GroupedFolders": [
+         "00000000000000000000000000000001"
+        ],
+        "SubtitleMode": "Smart",
+        "DisplayCollectionsView": true,
+        "EnableLocalPassword": true,
+        "OrderedViews": [
+         "00000000000000000000000000000002"
+        ],
+        "LatestItemsExcludes": [
+         "00000000000000000000000000000003"
+        ],
+        "MyMediaExcludes": [
+         "00000000000000000000000000000004"
+        ],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": false,
+        "RememberSubtitleSelections": false,
+        "EnableNextEpisodeAutoPlay": false,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": false,
+        "EnableCollectionManagement": true,
+        "EnableSubtitleManagement": true,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "MaxParentalRating": 7,
+        "BlockedTags": [
+         "blocked-tag"
+        ],
+        "AllowedTags": [
+         "allowed-tag"
+        ],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [
+         {
+          "Id": 1,
+          "UserId": "<redacted-id>",
+          "DayOfWeek": "Everyday",
+          "StartHour": 8,
+          "EndHour": 20
+         }
+        ],
+        "BlockUnratedItems": [
+         "Movie"
+        ],
+        "EnableRemoteControlOfOtherUsers": true,
+        "EnableSharedDeviceControl": false,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": false,
+        "EnableLiveTvAccess": false,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": false,
+        "EnableVideoPlaybackTranscoding": false,
+        "EnablePlaybackRemuxing": false,
+        "ForceRemoteSourceTranscoding": true,
+        "EnableContentDeletion": true,
+        "EnableContentDeletionFromFolders": [
+         "folder-delete"
+        ],
+        "EnableContentDownloading": false,
+        "EnableSyncTranscoding": false,
+        "EnableMediaConversion": false,
+        "EnabledDevices": [
+         "device-allowed"
+        ],
+        "EnableAllDevices": false,
+        "EnabledChannels": [
+         "00000000000000000000000000000012"
+        ],
+        "EnableAllChannels": false,
+        "EnabledFolders": [
+         "00000000000000000000000000000011"
+        ],
+        "EnableAllFolders": false,
+        "InvalidLoginAttemptCount": 2,
+        "LoginAttemptsBeforeLockout": 5,
+        "MaxActiveSessions": 3,
+        "EnablePublicSharing": false,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 1234,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "JoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p11-policy-demote-last-admin",
+     "description": "Negative: demoting the only administrator",
+     "method": "POST",
+     "path": "/Users/{{admin_id}}/Policy",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "IsAdministrator": false,
+       "IsHidden": true,
+       "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+       "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "There must be at least one user in the system with administrative access."
+      }
+     ],
+     "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "There must be at least one user in the system with administrative access."
+     }
+    },
+    {
+     "id": "p11-policy-disable-admin",
+     "description": "Negative: disabling an administrator",
+     "method": "POST",
+     "path": "/Users/{{admin_id}}/Policy",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "IsAdministrator": true,
+       "IsDisabled": true,
+       "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+       "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Administrators cannot be disabled."
+      }
+     ],
+     "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Administrators cannot be disabled."
+     }
+    },
+    {
+     "id": "p11-policy-forbidden-role",
+     "description": "Negative: non-admin POST /Users/{id}/Policy",
+     "method": "POST",
+     "path": "/Users/{{passwordless_id}}/Policy",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "IsAdministrator": true,
+       "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+       "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-password-admin-other",
+     "description": "Admin changes another user's password without CurrentPw",
+     "method": "POST",
+     "path": "/Users/Password?userId={{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "NewPw": "renamedpass"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-password-wrong-current",
+     "description": "Negative: viewer changes password with wrong CurrentPw",
+     "method": "POST",
+     "path": "/Users/Password",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "CurrentPw": "wrong-password",
+       "NewPw": "ab"
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Invalid user or password entered."
+      }
+     ],
+     "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Invalid user or password entered."
+     }
+    },
+    {
+     "id": "p11-password-forbidden-cross",
+     "description": "Negative: viewer changes another user's password",
+     "method": "POST",
+     "path": "/Users/Password?userId={{passwordless_id}}",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "NewPw": "hijack"
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "User is not allowed to update the password."
+      }
+     ],
+     "response": {
+      "status": 403,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "User is not allowed to update the password."
+     }
+    },
+    {
+     "id": "p11-password-self-short",
+     "description": "Viewer changes own password to a two-character value",
+     "method": "POST",
+     "path": "/Users/Password",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "CurrentPw": "tier1-viewer-password",
+       "NewPw": "ab"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-auth-viewer-short",
+     "description": "Viewer logs in with the short rotated password",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "viewer",
+       "Pw": "ab"
+      }
+     },
+     "capture": {
+      "viewer_token": "AccessToken"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "viewer"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "viewer",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Smart",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "viewer",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p11-password-reset-flag",
+     "description": "Admin clears shortuser password with ResetPassword",
+     "method": "POST",
+     "path": "/Users/Password?userId={{short_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "ResetPassword": true
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p11-auth-short-passwordless",
+     "description": "shortuser authenticates with empty password after reset",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "shortuser",
+       "Pw": ""
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "shortuser"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "shortuser",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": false,
+        "HasConfiguredPassword": false,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "shortuser",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p11-forgot-password-existing",
+     "description": "Local forgot-password request for an existing user returns PinCode",
+     "method": "POST",
+     "path": "/Users/ForgotPassword",
+     "body": {
+      "type": "json",
+      "value": {
+       "EnteredUsername": "passwordless-renamed"
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Action",
+       "equals": "PinCode"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Action": "PinCode",
+       "PinFile": "/config/passwordreset8844317e-0c84-44cb-86cd-61481eb7561d.json",
+       "PinExpirationDate": "2000-01-01T00:00:00.0000000Z"
+      }
+     }
+    },
+    {
+     "id": "p11-forgot-password-unknown",
+     "description": "Forgot-password request for an unknown user returns InNetworkRequired",
+     "method": "POST",
+     "path": "/Users/ForgotPassword",
+     "body": {
+      "type": "json",
+      "value": {
+       "EnteredUsername": "ghost"
+      }
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Action",
+       "equals": "InNetworkRequired"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Action": "InNetworkRequired",
+       "PinFile": ""
+      }
+     }
+    },
+    {
+     "id": "p11-forgot-password-missing",
+     "description": "Negative: forgot-password missing EnteredUsername",
+     "method": "POST",
+     "path": "/Users/ForgotPassword",
+     "body": {
+      "type": "json",
+      "value": {}
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "$": [
+         "JSON deserialization for type 'Jellyfin.Api.Models.UserDtos.ForgotPasswordDto' was missing required properties, including the following: EnteredUsername"
+        ],
+        "forgotPasswordRequest": [
+         "The forgotPasswordRequest field is required."
+        ]
+       },
+       "traceId": "00-729dc470ef7fb2780d939d79b86fcb5d-4954243cc102a74f-00"
+      }
+     }
+    },
+    {
+     "id": "p11-pin-invalid",
+     "description": "Negative: unmatched forgot-password PIN",
+     "method": "POST",
+     "path": "/Users/ForgotPassword/Pin",
+     "body": {
+      "type": "json",
+      "value": {
+       "Pin": "00-00-00-00"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 404,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p11-pin-missing",
+     "description": "Negative: forgot-password PIN missing Pin",
+     "method": "POST",
+     "path": "/Users/ForgotPassword/Pin",
+     "body": {
+      "type": "json",
+      "value": {}
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "$": [
+         "JSON deserialization for type 'Jellyfin.Api.Models.UserDtos.ForgotPasswordPinDto' was missing required properties, including the following: Pin"
+        ],
+        "forgotPasswordPinRequest": [
+         "The forgotPasswordPinRequest field is required."
+        ]
+       },
+       "traceId": "00-7c75b9c90cfbcc3d04b20922015d3d43-8292fefa198e0fce-00"
       }
      }
     }

@@ -217,8 +217,8 @@ func TestTier1FixtureProvenanceAndBudget(t *testing.T) {
 		}
 	}
 	// Snapshot the fixture template count so accidental truncation is obvious.
-	if len(fixture.Scenarios) != 3 {
-		t.Fatalf("scenarios = %d, want 3", len(fixture.Scenarios))
+	if len(fixture.Scenarios) != 4 {
+		t.Fatalf("scenarios = %d, want 4", len(fixture.Scenarios))
 	}
 }
 
