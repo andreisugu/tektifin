@@ -58,6 +58,21 @@ func parseGUIDParam(raw string) (string, bool) {
 	return "", false
 }
 
+// isZeroGUID reports whether id is the normalized all-zero (Guid.Empty) form.
+// Jellyfin's LibraryManager rejects Guid.Empty lookups with an ArgumentException
+// (400 production body), while unknown non-empty GUIDs generally return null.
+func isZeroGUID(id string) bool {
+	if len(id) != 32 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		if id[i] != '0' {
+			return false
+		}
+	}
+	return true
+}
+
 func writePlaylistNotFound(w http.ResponseWriter) {
 	writeJSON(w, http.StatusNotFound, "Playlist not found")
 }
@@ -644,6 +659,11 @@ func (h *Handler) handlePlaylistItems(w http.ResponseWriter, r *http.Request, ra
 		normalized := make([]string, 0, len(ids))
 		for _, rawID := range ids {
 			if id, ok := parseGUIDParam(rawID); ok {
+				if isZeroGUID(id) {
+					// GetItemById(Guid.Empty) throws in Jellyfin's LibraryManager.
+					writeWireException(w, wireExceptionArgument)
+					return
+				}
 				normalized = append(normalized, id)
 			}
 		}

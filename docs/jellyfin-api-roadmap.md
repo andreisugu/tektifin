@@ -7,11 +7,11 @@
 ## 1. Planning baseline
 
 <!-- BEGIN GENERATED:roadmap-baseline -->
-The audit finds **103 implemented / 15 partial / 11 stub / 233 missing** across 362 official OpenAPI operations (**129 touched, 35.6%**). Of the **259 open operations** (partial + stub + missing), this roadmap schedules **130** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
+The audit finds **111 implemented / 12 partial / 11 stub / 228 missing** across 362 official OpenAPI operations (**134 touched, 37.0%**). Of the **251 open operations** (partial + stub + missing), this roadmap schedules **122** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
 
 | Bucket | Open operations | Missing | Partial | Stub |
 |---|---|---|---|---|
-| Phase 1 — Core client parity | 42 | 29 | 10 | 3 |
+| Phase 1 — Core client parity | 34 | 24 | 7 | 3 |
 | Phase 2 — Library/admin completeness | 54 | 47 | 4 | 3 |
 | Phase 3 — Remote control & long-tail | 13 | 13 | 0 | 0 |
 | Phase 4 — SyncPlay | 21 | 21 | 0 | 0 |
@@ -115,9 +115,9 @@ Each phase ends with: updated Tier 0 inventory, new Tier 1 captures for every ch
 | **P0-4** | Implement opt-in Tier 2 differential harness skeleton (rootful Podman runner, loopback ports, cleanup trap, ID redaction map, allowlist reason codes, report artifact) | `JELLYFIN_DIFF=1 make test-differential` runs on a host with rootful Podman; default CI stays offline; cleanup verified; anti-goal process check works | Test-host only; Tektifin under test stays within phase caps |
 | **P0-5** | Regenerate versus/roadmap docs from the compact inventory and add a doc consistency test/CI check | Docs cannot drift from checked-in status/inventory; historical parity banner links authoritative docs | 0 runtime |
 
-### Phase 1 — Core client parity (42 scheduled open operations)
+### Phase 1 — Core client parity (34 scheduled open operations)
 
-**Goal:** close all P1 partial/stub/missing operations plus the highest-value query/DTO/body debt for existing routes. Target after phase: **≥145 / 362 implemented** (103 after P1-1; 42 Phase 1 operations remain) and all remaining open route gaps correctly triaged.
+**Goal:** close all P1 partial/stub/missing operations plus the highest-value query/DTO/body debt for existing routes. Target after phase: **≥145 / 362 implemented** (111 after P1-2; 34 Phase 1 operations remain) and all remaining open route gaps correctly triaged.
 
 | ID | Scope (open ops) | Work and acceptance criteria | Frugality budget |
 |---|---|---|---|
@@ -194,7 +194,7 @@ These operations remain missing/stub/partial by design. For client compatibility
 <!-- BEGIN GENERATED:roadmap-ledger -->
 ## 6. Full disposition ledger by official tag (all 60 tags, 362 operations)
 
-Every operation is accounted for: implemented (103), Phase 1 (42), Phase 2 (54), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
+Every operation is accounted for: implemented (111), Phase 1 (34), Phase 2 (54), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
 
 | Tag | Total | Implemented | Open | Disposition of open operations |
 |---|---|---|---|---|
@@ -205,7 +205,7 @@ Every operation is accounted for: implemented (103), Phase 1 (42), Phase 2 (54),
 | Branding | 3 | 1 | 2 | Phase 2 2 |
 | Channels | 5 | 0 | 5 | Anti-goal 5 |
 | ClientLog | 1 | 0 | 1 | Phase 2 1 |
-| Collection | 3 | 2 | 1 | Phase 1 1 |
+| Collection | 3 | 3 | 0 | complete / no route gaps |
 | Configuration | 5 | 0 | 5 | Anti-goal 5 |
 | Dashboard | 2 | 0 | 2 | Anti-goal 2 |
 | Devices | 5 | 1 | 4 | Phase 1 4 |
@@ -232,7 +232,7 @@ Every operation is accounted for: implemented (103), Phase 1 (42), Phase 2 (54),
 | MusicGenres | 2 | 0 | 2 | Deferred music/books 2 |
 | Package | 6 | 0 | 6 | Anti-goal 6 |
 | Persons | 2 | 2 | 0 | complete / no route gaps |
-| Playlists | 11 | 4 | 7 | Phase 1 7 |
+| Playlists | 11 | 11 | 0 | complete / no route gaps |
 | Playstate | 9 | 6 | 3 | Phase 1 3 |
 | Plugins | 9 | 0 | 9 | Anti-goal 9 |
 | QuickConnect | 4 | 4 | 0 | complete / no route gaps |
@@ -276,4 +276,4 @@ Each phase promotion also requires a short live resource proof (steady RSS, peak
 
 ## 8. Reconciliation with historical parity docs
 
-`docs/jellyfin-parity.md` is the historical P0–P4 capability checklist last tallied for `tekt 1.6.2` ("44 of 46 items"). That tally measures checklist items, not Jellyfin operations: several items marked complete are satisfied by partial/stub routes (for example ThemeMedia/ThemeVideos, image variants, user policy subsets), and it does not enumerate the 233 missing OpenAPI operations. It is retained as history with a banner pointing here and to the versus audit; this roadmap and the versus audit are authoritative for route status, whereas the audit's status counts remain the single source of truth for progress.
+`docs/jellyfin-parity.md` is the historical P0–P4 capability checklist last tallied for `tekt 1.6.2` ("44 of 46 items"). That tally measures checklist items, not Jellyfin operations: several items marked complete are satisfied by partial/stub routes (for example ThemeMedia/ThemeVideos, image variants, user policy subsets), and it does not enumerate the 228 missing OpenAPI operations. It is retained as history with a banner pointing here and to the versus audit; this roadmap and the versus audit are authoritative for route status, whereas the audit's status counts remain the single source of truth for progress.

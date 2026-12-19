@@ -8,8 +8,8 @@
   "pinnedImageRef": "docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123",
   "engine": "podman-rootful",
   "harness": "scripts/jellyfin-harness.py",
-  "scenarioVersion": "tier1-scenarios-v2",
-  "capturedAt": "2026-12-19T08:52:01Z",
+  "scenarioVersion": "tier1-scenarios-v3",
+  "capturedAt": "2026-12-19T21:56:24Z",
   "redaction": {
    "rulesVersion": "tier1-redaction-v1",
    "rules": [
@@ -222,7 +222,7 @@
          "The secret field is required."
         ]
        },
-       "traceId": "00-f4a3cca7512d08c35973d103bfcc0b97-9e0ceaa597ef51c6-00"
+       "traceId": "00-f2790a264d9a824a16ed4206a7a8bb0f-ca70628b11cf5870-00"
       }
      }
     }
@@ -1156,7 +1156,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Username | LineNumber: 0 | BytePositionInLine: 12."
         ]
        },
-       "traceId": "00-6e4478f3a6a9a4c9ab053b5b797e9bb4-2ee6242ef06b48e1-00"
+       "traceId": "00-33992a3ffe2321d0b2204a595f17982b-26ed191c001fc35d-00"
       }
      }
     },
@@ -3441,7 +3441,7 @@
       "bodyKind": "json",
       "body": {
        "Action": "PinCode",
-       "PinFile": "/config/passwordreset8844317e-0c84-44cb-86cd-61481eb7561d.json",
+       "PinFile": "/config/passwordreset04e9e013-c03a-40ab-81a5-f0721a3741ba.json",
        "PinExpirationDate": "2000-01-01T00:00:00.0000000Z"
       }
      }
@@ -3500,7 +3500,7 @@
          "The forgotPasswordRequest field is required."
         ]
        },
-       "traceId": "00-729dc470ef7fb2780d939d79b86fcb5d-4954243cc102a74f-00"
+       "traceId": "00-d55c1694b5a6c4ea6f747003202f2ca9-1fcc8c9366ac69ef-00"
       }
      }
     },
@@ -3549,8 +3549,2457 @@
          "The forgotPasswordPinRequest field is required."
         ]
        },
-       "traceId": "00-7c75b9c90cfbcc3d04b20922015d3d43-8292fefa198e0fce-00"
+       "traceId": "00-a3dfce5fdf71c6a44606363adfe1e83a-302b949a2b810530-00"
       }
+     }
+    }
+   ]
+  },
+  {
+   "id": "playlist_collection_flow",
+   "description": "P1-2 playlist sharing/visibility/ACL, owner-only share mutations, collection lock/policy and item no-op flows.",
+   "steps": [
+    {
+     "id": "p12-auth-admin",
+     "description": "Admin login for playlist and collection workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-create-editor",
+     "description": "Admin creates dedicated playlist editor user",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "pleditor",
+       "Password": "tier1-editor-password"
+      }
+     },
+     "capture": {
+      "editor_id": "Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Name",
+       "equals": "pleditor"
+      },
+      {
+       "path": "HasPassword",
+       "equals": true
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "pleditor",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p12-create-viewer",
+     "description": "Admin creates dedicated read-only playlist viewer user",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "plviewer",
+       "Password": "tier1-viewer-password"
+      }
+     },
+     "capture": {
+      "viewer_id": "Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Name",
+       "equals": "plviewer"
+      },
+      {
+       "path": "HasPassword",
+       "equals": true
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "plviewer",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p12-create-outsider",
+     "description": "Admin creates dedicated outsider user",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "ploutsider",
+       "Password": "tier1-outsider-password"
+      }
+     },
+     "capture": {
+      "outsider_id": "Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Name",
+       "equals": "ploutsider"
+      },
+      {
+       "path": "HasPassword",
+       "equals": true
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "ploutsider",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p12-auth-editor",
+     "description": "Editor logs in for playlist workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "pleditor",
+       "Pw": "tier1-editor-password"
+      }
+     },
+     "capture": {
+      "editor_token": "AccessToken"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "pleditor"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "pleditor",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "pleditor",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-auth-viewer",
+     "description": "Viewer logs in for playlist workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "plviewer",
+       "Pw": "tier1-viewer-password"
+      }
+     },
+     "capture": {
+      "viewer_token": "AccessToken"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "plviewer"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "plviewer",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "plviewer",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-auth-outsider",
+     "description": "Outsider logs in for playlist workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "ploutsider",
+       "Pw": "tier1-outsider-password"
+      }
+     },
+     "capture": {
+      "outsider_token": "AccessToken"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "ploutsider"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "ploutsider",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "ploutsider",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-create-private",
+     "description": "Owner creates a private playlist shared with editor and read-only viewer",
+     "method": "POST",
+     "path": "/Playlists",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "P12 Shared List",
+       "Ids": [],
+       "Users": [
+        {
+         "UserId": "{{editor_id}}",
+         "CanEdit": true
+        },
+        {
+         "UserId": "{{viewer_id}}",
+         "CanEdit": false
+        }
+       ],
+       "IsPublic": false,
+       "MediaType": "Video"
+      }
+     },
+     "capture": {
+      "playlist_id": "Id"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Id": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-get-owner",
+     "description": "Owner reads private playlist DTO",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "OpenAccess",
+       "equals": false
+      },
+      {
+       "path": "Shares.0.CanEdit",
+       "equals": true
+      },
+      {
+       "path": "Shares.1.CanEdit",
+       "equals": false
+      },
+      {
+       "path": "ItemIds",
+       "equals": []
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "OpenAccess": false,
+       "Shares": [
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": true
+        },
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": false
+        }
+       ],
+       "ItemIds": []
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-get-editor",
+     "description": "CanEdit share reads private playlist DTO",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "OpenAccess",
+       "equals": false
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "OpenAccess": false,
+       "Shares": [
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": true
+        },
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": false
+        }
+       ],
+       "ItemIds": []
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-get-viewer",
+     "description": "Read-only share reads private playlist DTO",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "OpenAccess",
+       "equals": false
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "OpenAccess": false,
+       "Shares": [
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": true
+        },
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": false
+        }
+       ],
+       "ItemIds": []
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-get-outsider-private",
+     "description": "Negative: unshared outsider cannot see private playlist",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Playlist not found"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Playlist not found"
+     }
+    },
+    {
+     "id": "p12-playlist-get-missing",
+     "description": "Negative: missing playlist returns Playlist not found",
+     "method": "GET",
+     "path": "/Playlists/00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Playlist not found"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Playlist not found"
+     }
+    },
+    {
+     "id": "p12-playlist-get-malformed",
+     "description": "Negative: malformed playlist GUID returns validation ProblemDetails",
+     "method": "GET",
+     "path": "/Playlists/not-a-guid",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 400
+      }
+     ],
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "playlistId": [
+         "The value 'not-a-guid' is not valid."
+        ]
+       },
+       "traceId": "00-f788662a5b22da1ebea0471b0cf4bf79-18a67dbdd9fde036-00"
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-items-owner",
+     "description": "Owner lists empty playlist items",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Items",
+       "equals": []
+      },
+      {
+       "path": "TotalRecordCount",
+       "equals": 0
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [],
+       "TotalRecordCount": 0,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-items-editor",
+     "description": "Editor lists empty playlist items",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Items",
+       "equals": []
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [],
+       "TotalRecordCount": 0,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-items-viewer",
+     "description": "Viewer lists empty playlist items",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Items",
+       "equals": []
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [],
+       "TotalRecordCount": 0,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-items-outsider-private",
+     "description": "Negative: outsider cannot list private playlist items",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Playlist not found"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Playlist not found"
+     }
+    },
+    {
+     "id": "p12-playlist-items-malformed",
+     "description": "Negative: malformed playlist GUID on items returns validation ProblemDetails",
+     "method": "GET",
+     "path": "/Playlists/not-a-guid/Items",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 400
+      }
+     ],
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "playlistId": [
+         "The value 'not-a-guid' is not valid."
+        ]
+       },
+       "traceId": "00-75cab51ebc8379874fd24145597c5bcf-92e13f70e6abf0a8-00"
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-users-owner",
+     "description": "Owner lists playlist shares",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "0.CanEdit",
+       "equals": true
+      },
+      {
+       "path": "1.CanEdit",
+       "equals": false
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": true
+       },
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": false
+       }
+      ]
+     }
+    },
+    {
+     "id": "p12-playlist-users-editor",
+     "description": "Negative: shared editor cannot list playlist shares",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-users-viewer",
+     "description": "Negative: shared viewer cannot list playlist shares",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-users-outsider-private",
+     "description": "Negative: outsider cannot list private playlist shares",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Playlist not found"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Playlist not found"
+     }
+    },
+    {
+     "id": "p12-playlist-user-owner-branch",
+     "description": "Owner GET share returns owner's own CanEdit permission",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "CanEdit",
+       "equals": true
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "UserId": "<redacted-id>",
+       "CanEdit": true
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-user-editor-lookup-viewer",
+     "description": "CanEdit share reads another user's permission",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "CanEdit",
+       "equals": false
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "UserId": "<redacted-id>",
+       "CanEdit": false
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-user-viewer-self",
+     "description": "Read-only share reads own permission",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "CanEdit",
+       "equals": false
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "UserId": "<redacted-id>",
+       "CanEdit": false
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-user-viewer-other",
+     "description": "Negative: read-only share cannot read another user's permission",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users/{{editor_id}}",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-user-editor-lookup-owner",
+     "description": "Negative: owner is not listed as a share",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users/{{admin_id}}",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "User permissions not found"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "User permissions not found"
+     }
+    },
+    {
+     "id": "p12-playlist-update-viewer-forbidden",
+     "description": "Negative: read-only share cannot update playlist",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "Viewer Rename"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-update-editor-allowed",
+     "description": "CanEdit share updates playlist name",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "Editor Rename"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-update-owner-empty-object",
+     "description": "Owner update with empty object is a no-op",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {}
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-update-malformed",
+     "description": "Negative: malformed update body returns validation ProblemDetails",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "raw",
+      "value": "{\"Name\":"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 400
+      }
+     ],
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "updatePlaylistRequest": [
+         "The updatePlaylistRequest field is required."
+        ],
+        "$.Name": [
+         "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Name | LineNumber: 0 | BytePositionInLine: 8."
+        ]
+       },
+       "traceId": "00-57c960c07e975942b18c4d785103573f-64b777a7d20d269d-00"
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-make-public",
+     "description": "Owner makes playlist public",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "IsPublic": true
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-outsider-public-get",
+     "description": "Outsider views public playlist DTO",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "OpenAccess",
+       "equals": true
+      },
+      {
+       "path": "ItemIds",
+       "equals": []
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "OpenAccess": true,
+       "Shares": [
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": true
+        },
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": false
+        }
+       ],
+       "ItemIds": []
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-outsider-public-items",
+     "description": "Outsider lists public playlist items",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Items",
+       "equals": []
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [],
+       "TotalRecordCount": 0,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-outsider-public-users",
+     "description": "Negative: outsider still cannot list users of a public playlist",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-add-outsider-share",
+     "description": "Owner adds read-only outsider share on public playlist",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}/Users/{{outsider_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "CanEdit": false
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-add-share-nonowner",
+     "description": "Negative: non-owner share add is forbidden",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "CanEdit": true
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-update-viewer-share",
+     "description": "Owner promotes existing viewer share to CanEdit",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "CanEdit": true
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-editor-lookup-viewer-promoted",
+     "description": "Editor sees promoted viewer CanEdit permission",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "CanEdit",
+       "equals": true
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "UserId": "<redacted-id>",
+       "CanEdit": true
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-users-after-add",
+     "description": "Owner lists three shares after add/update",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": true
+       },
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": false
+       },
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "p12-playlist-delete-share-readonly",
+     "description": "Negative: read-only outsider cannot delete a share",
+     "method": "DELETE",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-delete-share-editor",
+     "description": "CanEdit editor delete is a no-op 204",
+     "method": "DELETE",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-delete-share-owner",
+     "description": "Owner delete is a no-op 204 and share persists",
+     "method": "DELETE",
+     "path": "/Playlists/{{playlist_id}}/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-users-after-delete-noop",
+     "description": "Shares remain after no-op delete",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Users",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": true
+       },
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": false
+       },
+       {
+        "UserId": "<redacted-id>",
+        "CanEdit": true
+       }
+      ]
+     }
+    },
+    {
+     "id": "p12-playlist-delete-missing-share",
+     "description": "Negative: deleting owner non-share returns User permissions not found",
+     "method": "DELETE",
+     "path": "/Playlists/{{playlist_id}}/Users/{{admin_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "User permissions not found"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "User permissions not found"
+     }
+    },
+    {
+     "id": "p12-playlist-delete-share-missing-playlist",
+     "description": "Negative: deleting share on missing playlist returns Playlist not found",
+     "method": "DELETE",
+     "path": "/Playlists/00000000000000000000000000000000/Users/{{viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Playlist not found"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Playlist not found"
+     }
+    },
+    {
+     "id": "p12-playlist-item-add-unknown-editor",
+     "description": "Editor adding Guid.Empty item id returns 400 text/plain",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}/Items?ids=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p12-playlist-item-add-missing-nonzero-editor",
+     "description": "Editor adding unknown non-empty item id to playlist is 204 no-op",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}/Items?ids=ffffffffffffffffffffffffffffffff",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-item-add-outsider-forbidden",
+     "description": "Negative: read-only share cannot add playlist items",
+     "method": "POST",
+     "path": "/Playlists/{{playlist_id}}/Items?ids=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-item-delete-outsider-forbidden",
+     "description": "Negative: read-only share cannot remove playlist items",
+     "method": "DELETE",
+     "path": "/Playlists/{{playlist_id}}/Items?entryIds=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-item-delete-unknown-editor",
+     "description": "Editor removes unknown entry id from playlist as no-op",
+     "method": "DELETE",
+     "path": "/Playlists/{{playlist_id}}/Items?entryIds=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{editor_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-playlist-after-unknown-item-add",
+     "description": "Playlist ItemIds stays empty after unknown item add",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "OpenAccess",
+       "equals": true
+      },
+      {
+       "path": "ItemIds",
+       "equals": []
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "OpenAccess": true,
+       "Shares": [
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": true
+        },
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": false
+        },
+        {
+         "UserId": "<redacted-id>",
+         "CanEdit": true
+        }
+       ],
+       "ItemIds": []
+      }
+     }
+    },
+    {
+     "id": "p12-playlist-items-after-unknown-add",
+     "description": "Playlist item listing stays empty after unknown item add",
+     "method": "GET",
+     "path": "/Playlists/{{playlist_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Items",
+       "equals": []
+      },
+      {
+       "path": "TotalRecordCount",
+       "equals": 0
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [],
+       "TotalRecordCount": 0,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p12-collection-viewer-denied",
+     "description": "Negative: non-manager cannot create collection",
+     "method": "POST",
+     "path": "/Collections?name=DeniedSet",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-create-locked",
+     "description": "Admin creates locked collection",
+     "method": "POST",
+     "path": "/Collections?name=Tier1+Set&isLocked=true",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "collection_id": "Id"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Id": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-collection-create-duplicate",
+     "description": "Duplicate collection name returns creation result",
+     "method": "POST",
+     "path": "/Collections?name=Tier1+Set&isLocked=true",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Id": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-collection-invalid-locked",
+     "description": "Negative: invalid isLocked returns validation ProblemDetails",
+     "method": "POST",
+     "path": "/Collections?name=BadLock&isLocked=yes",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 400
+      }
+     ],
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "isLocked": [
+         "The value 'yes' is not valid."
+        ]
+       },
+       "traceId": "00-9e74dccd8f13014a7aea8a3cdb714a8e-d0be88b5fa0c3ba7-00"
+      }
+     }
+    },
+    {
+     "id": "p12-collection-invalid-parent",
+     "description": "Negative: invalid parentId returns validation ProblemDetails",
+     "method": "POST",
+     "path": "/Collections?name=BadParent&parentId=not-a-guid",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 400
+      }
+     ],
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "parentId": [
+         "The value 'not-a-guid' is not valid."
+        ]
+       },
+       "traceId": "00-12bf0bfa5af9f94af7df6ce5fbf3bbce-75ddd998a067c690-00"
+      }
+     }
+    },
+    {
+     "id": "p12-collection-invalid-ids",
+     "description": "Negative: malformed collection item GUID returns 500 text/plain",
+     "method": "POST",
+     "path": "/Collections?name=BadIds&ids=not-a-guid",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 500,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p12-collection-unknown-item-id",
+     "description": "Negative: unknown collection item GUID returns 400 text/plain",
+     "method": "POST",
+     "path": "/Collections?name=UnknownItem&ids=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p12-collection-missing-name",
+     "description": "Negative: collection without name returns 500 text/plain",
+     "method": "POST",
+     "path": "/Collections",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 500,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p12-collection-viewer-items-denied",
+     "description": "Negative: non-manager cannot add collection items",
+     "method": "POST",
+     "path": "/Collections/{{collection_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-add-missing-ids",
+     "description": "Admin add with missing ids is a 204 no-op",
+     "method": "POST",
+     "path": "/Collections/{{collection_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-delete-missing-ids",
+     "description": "Admin delete with missing ids is a 204 no-op",
+     "method": "DELETE",
+     "path": "/Collections/{{collection_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-delete-unknown-id",
+     "description": "Admin delete of Guid.Empty item id returns 400 text/plain",
+     "method": "DELETE",
+     "path": "/Collections/{{collection_id}}/Items?ids=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p12-collection-delete-missing-nonzero-id",
+     "description": "Admin delete of unknown non-empty item id is 204 no-op",
+     "method": "DELETE",
+     "path": "/Collections/{{collection_id}}/Items?ids=ffffffffffffffffffffffffffffffff",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-add-unknown-id",
+     "description": "Negative: admin add of unknown item id returns 400 text/plain",
+     "method": "POST",
+     "path": "/Collections/{{collection_id}}/Items?ids=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p12-collection-add-unknown-collection",
+     "description": "Negative: unknown collection with missing ids returns 400 text/plain",
+     "method": "POST",
+     "path": "/Collections/ffffffffffffffffffffffffffffffff/Items",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p12-policy-enable-collections-viewer",
+     "description": "Admin grants viewer EnableCollectionManagement policy",
+     "method": "POST",
+     "path": "/Users/{{viewer_id}}/Policy",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "EnableCollectionManagement": true,
+       "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+       "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-viewer-create",
+     "description": "Viewer with collection policy creates collection",
+     "method": "POST",
+     "path": "/Collections?name=Viewer+Set",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "capture": {
+      "viewer_collection_id": "Id"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Id": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p12-collection-viewer-add-missing-ids",
+     "description": "Manager viewer add with missing ids is a 204 no-op",
+     "method": "POST",
+     "path": "/Collections/{{viewer_collection_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-outsider-add-denied",
+     "description": "Negative: outsider without policy cannot add collection items",
+     "method": "POST",
+     "path": "/Collections/{{viewer_collection_id}}/Items?ids=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-outsider-delete-denied",
+     "description": "Negative: outsider without policy cannot delete collection items",
+     "method": "DELETE",
+     "path": "/Collections/{{viewer_collection_id}}/Items?ids=00000000000000000000000000000000",
+     "headers": {
+      "X-Emby-Token": "{{outsider_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p12-collection-viewer-delete-missing-ids",
+     "description": "Manager viewer delete with missing ids is a 204 no-op",
+     "method": "DELETE",
+     "path": "/Collections/{{viewer_collection_id}}/Items",
+     "headers": {
+      "X-Emby-Token": "{{viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
      }
     }
    ]

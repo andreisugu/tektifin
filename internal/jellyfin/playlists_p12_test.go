@@ -386,6 +386,16 @@ func TestP12PlaylistItemMutationsUseShareACL(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("editor add item = %d body=%q", rec.Code, rec.Body.String())
 	}
+	// Guid.Empty lookups throw in Jellyfin's LibraryManager (400 text/plain);
+	// unknown non-empty GUIDs are filtered out and remain a 204 no-op.
+	rec = e.request(http.MethodPost, "/Playlists/"+plID+"/Items?ids=00000000000000000000000000000000", e.editorTok, "", "")
+	if rec.Code != http.StatusBadRequest || tier1MediaType(rec.Header().Get("Content-Type")) != "text/plain" {
+		t.Fatalf("editor add Guid.Empty item = %d ct=%q body=%q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	rec = e.request(http.MethodPost, "/Playlists/"+plID+"/Items?ids=ffffffffffffffffffffffffffffffff", e.editorTok, "", "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("editor add unknown non-empty item = %d body=%q", rec.Code, rec.Body.String())
+	}
 	rec = e.request(http.MethodPost, "/Playlists/"+plID+"/Items?ids="+e.m2, e.viewerTo, "", "")
 	if rec.Code != http.StatusForbidden || rec.Body.Len() != 0 {
 		t.Fatalf("read-only viewer add item = %d body=%q", rec.Code, rec.Body.String())
@@ -497,6 +507,24 @@ func TestP12CollectionsPolicyAndFields(t *testing.T) {
 	rec = e.request(http.MethodDelete, "/Collections/"+viewerCol.Id+"/Items", e.viewerTo, "", "")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("missing collection remove ids = %d body=%q", rec.Code, rec.Body.String())
+	}
+	// Guid.Empty lookups throw in Jellyfin's LibraryManager; unknown
+	// non-empty IDs are ignored by removal but rejected by addition.
+	rec = e.request(http.MethodDelete, "/Collections/"+viewerCol.Id+"/Items?ids=00000000000000000000000000000000", e.viewerTo, "", "")
+	if rec.Code != http.StatusBadRequest || tier1MediaType(rec.Header().Get("Content-Type")) != "text/plain" {
+		t.Fatalf("collection remove Guid.Empty id = %d ct=%q body=%q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	rec = e.request(http.MethodDelete, "/Collections/"+viewerCol.Id+"/Items?ids=ffffffffffffffffffffffffffffffff", e.viewerTo, "", "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("collection remove unknown non-empty id = %d body=%q", rec.Code, rec.Body.String())
+	}
+	rec = e.request(http.MethodPost, "/Collections/"+viewerCol.Id+"/Items?ids=ffffffffffffffffffffffffffffffff", e.viewerTo, "", "")
+	if rec.Code != http.StatusBadRequest || tier1MediaType(rec.Header().Get("Content-Type")) != "text/plain" {
+		t.Fatalf("collection add unknown non-empty id = %d ct=%q body=%q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	rec = e.request(http.MethodDelete, "/Collections/"+viewerCol.Id+"/Items?ids=not-a-guid", e.viewerTo, "", "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("collection remove unparseable id = %d body=%q", rec.Code, rec.Body.String())
 	}
 	rec = e.request(http.MethodPost, "/Collections/ffffffffffffffffffffffffffffffff/Items", e.adminTok, "", "")
 	if rec.Code != http.StatusBadRequest || tier1MediaType(rec.Header().Get("Content-Type")) != "text/plain" {

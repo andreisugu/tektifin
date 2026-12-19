@@ -327,8 +327,8 @@
    "path": "/Collections",
    "operationId": "CreateCollection",
    "tag": "Collection",
-   "status": "partial",
-   "note": "admin-only; accepts query/JSON Name/Ids (+Overview); ignores parentId/isLocked; returns {Id}"
+   "status": "implemented",
+   "note": "official query Name/Ids/parentId/isLocked with admin/EnableCollectionManagement ACL; lenient JSON fallback; persists isLocked; parentId validated while collections still live under Collections; missing Name or malformed ids 500 text/plain, Guid.Empty/unknown item 400 text/plain; returns {Id}"
   },
   {
    "method": "POST",
@@ -336,7 +336,7 @@
    "operationId": "AddToCollection",
    "tag": "Collection",
    "status": "implemented",
-   "note": ""
+   "note": "ids query with admin/EnableCollectionManagement ACL; missing ids is 204 no-op on existing collection; unknown collection, Guid.Empty or unknown item 400 text/plain; unparseable ids ignored"
   },
   {
    "method": "DELETE",
@@ -344,7 +344,7 @@
    "operationId": "RemoveFromCollection",
    "tag": "Collection",
    "status": "implemented",
-   "note": ""
+   "note": "ids query with admin/EnableCollectionManagement ACL; missing ids or unknown non-empty item 204 no-op; Guid.Empty 400 text/plain; unknown collection 400 text/plain; unparseable ids ignored"
   },
   {
    "method": "GET",
@@ -1615,8 +1615,8 @@
    "path": "/Playlists",
    "operationId": "CreatePlaylist",
    "tag": "Playlists",
-   "status": "partial",
-   "note": "accepts Name/Ids via query or JSON; ignores UserId/MediaType/Users/IsPublic"
+   "status": "implemented",
+   "note": "supports Name/Ids/UserId/MediaType/Users/IsPublic via query or JSON; JSON body-only defaults IsPublic true while query-only creates private; owner/admin ACL; lenient superset merges partial bodies; missing Name 400 ProblemDetails, neither body nor query Name 500 text/plain, unknown items 400 text/plain"
   },
   {
    "method": "GET",
@@ -1631,16 +1631,16 @@
    "path": "/Playlists/{playlistId}",
    "operationId": "GetPlaylist",
    "tag": "Playlists",
-   "status": "missing",
-   "note": "path exists for POST only; GET returns 404"
+   "status": "implemented",
+   "note": "PlaylistDto OpenAccess/Shares/ItemIds; visible to owner, shares, or OpenAccess; invisible private playlist 404 Playlist not found; malformed GUID 400 ProblemDetails"
   },
   {
    "method": "POST",
    "path": "/Playlists/{playlistId}",
    "operationId": "UpdatePlaylist",
    "tag": "Playlists",
-   "status": "partial",
-   "note": "updates Name/Overview only; ignores Ids/Users/IsPublic"
+   "status": "implemented",
+   "note": "owner or CanEdit share ACL; updates Name/Ids/Users/IsPublic and ignores Overview like official; empty JSON object 204 no-op; malformed or empty body 400 ProblemDetails; invisible private playlist 404 Playlist not found"
   },
   {
    "method": "GET",
@@ -1648,7 +1648,7 @@
    "operationId": "GetPlaylistItems",
    "tag": "Playlists",
    "status": "implemented",
-   "note": "adds PlaylistItemId; reads no official query params (paging/fields/images/userId ignored)"
+   "note": "adds PlaylistItemId; honors userId query; paging/fields/images ignored; invisible private playlists 404 Playlist not found"
   },
   {
    "method": "POST",
@@ -1656,7 +1656,7 @@
    "operationId": "AddItemToPlaylist",
    "tag": "Playlists",
    "status": "implemented",
-   "note": "accepts ids query; ignores userId query"
+   "note": "ids query with owner/CanEdit share ACL; Guid.Empty item id 400 text/plain, unknown non-empty items 204 no-op; honors userId query with admin restriction"
   },
   {
    "method": "DELETE",
@@ -1664,7 +1664,7 @@
    "operationId": "RemoveItemFromPlaylist",
    "tag": "Playlists",
    "status": "implemented",
-   "note": ""
+   "note": "entryIds query with owner/CanEdit share ACL; unknown entries 204 no-op"
   },
   {
    "method": "POST",
@@ -1679,32 +1679,32 @@
    "path": "/Playlists/{playlistId}/Users",
    "operationId": "GetPlaylistUsers",
    "tag": "Playlists",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "owner-only list of PlaylistUserPermissions; shared/non-owner 403 empty; invisible private playlist 404 Playlist not found"
   },
   {
    "method": "GET",
    "path": "/Playlists/{playlistId}/Users/{userId}",
    "operationId": "GetPlaylistUser",
    "tag": "Playlists",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "owner branch returns caller owner permissions; CanEdit shares inspect any share; read-only shares only self; missing share 404 User permissions not found"
   },
   {
    "method": "POST",
    "path": "/Playlists/{playlistId}/Users/{userId}",
    "operationId": "UpdatePlaylistUser",
    "tag": "Playlists",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "owner-only share add/update honoring CanEdit (default false); Tektifin leniently allows owner-add on private playlists where official 10.10.7 returns 500"
   },
   {
    "method": "DELETE",
    "path": "/Playlists/{playlistId}/Users/{userId}",
    "operationId": "RemoveUserFromPlaylist",
    "tag": "Playlists",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "validates visibility, editability, and target share; official 10.10.7 reference-equality bug makes it a 204 no-op leaving share intact; missing share 404 User permissions not found"
   },
   {
    "method": "GET",

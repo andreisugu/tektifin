@@ -132,15 +132,13 @@ func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, 
 			writeWireException(w, wireExceptionArgument)
 			return
 		}
+		// Jellyfin's comma-delimited GUID binder drops unparseable entries.
 		idsRaw := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
 		ids := make([]string, 0, len(idsRaw))
 		for _, raw := range idsRaw {
-			id, ok := parseGUIDParam(raw)
-			if !ok {
-				writeWireValidationProblem(w, "ids", fmt.Sprintf("The value '%s' is not valid.", raw))
-				return
+			if id, ok := parseGUIDParam(raw); ok {
+				ids = append(ids, id)
 			}
-			ids = append(ids, id)
 		}
 		if r.Method == http.MethodPost {
 			for _, id := range ids {
@@ -151,6 +149,12 @@ func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, 
 			}
 			_ = h.store.AddCollectionItems(colID, ids)
 		} else {
+			for _, id := range ids {
+				if isZeroGUID(id) {
+					writeWireException(w, wireExceptionArgument)
+					return
+				}
+			}
 			_ = h.store.RemoveCollectionItems(colID, ids)
 		}
 		w.WriteHeader(http.StatusNoContent)

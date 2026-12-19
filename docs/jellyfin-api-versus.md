@@ -11,20 +11,20 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 
 | Status | Operations | Share of 362 | Meaning |
 |---|---:|---:|---|
-| **implemented** | 103 | 28.5% | Method + path dispatched; primary flow works within direct-play scope. Query/DTO/body omissions are recorded in notes. |
-| **partial** | 15 | 4.1% | Route is dispatched, but a material operation, shape, or request-semantics gap exists. |
+| **implemented** | 111 | 30.7% | Method + path dispatched; primary flow works within direct-play scope. Query/DTO/body omissions are recorded in notes. |
+| **partial** | 12 | 3.3% | Route is dispatched, but a material operation, shape, or request-semantics gap exists. |
 | **stub** | 11 | 3.0% | Fixed empty/no-op response without real backing behavior. |
-| **missing** | 233 | 64.4% | Operation is absent, or a wrong branch/path collision intercepts it without implementing the operation. |
-| **Touched (implemented + partial + stub)** | **129** | **35.6%** | Anything that responds on the official operation's route/method. |
+| **missing** | 228 | 63.0% | Operation is absent, or a wrong branch/path collision intercepts it without implementing the operation. |
+| **Touched (implemented + partial + stub)** | **134** | **37.0%** | Anything that responds on the official operation's route/method. |
 
 **Headline findings**
 
 - The OpenAPI surface is **309 paths and 362 standard operations** (201 GET, 129 POST, 32 DELETE; 20 HEAD operations excluded). The real core controller surface has **396 non-HEAD route-method pairs**: **35 controller-only routes** plus **1 spec-only operation** (`GET /Tmdb/ClientConfiguration` from the bundled TMDb provider controller) relative to the spec.
-- **103 operations are implemented cleanly enough to count as `implemented`**, but **68 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
-- The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **55 / 153** official fields, `MediaStream` **26 / 63**, `MediaSourceInfo` **30 / 45**, `SessionInfoDto` **15 / 29**, and `UserPolicy` **43 / 43**.
+- **111 operations are implemented cleanly enough to count as `implemented`**, but **79 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
+- The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **56 / 153** official fields, `MediaStream` **26 / 63**, `MediaSourceInfo` **30 / 45**, `SessionInfoDto` **15 / 29**, and `UserPolicy` **43 / 43**.
 - Query-parameter debt is concentrated in a few high-fanout operations: `GET /Items` has **86** official query params, and the top 20 operations account for 895 of the 1,665 query params (53.8%), while the four direct-play stream routes expose **48–51** each. The stream handlers intentionally accept direct-play only.
-- **15 partial** and **11 stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **10** missing operations have an exact collision/shadowing explanation rather than a plain 404.
-- **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **259 non-implemented operations** (`15 partial + 11 stub + 233 missing`).
+- **12 partial** and **11 stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **9** missing operations have an exact collision/shadowing explanation rather than a plain 404.
+- **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **251 non-implemented operations** (`12 partial + 11 stub + 228 missing`).
 <!-- END GENERATED:versus-executive-summary -->
 
 ## 2. Baseline, provenance, and method
@@ -61,9 +61,9 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 <!-- BEGIN GENERATED:versus-method-table -->
 | Method | Operations | Implemented | Partial | Stub | Missing | Implemented % |
 |---|---|---|---|---|---|---|
-| GET | 201 | 62 | 9 | 8 | 122 | 30.8% |
-| POST | 129 | 34 | 4 | 2 | 89 | 26.4% |
-| DELETE | 32 | 7 | 2 | 1 | 22 | 21.9% |
+| GET | 201 | 65 | 9 | 8 | 119 | 32.3% |
+| POST | 129 | 38 | 1 | 2 | 88 | 29.5% |
+| DELETE | 32 | 8 | 2 | 1 | 21 | 25.0% |
 <!-- END GENERATED:versus-method-table -->
 
 ### 3.2 By tag (all 60 official tags)
@@ -78,7 +78,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | Session | 16 | 2 | 0 | 2 | 12 | 12.5% |
 | User | 14 | 14 | 0 | 0 | 0 | 100.0% |
 | ItemLookup | 11 | 4 | 0 | 0 | 7 | 36.4% |
-| Playlists | 11 | 4 | 2 | 0 | 5 | 36.4% |
+| Playlists | 11 | 11 | 0 | 0 | 0 | 100.0% |
 | Subtitle | 10 | 2 | 2 | 0 | 6 | 20.0% |
 | System | 10 | 4 | 1 | 0 | 5 | 40.0% |
 | UserLibrary | 10 | 7 | 0 | 1 | 2 | 70.0% |
@@ -105,7 +105,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | ApiKey | 3 | 0 | 0 | 0 | 3 | 0.0% |
 | Artists | 3 | 0 | 0 | 0 | 3 | 0.0% |
 | Branding | 3 | 1 | 0 | 2 | 0 | 33.3% |
-| Collection | 3 | 2 | 1 | 0 | 0 | 66.7% |
+| Collection | 3 | 3 | 0 | 0 | 0 | 100.0% |
 | ItemUpdate | 3 | 1 | 0 | 0 | 2 | 33.3% |
 | RemoteImage | 3 | 0 | 0 | 0 | 3 | 0.0% |
 | Audio | 2 | 2 | 0 | 0 | 0 | 100.0% |
@@ -134,11 +134,10 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 <!-- END GENERATED:versus-tag-table -->
 
 <!-- BEGIN GENERATED:versus-partial-table -->
-### 3.3 Partial operations (15)
+### 3.3 Partial operations (12)
 
 | Method | Path | Tag | Material gap |
 |---|---|---|---|
-| POST | `/Collections` | Collection | admin-only; accepts query/JSON Name/Ids (+Overview); ignores parentId/isLocked; returns {Id} |
 | GET | `/Devices` | Devices | derived from stored sessions; DeviceInfo missing CustomName/AccessToken/Capabilities/IconUrl |
 | GET | `/Items/Filters2` | Filter | returns QueryFiltersLegacy (string Genres + OfficialRatings/Years); official QueryFilters is NameGuidPair Genres + Tags; reads only parentId |
 | DELETE | `/Items/{itemId}` | Library | playlist/collection delete only; media items return 403 |
@@ -147,8 +146,6 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | DELETE | `/Items/{itemId}/Images/{imageType}/{imageIndex}` | Image | ignores imageIndex; deletes whole image type |
 | GET | `/Items/{itemId}/Images/{imageType}/{imageIndex}/{tag}/{format}/{maxWidth}/{maxHeight}/{percentPlayed}/{unplayedCount}` | Image | returns original bytes; ignores imageIndex/tag/format/resize/percent |
 | GET | `/Items/{itemId}/ThemeMedia` | Library | only ThemeSong rows queried; ThemeVideosResult/SoundtrackSongsResult empty; missing OwnerId; ignores userId/inherit/sort params |
-| POST | `/Playlists` | Playlists | accepts Name/Ids via query or JSON; ignores UserId/MediaType/Users/IsPublic |
-| POST | `/Playlists/{playlistId}` | Playlists | updates Name/Overview only; ignores Ids/Users/IsPublic |
 | GET | `/ScheduledTasks` | ScheduledTasks | one virtual scan task; TaskInfo missing CurrentProgressPercentage/LastExecutionResult, adds IsEnabled |
 | GET | `/System/Endpoint` | System | static IsLocal=false/IsInNetwork=true; does not reflect peer address |
 | GET | `/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}` | Subtitle | external sidecar subtitles only; serves/converts text to WebVTT; ignores 8 query params incl. start/end position |
@@ -182,7 +179,6 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | POST | `/Items/{itemId}/Images/{imageType}/{imageIndex}/Index` | shadowed by upload branch; never reorders/sets imageIndex |
 | POST | `/Library/VirtualFolders` | GET branch ignores method; returns folder list, does not add |
 | DELETE | `/Library/VirtualFolders` | GET branch ignores method; returns folder list, does not remove |
-| GET | `/Playlists/{playlistId}` | path exists for POST only; GET returns 404 |
 | GET | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
 | POST | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
 | DELETE | `/UserImage` | official path absent; custom /Users/{userId}/Images/* handlers exist |
@@ -193,7 +189,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 <!-- BEGIN GENERATED:versus-interpretive-cautions -->
 ### 3.6 Interpretive cautions
 
-- 68 of the 103 implemented operations have notes; only 35 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
+- 79 of the 111 implemented operations have notes; only 32 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
 - Some operations are deliberately limited by the **zero-transcode anti-goal** (`/Videos/.../stream*`, `/Audio/.../stream*`, trickplay generation, direct-play only). They count as implemented because the route and direct-play flow work; their ignored transcode/resize/start-position parameters are called out in notes and in [§4.7](#47-streaming-subtitles-themes-and-images).
 - The official code has controller-only routes that real clients do call (for example `/Users/{userId}/Items/{itemId}/UserData` and `/Users/{userId}/Items/{itemId}/Rating`). Tektifin's support for those aliases varies even where the OpenAPI path is present or absent; [Appendix B](#appendix-b-controller-only-routes-35) prevents the OpenAPI-only view from hiding that.
 <!-- END GENERATED:versus-interpretive-cautions -->
@@ -255,7 +251,7 @@ Tier 1 replay now passes the entire negative auth/error matrix with those nine d
 ### 4.4 Query parameters
 
 <!-- BEGIN GENERATED:versus-query-stats -->
-There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 129 touched operations, **82 operations carry 662 query params**; the **105 unimplemented operations carry 1,003 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
+There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 134 touched operations, **82 operations carry 662 query params**; the **105 unimplemented operations carry 1,003 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
 <!-- END GENERATED:versus-query-stats -->
 
 **Top 20 query surfaces:**
@@ -297,7 +293,7 @@ There are **187** query-bearing operations with **1,665** total query parameters
 ### 4.5 Request bodies
 
 <!-- BEGIN GENERATED:versus-body-stats -->
-There are **78 request-body-bearing operations**, all `POST`; **25** of those are touched (21 implemented, 3 partial, 1 stub) and **53** are missing. The table below covers every touched body-bearing operation.
+There are **78 request-body-bearing operations**, all `POST`; **26** of those are touched (24 implemented, 1 partial, 1 stub) and **52** are missing. The table below covers every touched body-bearing operation.
 <!-- END GENERATED:versus-body-stats -->
 
 | Operation | Official request schema | Tektifin request handling / gap |
@@ -342,7 +338,7 @@ The primary DTO diff below is generated from `dto_gaps.json`, which compares JSO
 <!-- BEGIN GENERATED:versus-dto-table -->
 | Tektifin type → official schema | fields ours / official | missing / extra | Field-level gap |
 |---|---|---|---|
-| BaseItemDto | 55 / 153 | 98 / 0 | missing: AirDays, AirTime, AirsAfterSeasonNumber, AirsBeforeEpisodeNumber, AirsBeforeSeasonNumber, Album, AlbumArtist, AlbumArtists, AlbumCount, AlbumId, AlbumPrimaryImageTag, Altitude, Aperture, ArtistCount, ArtistItems, Artists, AspectRatio, Audio, CameraMake, CameraModel, ChannelId, ChannelName, ChannelNumber, ChannelPrimaryImageTag, ChannelType, CompletionPercentage, CriticRating, CumulativeRunTimeTicks, CurrentProgram, CustomRating, DateLastMediaAdded, DisplayOrder, DisplayPreferencesId, EnableMediaSourceDisplay, EndDate, EpisodeCount, EpisodeTitle, ExposureTime, ExternalUrls, FocalLength, ForcedSortName, HasLyrics, Height, ImageOrientation, IsHD, IsKids, IsLive, IsMovie, IsNews, IsPlaceHolder, IsPremiere, IsRepeat, IsSeries, IsSports, IsoSpeedRating, IsoType, Latitude, LocalTrailerCount, LockData, LockedFields, Longitude, MediaSourceCount, MovieCount, MusicVideoCount, NormalizationGain, Number, ParentArtImageTag, ParentArtItemId, ParentLogoImageTag, ParentLogoItemId, ParentPrimaryImageItemId, ParentPrimaryImageTag, ParentThumbImageTag, ParentThumbItemId, PartCount, PlayAccess, PreferredMetadataCountryCode, PreferredMetadataLanguage, PrimaryImageAspectRatio, ProductionLocations, ProgramCount, ProgramId, RemoteTrailers, ScreenshotImageTags, SeriesCount, SeriesStudio, SeriesThumbImageTag, SeriesTimerId, ShutterSpeed, Software, SongCount, SourceType, SpecialFeatureCount, StartDate, TimerId, TrailerCount, Video3DFormat, Width |
+| BaseItemDto | 56 / 153 | 97 / 0 | missing: AirDays, AirTime, AirsAfterSeasonNumber, AirsBeforeEpisodeNumber, AirsBeforeSeasonNumber, Album, AlbumArtist, AlbumArtists, AlbumCount, AlbumId, AlbumPrimaryImageTag, Altitude, Aperture, ArtistCount, ArtistItems, Artists, AspectRatio, Audio, CameraMake, CameraModel, ChannelId, ChannelName, ChannelNumber, ChannelPrimaryImageTag, ChannelType, CompletionPercentage, CriticRating, CumulativeRunTimeTicks, CurrentProgram, CustomRating, DateLastMediaAdded, DisplayOrder, DisplayPreferencesId, EnableMediaSourceDisplay, EndDate, EpisodeCount, EpisodeTitle, ExposureTime, ExternalUrls, FocalLength, ForcedSortName, HasLyrics, Height, ImageOrientation, IsHD, IsKids, IsLive, IsMovie, IsNews, IsPlaceHolder, IsPremiere, IsRepeat, IsSeries, IsSports, IsoSpeedRating, IsoType, Latitude, LocalTrailerCount, LockedFields, Longitude, MediaSourceCount, MovieCount, MusicVideoCount, NormalizationGain, Number, ParentArtImageTag, ParentArtItemId, ParentLogoImageTag, ParentLogoItemId, ParentPrimaryImageItemId, ParentPrimaryImageTag, ParentThumbImageTag, ParentThumbItemId, PartCount, PlayAccess, PreferredMetadataCountryCode, PreferredMetadataLanguage, PrimaryImageAspectRatio, ProductionLocations, ProgramCount, ProgramId, RemoteTrailers, ScreenshotImageTags, SeriesCount, SeriesStudio, SeriesThumbImageTag, SeriesTimerId, ShutterSpeed, Software, SongCount, SourceType, SpecialFeatureCount, StartDate, TimerId, TrailerCount, Video3DFormat, Width |
 | UserDto | 12 / 14 | 2 / 0 | missing: PrimaryImageAspectRatio, ServerName |
 | UserConfiguration | 16 / 16 | 0 / 0 | matches |
 | UserPolicy | 43 / 43 | 0 / 0 | matches |
@@ -547,13 +543,13 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 |---|---|---|---|---|
 | POST | `/ClientLog/Document` | missing | B:text/plain | — |
 
-### Collection — 3 operations (2 implemented, 1 partial, 0 stub, 0 missing)
+### Collection — 3 operations (3 implemented, 0 partial, 0 stub, 0 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| POST | `/Collections` | partial | Q4 | admin-only; accepts query/JSON Name/Ids (+Overview); ignores parentId/isLocked; returns {Id} |
-| DELETE | `/Collections/{collectionId}/Items` | implemented | Q1 | — |
-| POST | `/Collections/{collectionId}/Items` | implemented | Q1 | — |
+| POST | `/Collections` | implemented | Q4 | official query Name/Ids/parentId/isLocked with admin/EnableCollectionManagement ACL; lenient JSON fallback; persists isLocked; parentId validated while collections still live under Collections; missing Name or malformed ids 500 text/plain, Guid.Empty/unknown item 400 text/plain; returns {Id} |
+| DELETE | `/Collections/{collectionId}/Items` | implemented | Q1 | ids query with admin/EnableCollectionManagement ACL; missing ids or unknown non-empty item 204 no-op; Guid.Empty 400 text/plain; unknown collection 400 text/plain; unparseable ids ignored |
+| POST | `/Collections/{collectionId}/Items` | implemented | Q1 | ids query with admin/EnableCollectionManagement ACL; missing ids is 204 no-op on existing collection; unknown collection, Guid.Empty or unknown item 400 text/plain; unparseable ids ignored |
 
 ### Configuration — 5 operations (0 implemented, 0 partial, 0 stub, 5 missing)
 
@@ -873,21 +869,21 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | GET | `/Persons` | implemented | Q13 | returns QueryResult of synthetic Person DTOs; reads searchTerm/limit only of 13 query params |
 | GET | `/Persons/{name}` | implemented | Q1 | — |
 
-### Playlists — 11 operations (4 implemented, 2 partial, 0 stub, 5 missing)
+### Playlists — 11 operations (11 implemented, 0 partial, 0 stub, 0 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| POST | `/Playlists` | partial | Q4 · B:CreatePlaylistDto | accepts Name/Ids via query or JSON; ignores UserId/MediaType/Users/IsPublic |
-| GET | `/Playlists/{playlistId}` | missing | — | path exists for POST only; GET returns 404 |
-| POST | `/Playlists/{playlistId}` | partial | B:UpdatePlaylistDto | updates Name/Overview only; ignores Ids/Users/IsPublic |
-| DELETE | `/Playlists/{playlistId}/Items` | implemented | Q1 | — |
-| GET | `/Playlists/{playlistId}/Items` | implemented | Q8 | adds PlaylistItemId; reads no official query params (paging/fields/images/userId ignored) |
-| POST | `/Playlists/{playlistId}/Items` | implemented | Q2 | accepts ids query; ignores userId query |
+| POST | `/Playlists` | implemented | Q4 · B:CreatePlaylistDto | supports Name/Ids/UserId/MediaType/Users/IsPublic via query or JSON; JSON body-only defaults IsPublic true while query-only creates private; owner/admin ACL; lenient superset merges partial bodies; missing Name 400 ProblemDetails, neither body nor query Name 500 text/plain, unknown items 400 text/plain |
+| GET | `/Playlists/{playlistId}` | implemented | — | PlaylistDto OpenAccess/Shares/ItemIds; visible to owner, shares, or OpenAccess; invisible private playlist 404 Playlist not found; malformed GUID 400 ProblemDetails |
+| POST | `/Playlists/{playlistId}` | implemented | B:UpdatePlaylistDto | owner or CanEdit share ACL; updates Name/Ids/Users/IsPublic and ignores Overview like official; empty JSON object 204 no-op; malformed or empty body 400 ProblemDetails; invisible private playlist 404 Playlist not found |
+| DELETE | `/Playlists/{playlistId}/Items` | implemented | Q1 | entryIds query with owner/CanEdit share ACL; unknown entries 204 no-op |
+| GET | `/Playlists/{playlistId}/Items` | implemented | Q8 | adds PlaylistItemId; honors userId query; paging/fields/images ignored; invisible private playlists 404 Playlist not found |
+| POST | `/Playlists/{playlistId}/Items` | implemented | Q2 | ids query with owner/CanEdit share ACL; Guid.Empty item id 400 text/plain, unknown non-empty items 204 no-op; honors userId query with admin restriction |
 | POST | `/Playlists/{playlistId}/Items/{itemId}/Move/{newIndex}` | implemented | — | — |
-| GET | `/Playlists/{playlistId}/Users` | missing | — | — |
-| DELETE | `/Playlists/{playlistId}/Users/{userId}` | missing | — | — |
-| GET | `/Playlists/{playlistId}/Users/{userId}` | missing | — | — |
-| POST | `/Playlists/{playlistId}/Users/{userId}` | missing | B:UpdatePlaylistUserDto | — |
+| GET | `/Playlists/{playlistId}/Users` | implemented | — | owner-only list of PlaylistUserPermissions; shared/non-owner 403 empty; invisible private playlist 404 Playlist not found |
+| DELETE | `/Playlists/{playlistId}/Users/{userId}` | implemented | — | validates visibility, editability, and target share; official 10.10.7 reference-equality bug makes it a 204 no-op leaving share intact; missing share 404 User permissions not found |
+| GET | `/Playlists/{playlistId}/Users/{userId}` | implemented | — | owner branch returns caller owner permissions; CanEdit shares inspect any share; read-only shares only self; missing share 404 User permissions not found |
+| POST | `/Playlists/{playlistId}/Users/{userId}` | implemented | B:UpdatePlaylistUserDto | owner-only share add/update honoring CanEdit (default false); Tektifin leniently allows owner-add on private playlists where official 10.10.7 returns 500 |
 
 ### Playstate — 9 operations (6 implemented, 0 partial, 0 stub, 3 missing)
 
