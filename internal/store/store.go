@@ -554,6 +554,10 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 		{"users", "hide_played_in_latest", "INTEGER NOT NULL DEFAULT 0"},
 		{"users", "enable_remote_access", "INTEGER NOT NULL DEFAULT 1"},
 		{"users", "access_schedules_json", "TEXT NOT NULL DEFAULT '[]'"},
+		{"users", "is_hidden", "INTEGER NOT NULL DEFAULT 0"},
+		{"users", "is_disabled", "INTEGER NOT NULL DEFAULT 0"},
+		{"users", "config_json", "TEXT NOT NULL DEFAULT '{}'"},
+		{"users", "policy_json", "TEXT NOT NULL DEFAULT '{}'"},
 		{"user_data", "hide_from_resume", "INTEGER NOT NULL DEFAULT 0"},
 	}
 	for _, a := range alters {

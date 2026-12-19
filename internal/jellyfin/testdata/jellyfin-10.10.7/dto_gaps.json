@@ -124,37 +124,18 @@
   {
    "goType": "UserConfiguration",
    "schema": "UserConfiguration",
-   "oursFields": 15,
+   "oursFields": 16,
    "officialFields": 16,
-   "missing": [
-    "CastReceiverId"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },
   {
    "goType": "UserPolicy",
    "schema": "UserPolicy",
-   "oursFields": 27,
+   "oursFields": 43,
    "officialFields": 43,
-   "missing": [
-    "AccessSchedules",
-    "AllowedTags",
-    "BlockUnratedItems",
-    "BlockedChannels",
-    "BlockedMediaFolders",
-    "BlockedTags",
-    "EnableCollectionManagement",
-    "EnableContentDeletionFromFolders",
-    "EnableLyricManagement",
-    "EnablePublicSharing",
-    "EnableSubtitleManagement",
-    "ForceRemoteSourceTranscoding",
-    "InvalidLoginAttemptCount",
-    "LoginAttemptsBeforeLockout",
-    "MaxActiveSessions",
-    "RemoteClientBitrateLimit"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },

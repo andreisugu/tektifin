@@ -39,6 +39,10 @@ type User struct {
 	HidePlayedInLatest bool             `json:"hide_played_in_latest"`
 	EnableRemoteAccess bool             `json:"enable_remote_access"`
 	AccessSchedules    []AccessSchedule `json:"access_schedules"`
+	IsHidden           bool             `json:"is_hidden"`
+	IsDisabled         bool             `json:"is_disabled"`
+	Config             UserConfigExtras `json:"-"`
+	Policy             UserPolicyExtras `json:"-"`
 	CreatedAt          int64            `json:"created_at"`
 	LastLoginAt        int64            `json:"last_login_at"`
 	LastActivityAt     int64            `json:"last_activity_at"`
@@ -73,33 +77,45 @@ func (s *Store) CreateUser(username, password string, isAdmin bool, streamMode s
 	default:
 		return nil, fmt.Errorf("invalid stream_mode %q", streamMode)
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
+	hash := ""
+	if password != "" {
+		rawHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		if err != nil {
+			return nil, fmt.Errorf("hash password: %w", err)
+		}
+		hash = string(rawHash)
 	}
 	now := nowUnix()
 	u := &User{
 		ID:                 NewRandomID(),
 		Username:           username,
-		PasswordHash:       string(hash),
+		PasswordHash:       hash,
 		IsAdmin:            isAdmin,
 		StreamMode:         streamMode,
-		SubtitleLang:       "eng",
 		SubtitleMode:       "Default",
 		EnabledLibraries:   []string{},
 		OrderedViews:       []string{},
 		MyMediaExcludes:    []string{},
+		HidePlayedInLatest: true,
 		EnableRemoteAccess: true,
 		AccessSchedules:    []AccessSchedule{},
+		IsHidden:           true,
+		IsDisabled:         false,
+		Config:             DefaultUserConfigExtras(),
+		Policy:             DefaultUserPolicyExtras(),
 		CreatedAt:          now,
 	}
+	configJSON, _ := json.Marshal(u.Config)
+	policyJSON, _ := json.Marshal(u.Policy)
 	adminInt := 0
 	if isAdmin {
 		adminInt = 1
 	}
-	_, err = s.db.Exec(
-		`INSERT INTO users(id, username, password_hash, is_admin, stream_mode, created_at) VALUES(?, ?, ?, ?, ?, ?)`,
-		u.ID, u.Username, u.PasswordHash, adminInt, u.StreamMode, u.CreatedAt,
+	_, err := s.db.Exec(
+		`INSERT INTO users(id, username, password_hash, is_admin, stream_mode, is_hidden, is_disabled, config_json, policy_json, created_at)
+		 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.ID, u.Username, u.PasswordHash, adminInt, u.StreamMode, boolInt(u.IsHidden), boolInt(u.IsDisabled),
+		string(configJSON), string(policyJSON), u.CreatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("insert user %q: %w", username, err)
@@ -116,7 +132,11 @@ func (s *Store) AuthenticateUser(username, password string) (*User, error) {
 		}
 		return nil, err
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)); err != nil {
+	if u.PasswordHash == "" {
+		if password != "" {
+			return nil, ErrAuthFailed
+		}
+	} else if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)); err != nil {
 		return nil, ErrAuthFailed
 	}
 	now := nowUnix()
@@ -128,32 +148,37 @@ func (s *Store) AuthenticateUser(username, password string) (*User, error) {
 
 // ChangeOwnPassword verifies currentPw (unless skipCurrentCheck is true for admins) and updates password.
 func (s *Store) ChangeOwnPassword(userID, currentPw, newPw string, skipCurrentCheck bool) error {
-	if len(newPw) < 4 {
-		return fmt.Errorf("password must be at least 4 characters")
-	}
 	u, err := s.GetUserByID(userID)
 	if err != nil {
 		return err
 	}
 	if !skipCurrentCheck {
-		if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(currentPw)); err != nil {
+		if u.PasswordHash == "" {
+			if currentPw != "" {
+				return ErrAuthFailed
+			}
+		} else if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(currentPw)); err != nil {
 			return ErrAuthFailed
 		}
+	}
+	if u.IsAdmin && strings.TrimSpace(newPw) == "" {
+		return fmt.Errorf("admin user passwords must not be empty")
 	}
 	return s.UpdateUserPassword(u.ID, newPw)
 }
 
-const selectUserCols = `id, username, password_hash, is_admin, stream_mode, audio_lang, subtitle_lang, subtitle_mode, lan_redirect, anilist_token, enabled_libraries_json, max_parental_rating, avatar_tag, ordered_views_json, my_media_excludes_json, hide_played_in_latest, created_at, last_login_at, last_activity_at, enable_remote_access, access_schedules_json`
+const selectUserCols = `id, username, password_hash, is_admin, stream_mode, audio_lang, subtitle_lang, subtitle_mode, lan_redirect, anilist_token, enabled_libraries_json, max_parental_rating, avatar_tag, ordered_views_json, my_media_excludes_json, hide_played_in_latest, created_at, last_login_at, last_activity_at, enable_remote_access, access_schedules_json, is_hidden, is_disabled, config_json, policy_json`
 
 func scanUser(r rowScanner) (*User, error) {
 	var u User
-	var adminInt, lanInt, hidePlayedInt, remoteInt int
-	var enLibsJSON, ordViewsJSON, excJSON, schedJSON string
+	var adminInt, lanInt, hidePlayedInt, remoteInt, hiddenInt, disabledInt int
+	var enLibsJSON, ordViewsJSON, excJSON, schedJSON, configJSON, policyJSON string
 	if err := r.Scan(
 		&u.ID, &u.Username, &u.PasswordHash, &adminInt, &u.StreamMode,
 		&u.AudioLang, &u.SubtitleLang, &u.SubtitleMode, &lanInt, &u.AniListToken,
 		&enLibsJSON, &u.MaxParentalRating, &u.AvatarTag, &ordViewsJSON, &excJSON, &hidePlayedInt,
-		&u.CreatedAt, &u.LastLoginAt, &u.LastActivityAt, &remoteInt, &schedJSON,
+		&u.CreatedAt, &u.LastLoginAt, &u.LastActivityAt, &remoteInt, &schedJSON, &hiddenInt, &disabledInt,
+		&configJSON, &policyJSON,
 	); err != nil {
 		return nil, err
 	}
@@ -161,6 +186,8 @@ func scanUser(r rowScanner) (*User, error) {
 	u.LANRedirect = lanInt != 0
 	u.HidePlayedInLatest = hidePlayedInt != 0
 	u.EnableRemoteAccess = remoteInt != 0
+	u.IsHidden = hiddenInt != 0
+	u.IsDisabled = disabledInt != 0
 	u.AccessSchedules = []AccessSchedule{}
 	if schedJSON != "" {
 		_ = json.Unmarshal([]byte(schedJSON), &u.AccessSchedules)
@@ -168,6 +195,7 @@ func scanUser(r rowScanner) (*User, error) {
 	if u.AccessSchedules == nil {
 		u.AccessSchedules = []AccessSchedule{}
 	}
+	decodeUserExtras(&u, configJSON, policyJSON)
 	u.AniListLinked = strings.TrimSpace(u.AniListToken) != ""
 	if u.SubtitleMode == "" {
 		u.SubtitleMode = "Default"
@@ -227,11 +255,15 @@ func (s *Store) ListUsers() ([]User, error) {
 // UpdateUserPassword replaces a user's bcrypt password hash.
 func (s *Store) UpdateUserPassword(userID, newPassword string) error {
 	userID = NormalizeID(userID)
-	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
-	if err != nil {
-		return err
+	hash := ""
+	if newPassword != "" {
+		rawHash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+		if err != nil {
+			return err
+		}
+		hash = string(rawHash)
 	}
-	res, err := s.db.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, string(hash), userID)
+	res, err := s.db.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID)
 	if err != nil {
 		return err
 	}
@@ -406,13 +438,14 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 	}
 	var sess Session
 	var u User
-	var apiInt, adminInt, lanInt, hidePlayedInt, remoteInt int
-	var enLibsJSON, ordViewsJSON, excJSON, schedJSON string
+	var apiInt, adminInt, lanInt, hidePlayedInt, remoteInt, hiddenInt, disabledInt int
+	var enLibsJSON, ordViewsJSON, excJSON, schedJSON, configJSON, policyJSON string
 	err := s.reader().QueryRow(`
 		SELECT s.token, s.user_id, s.client, s.device, s.device_id, s.version, s.is_api_key, s.label, s.created_at, s.last_seen_at,
 		       u.id, u.username, u.password_hash, u.is_admin, u.stream_mode, u.audio_lang, u.subtitle_lang, u.subtitle_mode, u.lan_redirect, u.anilist_token,
 		       u.enabled_libraries_json, u.max_parental_rating, u.avatar_tag, u.ordered_views_json, u.my_media_excludes_json, u.hide_played_in_latest,
-		       u.created_at, u.last_login_at, u.last_activity_at, u.enable_remote_access, u.access_schedules_json
+		       u.created_at, u.last_login_at, u.last_activity_at, u.enable_remote_access, u.access_schedules_json,
+		       u.is_hidden, u.is_disabled, u.config_json, u.policy_json
 		FROM sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token = ?`, token,
@@ -421,6 +454,7 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 		&u.ID, &u.Username, &u.PasswordHash, &adminInt, &u.StreamMode, &u.AudioLang, &u.SubtitleLang, &u.SubtitleMode, &lanInt, &u.AniListToken,
 		&enLibsJSON, &u.MaxParentalRating, &u.AvatarTag, &ordViewsJSON, &excJSON, &hidePlayedInt,
 		&u.CreatedAt, &u.LastLoginAt, &u.LastActivityAt, &remoteInt, &schedJSON,
+		&hiddenInt, &disabledInt, &configJSON, &policyJSON,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil, ErrNotFound
@@ -434,6 +468,8 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 	u.LANRedirect = lanInt != 0
 	u.HidePlayedInLatest = hidePlayedInt != 0
 	u.EnableRemoteAccess = remoteInt != 0
+	u.IsHidden = hiddenInt != 0
+	u.IsDisabled = disabledInt != 0
 	u.AccessSchedules = []AccessSchedule{}
 	if schedJSON != "" {
 		_ = json.Unmarshal([]byte(schedJSON), &u.AccessSchedules)
@@ -441,6 +477,7 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 	if u.AccessSchedules == nil {
 		u.AccessSchedules = []AccessSchedule{}
 	}
+	decodeUserExtras(&u, configJSON, policyJSON)
 	u.AniListLinked = strings.TrimSpace(u.AniListToken) != ""
 	if u.SubtitleMode == "" {
 		u.SubtitleMode = "Default"

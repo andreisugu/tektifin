@@ -79,36 +79,72 @@ type UserConfiguration struct {
 	RememberAudioSelections    bool     `json:"RememberAudioSelections"`
 	RememberSubtitleSelections bool     `json:"RememberSubtitleSelections"`
 	EnableNextEpisodeAutoPlay  bool     `json:"EnableNextEpisodeAutoPlay"`
+	CastReceiverId             string   `json:"CastReceiverId"`
+}
+
+type AccessSchedule struct {
+	Id        int     `json:"Id"`
+	UserId    string  `json:"UserId"`
+	DayOfWeek string  `json:"DayOfWeek"`
+	StartHour float64 `json:"StartHour"`
+	EndHour   float64 `json:"EndHour"`
 }
 
 type UserPolicy struct {
-	IsAdministrator                 bool     `json:"IsAdministrator"`
-	IsHidden                        bool     `json:"IsHidden"`
-	IsDisabled                      bool     `json:"IsDisabled"`
-	EnableUserPreferenceAccess      bool     `json:"EnableUserPreferenceAccess"`
-	EnableRemoteControlOfOtherUsers bool     `json:"EnableRemoteControlOfOtherUsers"`
-	EnableSharedDeviceControl       bool     `json:"EnableSharedDeviceControl"`
-	EnableRemoteAccess              bool     `json:"EnableRemoteAccess"`
-	EnableLiveTvManagement          bool     `json:"EnableLiveTvManagement"`
-	EnableLiveTvAccess              bool     `json:"EnableLiveTvAccess"`
-	EnableMediaPlayback             bool     `json:"EnableMediaPlayback"`
-	EnableAudioPlaybackTranscoding  bool     `json:"EnableAudioPlaybackTranscoding"`
-	EnableVideoPlaybackTranscoding  bool     `json:"EnableVideoPlaybackTranscoding"`
-	EnablePlaybackRemuxing          bool     `json:"EnablePlaybackRemuxing"`
-	EnableContentDeletion           bool     `json:"EnableContentDeletion"`
-	EnableContentDownloading        bool     `json:"EnableContentDownloading"`
-	EnableSyncTranscoding           bool     `json:"EnableSyncTranscoding"`
-	EnableMediaConversion           bool     `json:"EnableMediaConversion"`
-	EnableAllDevices                bool     `json:"EnableAllDevices"`
-	EnableAllChannels               bool     `json:"EnableAllChannels"`
-	EnableAllFolders                bool     `json:"EnableAllFolders"`
-	EnabledFolders                  []string `json:"EnabledFolders"`
-	EnabledDevices                  []string `json:"EnabledDevices"`
-	EnabledChannels                 []string `json:"EnabledChannels"`
-	MaxParentalRating               *int     `json:"MaxParentalRating,omitempty"`
-	AuthenticationProviderId        string   `json:"AuthenticationProviderId"`
-	PasswordResetProviderId         string   `json:"PasswordResetProviderId"`
-	SyncPlayAccess                  string   `json:"SyncPlayAccess"`
+	IsAdministrator                  bool             `json:"IsAdministrator"`
+	IsHidden                         bool             `json:"IsHidden"`
+	EnableCollectionManagement       bool             `json:"EnableCollectionManagement"`
+	EnableSubtitleManagement         bool             `json:"EnableSubtitleManagement"`
+	EnableLyricManagement            bool             `json:"EnableLyricManagement"`
+	IsDisabled                       bool             `json:"IsDisabled"`
+	MaxParentalRating                *int             `json:"MaxParentalRating,omitempty"`
+	BlockedTags                      []string         `json:"BlockedTags"`
+	AllowedTags                      []string         `json:"AllowedTags"`
+	EnableUserPreferenceAccess       bool             `json:"EnableUserPreferenceAccess"`
+	AccessSchedules                  []AccessSchedule `json:"AccessSchedules"`
+	BlockUnratedItems                []string         `json:"BlockUnratedItems"`
+	EnableRemoteControlOfOtherUsers  bool             `json:"EnableRemoteControlOfOtherUsers"`
+	EnableSharedDeviceControl        bool             `json:"EnableSharedDeviceControl"`
+	EnableRemoteAccess               bool             `json:"EnableRemoteAccess"`
+	EnableLiveTvManagement           bool             `json:"EnableLiveTvManagement"`
+	EnableLiveTvAccess               bool             `json:"EnableLiveTvAccess"`
+	EnableMediaPlayback              bool             `json:"EnableMediaPlayback"`
+	EnableAudioPlaybackTranscoding   bool             `json:"EnableAudioPlaybackTranscoding"`
+	EnableVideoPlaybackTranscoding   bool             `json:"EnableVideoPlaybackTranscoding"`
+	EnablePlaybackRemuxing           bool             `json:"EnablePlaybackRemuxing"`
+	ForceRemoteSourceTranscoding     bool             `json:"ForceRemoteSourceTranscoding"`
+	EnableContentDeletion            bool             `json:"EnableContentDeletion"`
+	EnableContentDeletionFromFolders []string         `json:"EnableContentDeletionFromFolders"`
+	EnableContentDownloading         bool             `json:"EnableContentDownloading"`
+	EnableSyncTranscoding            bool             `json:"EnableSyncTranscoding"`
+	EnableMediaConversion            bool             `json:"EnableMediaConversion"`
+	EnabledDevices                   []string         `json:"EnabledDevices"`
+	EnableAllDevices                 bool             `json:"EnableAllDevices"`
+	EnabledChannels                  []string         `json:"EnabledChannels"`
+	EnableAllChannels                bool             `json:"EnableAllChannels"`
+	EnabledFolders                   []string         `json:"EnabledFolders"`
+	EnableAllFolders                 bool             `json:"EnableAllFolders"`
+	InvalidLoginAttemptCount         int              `json:"InvalidLoginAttemptCount"`
+	LoginAttemptsBeforeLockout       int              `json:"LoginAttemptsBeforeLockout"`
+	MaxActiveSessions                int              `json:"MaxActiveSessions"`
+	EnablePublicSharing              bool             `json:"EnablePublicSharing"`
+	BlockedMediaFolders              []string         `json:"BlockedMediaFolders"`
+	BlockedChannels                  []string         `json:"BlockedChannels"`
+	RemoteClientBitrateLimit         int              `json:"RemoteClientBitrateLimit"`
+	AuthenticationProviderId         string           `json:"AuthenticationProviderId"`
+	PasswordResetProviderId          string           `json:"PasswordResetProviderId"`
+	SyncPlayAccess                   string           `json:"SyncPlayAccess"`
+}
+
+type ForgotPasswordResult struct {
+	Action            string  `json:"Action"`
+	PinFile           string  `json:"PinFile"`
+	PinExpirationDate *string `json:"PinExpirationDate,omitempty"`
+}
+
+type PinRedeemResult struct {
+	Success    bool     `json:"Success"`
+	UsersReset []string `json:"UsersReset"`
 }
 
 // SessionInfoDto matches Jellyfin 10.10 SessionInfoDto.
@@ -376,68 +412,112 @@ type SearchHint struct {
 // the Collections view in a user's settings when at least one BoxSet exists.
 func toUserDto(u *store.User, serverID string, hasCollections bool) UserDto {
 	subLang := u.SubtitleLang
-	if subLang == "" {
-		subLang = "eng"
-	}
 	subMode := u.SubtitleMode
 	if subMode == "" {
 		subMode = "Default"
 	}
-	ordViews := u.OrderedViews
-	if ordViews == nil {
-		ordViews = []string{}
+	orderedViews := nonNilStringSlice(u.OrderedViews)
+	excludes := nonNilStringSlice(u.MyMediaExcludes)
+	enFolders := nonNilStringSlice(u.EnabledLibraries)
+	cfg := u.Config
+	grouped := nonNilStringSlice(cfg.GroupedFolders)
+	latestExcludes := nonNilStringSlice(cfg.LatestItemsExcludes)
+	castReceiver := cfg.CastReceiverId
+	if castReceiver == "" {
+		castReceiver = "F007D354"
 	}
-	myExc := u.MyMediaExcludes
-	if myExc == nil {
-		myExc = []string{}
+	pol := u.Policy
+	outSchedules := make([]AccessSchedule, 0, len(u.AccessSchedules))
+	for i, schedule := range u.AccessSchedules {
+		outSchedules = append(outSchedules, AccessSchedule{
+			Id:        i + 1,
+			UserId:    u.ID,
+			DayOfWeek: schedule.DayOfWeek,
+			StartHour: schedule.StartHour,
+			EndHour:   schedule.EndHour,
+		})
 	}
-	enFolders := u.EnabledLibraries
-	if enFolders == nil {
-		enFolders = []string{}
-	}
+	hasPassword := u.PasswordHash != ""
 	dto := UserDto{
 		Name:                  u.Username,
 		ServerId:              serverID,
 		Id:                    u.ID,
 		PrimaryImageTag:       u.AvatarTag,
-		HasPassword:           true,
-		HasConfiguredPassword: true,
+		HasPassword:           hasPassword,
+		HasConfiguredPassword: hasPassword,
 		HasConfiguredEasyPass: false,
 		EnableAutoLogin:       false,
 		Configuration: UserConfiguration{
 			AudioLanguagePreference:    u.AudioLang,
-			PlayDefaultAudioTrack:      u.AudioLang == "",
+			PlayDefaultAudioTrack:      cfg.PlayDefaultAudioTrack,
 			SubtitleLanguagePreference: subLang,
-			GroupedFolders:             []string{},
+			DisplayMissingEpisodes:     cfg.DisplayMissingEpisodes,
+			GroupedFolders:             grouped,
 			SubtitleMode:               subMode,
-			DisplayCollectionsView:     hasCollections,
-			OrderedViews:               ordViews,
-			LatestItemsExcludes:        []string{},
-			MyMediaExcludes:            myExc,
+			DisplayCollectionsView:     cfg.DisplayCollectionsView || hasCollections,
+			EnableLocalPassword:        cfg.EnableLocalPassword,
+			OrderedViews:               orderedViews,
+			LatestItemsExcludes:        latestExcludes,
+			MyMediaExcludes:            excludes,
 			HidePlayedInLatest:         u.HidePlayedInLatest,
-			RememberAudioSelections:    true,
-			RememberSubtitleSelections: true,
-			EnableNextEpisodeAutoPlay:  true,
+			RememberAudioSelections:    cfg.RememberAudioSelections,
+			RememberSubtitleSelections: cfg.RememberSubtitleSelections,
+			EnableNextEpisodeAutoPlay:  cfg.EnableNextEpisodeAutoPlay,
+			CastReceiverId:             castReceiver,
 		},
 		Policy: UserPolicy{
-			IsAdministrator:                u.IsAdmin,
-			EnableUserPreferenceAccess:     true,
-			EnableRemoteAccess:             u.EnableRemoteAccess,
-			EnableMediaPlayback:            true,
-			EnableAudioPlaybackTranscoding: false,
-			EnableVideoPlaybackTranscoding: false,
-			EnablePlaybackRemuxing:         false,
-			EnableContentDownloading:       true,
-			EnableAllDevices:               true,
-			EnableAllChannels:              true,
-			EnableAllFolders:               len(enFolders) == 0,
-			EnabledFolders:                 enFolders,
-			EnabledDevices:                 []string{},
-			EnabledChannels:                []string{},
-			AuthenticationProviderId:       "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
-			PasswordResetProviderId:        "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
-			SyncPlayAccess:                 "None",
+			IsAdministrator:                  u.IsAdmin,
+			IsHidden:                         u.IsHidden,
+			EnableCollectionManagement:       pol.EnableCollectionManagement,
+			EnableSubtitleManagement:         pol.EnableSubtitleManagement,
+			EnableLyricManagement:            pol.EnableLyricManagement,
+			IsDisabled:                       u.IsDisabled,
+			BlockedTags:                      nonNilStringSlice(pol.BlockedTags),
+			AllowedTags:                      nonNilStringSlice(pol.AllowedTags),
+			EnableUserPreferenceAccess:       pol.EnableUserPreferenceAccess,
+			AccessSchedules:                  outSchedules,
+			BlockUnratedItems:                nonNilStringSlice(pol.BlockUnratedItems),
+			EnableRemoteControlOfOtherUsers:  pol.EnableRemoteControlOfOtherUsers,
+			EnableSharedDeviceControl:        pol.EnableSharedDeviceControl,
+			EnableRemoteAccess:               u.EnableRemoteAccess,
+			EnableLiveTvManagement:           pol.EnableLiveTvManagement,
+			EnableLiveTvAccess:               pol.EnableLiveTvAccess,
+			EnableMediaPlayback:              pol.EnableMediaPlayback,
+			EnableAudioPlaybackTranscoding:   pol.EnableAudioPlaybackTranscoding,
+			EnableVideoPlaybackTranscoding:   pol.EnableVideoPlaybackTranscoding,
+			EnablePlaybackRemuxing:           pol.EnablePlaybackRemuxing,
+			ForceRemoteSourceTranscoding:     pol.ForceRemoteSourceTranscoding,
+			EnableContentDeletion:            pol.EnableContentDeletion,
+			EnableContentDeletionFromFolders: nonNilStringSlice(pol.EnableContentDeletionFromFolders),
+			EnableContentDownloading:         pol.EnableContentDownloading,
+			EnableSyncTranscoding:            pol.EnableSyncTranscoding,
+			EnableMediaConversion:            pol.EnableMediaConversion,
+			EnabledDevices:                   nonNilStringSlice(pol.EnabledDevices),
+			EnableAllDevices:                 pol.EnableAllDevices,
+			EnabledChannels:                  nonNilStringSlice(pol.EnabledChannels),
+			EnableAllChannels:                pol.EnableAllChannels,
+			EnabledFolders:                   enFolders,
+			EnableAllFolders:                 len(enFolders) == 0,
+			InvalidLoginAttemptCount:         pol.InvalidLoginAttemptCount,
+			LoginAttemptsBeforeLockout:       pol.LoginAttemptsBeforeLockout,
+			MaxActiveSessions:                pol.MaxActiveSessions,
+			EnablePublicSharing:              pol.EnablePublicSharing,
+			BlockedMediaFolders:              nonNilStringSlice(pol.BlockedMediaFolders),
+			BlockedChannels:                  nonNilStringSlice(pol.BlockedChannels),
+			RemoteClientBitrateLimit:         pol.RemoteClientBitrateLimit,
+			AuthenticationProviderId:         pol.AuthenticationProviderId,
+			PasswordResetProviderId:          pol.PasswordResetProviderId,
+			SyncPlayAccess:                   pol.SyncPlayAccess,
 		},
+	}
+	if dto.Policy.AuthenticationProviderId == "" {
+		dto.Policy.AuthenticationProviderId = "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider"
+	}
+	if dto.Policy.PasswordResetProviderId == "" {
+		dto.Policy.PasswordResetProviderId = "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+	}
+	if dto.Policy.SyncPlayAccess == "" {
+		dto.Policy.SyncPlayAccess = "CreateAndJoinGroups"
 	}
 	if u.MaxParentalRating > 0 {
 		mr := u.MaxParentalRating
@@ -454,6 +534,12 @@ func toUserDto(u *store.User, serverID string, hasCollections bool) UserDto {
 	return dto
 }
 
+func nonNilStringSlice(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
+}
 func toSessionDto(sess *store.Session, u *store.User, serverID string) SessionInfoDto {
 	client := sess.Client
 	if client == "" {
