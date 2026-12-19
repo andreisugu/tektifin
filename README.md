@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/andreisugu/tektifin/actions/workflows/ci.yml/badge.svg)](https://github.com/andreisugu/tektifin/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/andreisugu/tektifin?sort=semver)](https://github.com/andreisugu/tektifin/releases)
-[![Go Version](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go Version](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![CGO](https://img.shields.io/badge/CGO-disabled-2ea44f)](Makefile)
 [![Jellyfin API](https://img.shields.io/badge/Jellyfin_API-10.10-00A4DC)](docs/jellyfin-api-versus.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
