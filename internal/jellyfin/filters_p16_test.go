@@ -1,0 +1,612 @@
+package jellyfin
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/andreisugu/tektifin/internal/store"
+)
+
+func p16DecodeFilters(t *testing.T, body []byte) QueryFiltersResponse {
+	t.Helper()
+	var qf QueryFiltersResponse
+	if err := json.Unmarshal(body, &qf); err != nil {
+		t.Fatalf("decode QueryFiltersResponse: %v (body=%s)", err, body)
+	}
+	return qf
+}
+
+func p16DecodeAuthKeysResult(t *testing.T, body []byte) AuthenticationInfoQueryResult {
+	t.Helper()
+	var result AuthenticationInfoQueryResult
+	if err := json.Unmarshal(body, &result); err != nil {
+		t.Fatalf("decode AuthenticationInfoQueryResult: %v (body=%s)", err, body)
+	}
+	return result
+}
+
+func p16DecodeAuthKey(t *testing.T, body []byte) AuthenticationInfo {
+	t.Helper()
+	var info AuthenticationInfo
+	if err := json.Unmarshal(body, &info); err != nil {
+		t.Fatalf("decode AuthenticationInfo: %v (body=%s)", err, body)
+	}
+	return info
+}
+
+func p16DecodeGroupingOptions(t *testing.T, body []byte) []SpecialViewOptionDto {
+	t.Helper()
+	var opts []SpecialViewOptionDto
+	if err := json.Unmarshal(body, &opts); err != nil {
+		t.Fatalf("decode []SpecialViewOptionDto: %v (body=%s)", err, body)
+	}
+	return opts
+}
+
+// p16AuthRequest builds an HTTP request with auth context already set,
+// bypassing the router (which the integrator will wire).
+func p16AuthRequest(e *authzEnv, method, path, token string, user *store.User, sess *store.Session, body string) *httptest.ResponseRecorder {
+	var reader *bytes.Reader
+	if body != "" {
+		reader = bytes.NewReader([]byte(body))
+	} else {
+		reader = bytes.NewReader(nil)
+	}
+	req := httptest.NewRequest(method, path, reader)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.RemoteAddr = "127.0.0.1:12345"
+	cm := ClientMeta{Token: token}
+	req = withAuth(req, user, sess, cm)
+	rec := httptest.NewRecorder()
+	return rec
+}
+
+func seedP16Media(t *testing.T, e *authzEnv) (libID string) {
+	t.Helper()
+	libID = store.DeterministicID("library:Movies")
+	if err := e.st.SyncLibraries([]store.Library{{ID: libID, Name: "Movies", CollectionType: "movies", Prefix: "Movies"}}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	movieID := store.DeterministicID("movie:p16/1")
+	seriesID := store.DeterministicID("series:p16/1")
+	if err := e.st.UpsertItem(&store.Item{
+		ID: movieID, LibraryID: libID, ParentID: libID, Kind: "Movie",
+		Name: "P16 Movie", Genres: []string{"Drama", "Action"}, Tags: []string{"blockbuster"},
+	}); err != nil {
+		t.Fatalf("upsert movie: %v", err)
+	}
+	if err := e.st.UpsertItem(&store.Item{
+		ID: seriesID, LibraryID: libID, ParentID: libID, Kind: "Series",
+		Name: "P16 Series", Genres: []string{"Comedy"}, Tags: []string{"animated"},
+	}); err != nil {
+		t.Fatalf("upsert series: %v", err)
+	}
+	return libID
+}
+
+func TestP16Filters2(t *testing.T) {
+	e := newAuthzEnv(t)
+	seedP16Media(t, e)
+
+	adminSess, _, err := e.st.LookupSession(e.adminTok)
+	if err != nil {
+		t.Fatalf("lookup admin session: %v", err)
+	}
+
+	// Build request with auth context
+	req := httptest.NewRequest(http.MethodGet, "/Items/Filters2", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Filters2 = %d body=%q", rec.Code, rec.Body.String())
+	}
+	qf := p16DecodeFilters(t, rec.Body.Bytes())
+	if len(qf.Genres) == 0 {
+		t.Fatal("expected genres in Filters2 response")
+	}
+	if len(qf.Tags) == 0 {
+		t.Fatal("expected tags in Filters2 response")
+	}
+	for _, g := range qf.Genres {
+		if g.Id == "" || g.Name == "" {
+			t.Fatalf("genre missing Id or Name: %+v", g)
+		}
+		if len(g.Id) != 32 {
+			t.Fatalf("genre ID = %q, want 32 hex chars", g.Id)
+		}
+	}
+}
+
+func TestP16Filters2ParentID(t *testing.T) {
+	e := newAuthzEnv(t)
+	libID := seedP16Media(t, e)
+
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+
+	req := httptest.NewRequest(http.MethodGet, "/Items/Filters2?parentId="+libID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Filters2 with parentId = %d body=%q", rec.Code, rec.Body.String())
+	}
+	qf := p16DecodeFilters(t, rec.Body.Bytes())
+	if len(qf.Genres) == 0 {
+		t.Fatal("expected genres with parentId filter")
+	}
+
+	// Unknown parentId returns empty
+	req = httptest.NewRequest(http.MethodGet, "/Items/Filters2?parentId="+store.DeterministicID("library:Nope"), nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Filters2 with unknown parentId = %d", rec.Code)
+	}
+	qf = p16DecodeFilters(t, rec.Body.Bytes())
+	if len(qf.Genres) != 0 || len(qf.Tags) != 0 {
+		t.Fatalf("expected empty for unknown parentId, got genres=%v tags=%v", qf.Genres, qf.Tags)
+	}
+}
+
+func TestP16Filters2IncludeItemTypes(t *testing.T) {
+	e := newAuthzEnv(t)
+	seedP16Media(t, e)
+
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+
+	// Filter by Movie only
+	req := httptest.NewRequest(http.MethodGet, "/Items/Filters2?includeItemTypes=Movie", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Filters2 with includeItemTypes=Movie = %d", rec.Code)
+	}
+	qf := p16DecodeFilters(t, rec.Body.Bytes())
+	genreNames := map[string]bool{}
+	for _, g := range qf.Genres {
+		genreNames[g.Name] = true
+	}
+	if !genreNames["Drama"] || !genreNames["Action"] {
+		t.Fatalf("movie genres = %v, want Drama and Action", genreNames)
+	}
+	if genreNames["Comedy"] {
+		t.Fatalf("movie genres should not include Comedy: %v", genreNames)
+	}
+
+	// Filter by Series only
+	req = httptest.NewRequest(http.MethodGet, "/Items/Filters2?includeItemTypes=Series", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Filters2 with includeItemTypes=Series = %d", rec.Code)
+	}
+	qf = p16DecodeFilters(t, rec.Body.Bytes())
+	genreNames = map[string]bool{}
+	for _, g := range qf.Genres {
+		genreNames[g.Name] = true
+	}
+	if !genreNames["Comedy"] {
+		t.Fatalf("series genres = %v, want Comedy", genreNames)
+	}
+	if genreNames["Drama"] {
+		t.Fatalf("series genres should not include Drama: %v", genreNames)
+	}
+}
+
+func TestP16Filters2UserIDACL(t *testing.T) {
+	e := newAuthzEnv(t)
+	seedP16Media(t, e)
+
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
+
+	// Non-admin requesting another user's filters should be denied
+	req := httptest.NewRequest(http.MethodGet, "/Items/Filters2?userId="+e.admin.ID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec := httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer requesting admin filters = %d, want 403", rec.Code)
+	}
+
+	// Admin requesting another user's filters should work
+	req = httptest.NewRequest(http.MethodGet, "/Items/Filters2?userId="+e.viewer.ID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin requesting viewer filters = %d body=%q", rec.Code, rec.Body.String())
+	}
+
+	// Self-request should work for non-admin
+	req = httptest.NewRequest(http.MethodGet, "/Items/Filters2?userId="+e.viewer.ID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec = httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("viewer requesting own filters = %d", rec.Code)
+	}
+}
+
+func TestP16GroupingOptions(t *testing.T) {
+	e := newAuthzEnv(t)
+	tvLibID := store.DeterministicID("library:TVShows")
+	if err := e.st.SyncLibraries([]store.Library{{ID: tvLibID, Name: "TV Shows", CollectionType: "tvshows", Prefix: "TVShows"}}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+
+	// /UserViews/GroupingOptions (userID from path or query, or caller)
+	req := httptest.NewRequest(http.MethodGet, "/UserViews/GroupingOptions", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleGroupingOptions(rec, req, "")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GroupingOptions = %d body=%q", rec.Code, rec.Body.String())
+	}
+	opts := p16DecodeGroupingOptions(t, rec.Body.Bytes())
+	if len(opts) == 0 {
+		t.Fatal("expected grouping options, got empty array")
+	}
+	for _, o := range opts {
+		if o.Id == nil || o.Name == nil {
+			t.Fatalf("grouping option missing Id or Name: %+v", o)
+		}
+	}
+
+	// /Users/{userId}/GroupingOptions alias
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+e.admin.ID+"/GroupingOptions", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleGroupingOptions(rec, req, e.admin.ID)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Users/{id}/GroupingOptions = %d body=%q", rec.Code, rec.Body.String())
+	}
+	opts = p16DecodeGroupingOptions(t, rec.Body.Bytes())
+	if len(opts) == 0 {
+		t.Fatal("expected grouping options from alias, got empty")
+	}
+}
+
+func TestP16GroupingOptionsACL(t *testing.T) {
+	e := newAuthzEnv(t)
+	tvLibID := store.DeterministicID("library:TVShows")
+	if err := e.st.SyncLibraries([]store.Library{{ID: tvLibID, Name: "TV Shows", CollectionType: "tvshows", Prefix: "TVShows"}}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
+
+	// Non-admin requesting another user's grouping options should be denied
+	req := httptest.NewRequest(http.MethodGet, "/Users/"+e.admin.ID+"/GroupingOptions", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec := httptest.NewRecorder()
+	e.h.handleGroupingOptions(rec, req, e.admin.ID)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer requesting admin grouping options = %d, want 403", rec.Code)
+	}
+
+	// Admin requesting another user's grouping options should work
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+e.viewer.ID+"/GroupingOptions", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleGroupingOptions(rec, req, e.viewer.ID)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin requesting viewer grouping options = %d body=%q", rec.Code, rec.Body.String())
+	}
+
+	// Self-request should work for non-admin
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+e.viewer.ID+"/GroupingOptions", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec = httptest.NewRecorder()
+	e.h.handleGroupingOptions(rec, req, e.viewer.ID)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("viewer requesting own grouping options = %d", rec.Code)
+	}
+}
+
+func TestP16AuthKeysList(t *testing.T) {
+	e := newAuthzEnv(t)
+
+	// Create some API keys first
+	_, err := e.st.CreateAPIKey(e.admin.ID, "Seerr", "production")
+	if err != nil {
+		t.Fatalf("CreateAPIKey 1: %v", err)
+	}
+	_, err = e.st.CreateAPIKey(e.viewer.ID, "Script", "nightly")
+	if err != nil {
+		t.Fatalf("CreateAPIKey 2: %v", err)
+	}
+
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
+
+	// Admin can list keys
+	req := httptest.NewRequest(http.MethodGet, "/Auth/Keys", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /Auth/Keys = %d body=%q", rec.Code, rec.Body.String())
+	}
+	result := p16DecodeAuthKeysResult(t, rec.Body.Bytes())
+	if result.TotalRecordCount != 2 {
+		t.Fatalf("TotalRecordCount = %d, want 2", result.TotalRecordCount)
+	}
+	if len(result.Items) != 2 {
+		t.Fatalf("Items count = %d, want 2", len(result.Items))
+	}
+
+	// Verify no raw tokens are exposed
+	for _, item := range result.Items {
+		if item.AccessToken != nil {
+			t.Fatalf("AccessToken exposed in listing: %+v", item)
+		}
+		if item.Id <= 0 {
+			t.Fatalf("Id should be positive: %d", item.Id)
+		}
+		if item.UserId == "" {
+			t.Fatal("UserId should not be empty")
+		}
+	}
+
+	// Verify we can find both keys
+	foundSeerr := false
+	foundScript := false
+	for _, item := range result.Items {
+		if item.AppName != nil && *item.AppName == "Seerr" {
+			foundSeerr = true
+		}
+		if item.AppName != nil && *item.AppName == "Script" {
+			foundScript = true
+		}
+	}
+	if !foundSeerr || !foundScript {
+		t.Fatalf("missing keys: seerr=%v script=%v", foundSeerr, foundScript)
+	}
+
+	// Non-admin cannot list keys
+	req = httptest.NewRequest(http.MethodGet, "/Auth/Keys", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer GET /Auth/Keys = %d, want 403", rec.Code)
+	}
+}
+
+func TestP16AuthKeysCreate(t *testing.T) {
+	e := newAuthzEnv(t)
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
+
+	// Admin can create a key
+	req := httptest.NewRequest(http.MethodPost, "/Auth/Keys?app=TestApp", strings.NewReader(`{"Label":"my-key"}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	req.Header.Set("Content-Type", "application/json")
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /Auth/Keys = %d body=%q", rec.Code, rec.Body.String())
+	}
+	info := p16DecodeAuthKey(t, rec.Body.Bytes())
+	if info.AccessToken == nil || *info.AccessToken == "" {
+		t.Fatal("AccessToken should be returned on create")
+	}
+	if info.AppName == nil || *info.AppName != "TestApp" {
+		t.Fatalf("AppName = %v, want TestApp", info.AppName)
+	}
+	if info.UserId != e.admin.ID {
+		t.Fatalf("UserId = %q, want %q", info.UserId, e.admin.ID)
+	}
+	if !info.IsActive {
+		t.Fatal("IsActive should be true on create")
+	}
+
+	// Verify the key is usable for authentication
+	lookupSess, lookupUser, err := e.st.LookupSession(*info.AccessToken)
+	if err != nil {
+		t.Fatalf("LookupSession with new key: %v", err)
+	}
+	if lookupSess == nil || lookupUser == nil || !lookupSess.IsAPIKey {
+		t.Fatal("new API key should be retrievable and marked as API key")
+	}
+
+	// Missing app param should be 400
+	req = httptest.NewRequest(http.MethodPost, "/Auth/Keys", strings.NewReader(`{}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	req.Header.Set("Content-Type", "application/json")
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST /Auth/Keys without app = %d, want 400", rec.Code)
+	}
+
+	// Non-admin cannot create keys
+	req = httptest.NewRequest(http.MethodPost, "/Auth/Keys?app=Hack", strings.NewReader(`{}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	req.Header.Set("Content-Type", "application/json")
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer POST /Auth/Keys = %d, want 403", rec.Code)
+	}
+}
+
+func TestP16AuthKeysCreateBounds(t *testing.T) {
+	e := newAuthzEnv(t)
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+
+	// Very long app name should be truncated
+	longApp := strings.Repeat("a", 200)
+	req := httptest.NewRequest(http.MethodPost, "/Auth/Keys?app="+longApp, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /Auth/Keys with long app = %d body=%q", rec.Code, rec.Body.String())
+	}
+	info := p16DecodeAuthKey(t, rec.Body.Bytes())
+	if info.AppName != nil && len(*info.AppName) > 128 {
+		t.Fatalf("AppName not truncated: len=%d", len(*info.AppName))
+	}
+
+	// Very long label should be truncated
+	longLabel := strings.Repeat("b", 200)
+	body := `{"Label":"` + longLabel + `"}`
+	req = httptest.NewRequest(http.MethodPost, "/Auth/Keys?app=Test", strings.NewReader(body))
+	req.RemoteAddr = "127.0.0.1:12345"
+	req.Header.Set("Content-Type", "application/json")
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /Auth/Keys with long label = %d body=%q", rec.Code, rec.Body.String())
+	}
+}
+
+func TestP16AuthKeysRevoke(t *testing.T) {
+	e := newAuthzEnv(t)
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
+
+	// Create a key
+	key, err := e.st.CreateAPIKey(e.admin.ID, "TestApp", "to-revoke")
+	if err != nil {
+		t.Fatalf("CreateAPIKey: %v", err)
+	}
+	tokenID := store.TokenID(key.Token)
+
+	// Verify the key works
+	lookupSess, _, err := e.st.LookupSession(key.Token)
+	if err != nil || lookupSess == nil {
+		t.Fatalf("key should be usable before revoke: %v", err)
+	}
+
+	// Revoke by TokenID
+	req := httptest.NewRequest(http.MethodDelete, "/Auth/Keys/"+tokenID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleAuthKeyRevoke(rec, req, tokenID)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE /Auth/Keys/{tokenID} = %d body=%q, want 204", rec.Code, rec.Body.String())
+	}
+
+	// Verify the key no longer works
+	_, _, err = e.st.LookupSession(key.Token)
+	if err == nil {
+		t.Fatal("revoked key should not be retrievable")
+	}
+
+	// Revoking again should return 404
+	req = httptest.NewRequest(http.MethodDelete, "/Auth/Keys/"+tokenID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeyRevoke(rec, req, tokenID)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("DELETE /Auth/Keys/{tokenID} again = %d, want 404", rec.Code)
+	}
+
+	// Non-admin cannot revoke
+	key2, _ := e.st.CreateAPIKey(e.admin.ID, "Other", "other")
+	req = httptest.NewRequest(http.MethodDelete, "/Auth/Keys/"+store.TokenID(key2.Token), nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeyRevoke(rec, req, store.TokenID(key2.Token))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("viewer DELETE /Auth/Keys/{id} = %d, want 403", rec.Code)
+	}
+}
+
+func TestP16AuthKeysRevokeByRawToken(t *testing.T) {
+	e := newAuthzEnv(t)
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+
+	key, err := e.st.CreateAPIKey(e.admin.ID, "TestApp", "revoke-by-token")
+	if err != nil {
+		t.Fatalf("CreateAPIKey: %v", err)
+	}
+
+	// Revoke by raw token (backward compatibility)
+	req := httptest.NewRequest(http.MethodDelete, "/Auth/Keys/"+key.Token, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleAuthKeyRevoke(rec, req, key.Token)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE /Auth/Keys/{rawToken} = %d body=%q, want 204", rec.Code, rec.Body.String())
+	}
+
+	// Verify revoked
+	_, _, err = e.st.LookupSession(key.Token)
+	if err == nil {
+		t.Fatal("revoked key should not be retrievable")
+	}
+}
+
+func TestP16LegacyFiltersNotRegressed(t *testing.T) {
+	e := newAuthzEnv(t)
+	seedP16Media(t, e)
+
+	// Legacy /Items/Filters still uses the old GetFilterOptions path.
+	// Verify the store function still returns the legacy shape.
+	fo, err := e.st.GetFilterOptions("")
+	if err != nil {
+		t.Fatalf("GetFilterOptions: %v", err)
+	}
+	if fo.Genres == nil || fo.Tags == nil || fo.OfficialRatings == nil || fo.Years == nil {
+		t.Fatal("legacy FilterOptions fields should be non-nil empty slices")
+	}
+	// Genres should be []string (legacy), not NameGuidPair
+	for _, g := range fo.Genres {
+		if _, ok := any(g).(string); !ok {
+			t.Fatalf("legacy genre should be string, got %T", g)
+		}
+	}
+}
