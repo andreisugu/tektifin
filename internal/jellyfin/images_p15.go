@@ -1,0 +1,552 @@
+package jellyfin
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/andreisugu/tektifin/internal/store"
+)
+
+// maxImageUploadBytes is the hard cap for image upload bodies (raw or base64).
+// The 4 MiB budget includes base64 decoding bounds: we read at most this many
+// bytes from the request body, then decode base64 in place without allocating
+// beyond the cap.
+const maxImageUploadBytes = 4 * 1024 * 1024
+
+// maxImageIndex caps the imageIndex path segment. Jellyfin uses small integers;
+// anything above this is a client error, not a valid index.
+const maxImageIndex = 999
+
+// --- Path validation helpers ---
+
+// parseImageIndex parses the imageIndex path segment. Returns (index, ok).
+func parseImageIndex(raw string) (int, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, false
+	}
+	for _, r := range raw {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 || n > maxImageIndex {
+		return 0, false
+	}
+	return n, true
+}
+
+// validImageTypePath reports whether the imageType path segment maps to a
+// canonical Jellyfin image slot.
+func validImageTypePath(raw string) bool {
+	return store.CanonicalImageType(raw) != ""
+}
+
+// --- Indexed item image handlers ---
+
+// handleGetItemImageByIndex serves GET /Items/{itemId}/Images/{imageType}/{imageIndex}.
+// Public read (same auth model as the non-indexed handleItemImage): the route is
+// reachable without a session for GET/HEAD, but the item must exist and the
+// indexed image must be on disk. ETag/304/Range are preserved via ServeContent.
+func (h *Handler) handleGetItemImageByIndex(w http.ResponseWriter, r *http.Request, itemID, imgType, idxRaw string) {
+	if h.fetcher == nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	itemID = store.NormalizeID(itemID)
+	kind := store.CanonicalImageType(imgType)
+	if kind == "" {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	idx, ok := parseImageIndex(idxRaw)
+	if !ok {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+
+	// The indexed record must exist in the store; index 0 is the legacy slot
+	// tracked on the items table, indexes >= 1 live in item_images_indexed.
+	if idx == 0 {
+		// Fall back to the existing non-indexed handler for index 0 so the
+		// legacy lazy-download and series-fallback behavior is preserved.
+		h.handleItemImage(w, r, itemID, imgType)
+		return
+	}
+	if _, err := h.store.GetIndexedImage(itemID, kind, idx); err != nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	filePath := h.fetcher.IndexedImageFilePath(itemID, kind, idx)
+	if filePath == "" {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	serveImageFile(w, r, filePath, kind)
+}
+
+// handleSetItemImageByIndex handles POST /Items/{itemId}/Images/{imageType}/{imageIndex}.
+// Admin only. Uploads raw or base64 image bytes (4 MiB cap including decode
+// bounds), stores the file at the indexed path, and records the metadata.
+func (h *Handler) handleSetItemImageByIndex(w http.ResponseWriter, r *http.Request, itemID, imgType, idxRaw string) {
+	u := currentUser(r)
+	if u == nil || !u.IsAdmin {
+		writeAuthorizationDenied(w)
+		return
+	}
+	if h.fetcher == nil {
+		writeWireStatus(w, http.StatusServiceUnavailable)
+		return
+	}
+	itemID = store.NormalizeID(itemID)
+	kind := store.CanonicalImageType(imgType)
+	if kind == "" {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	idx, ok := parseImageIndex(idxRaw)
+	if !ok {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	it, err := h.store.GetItem(itemID, "", false)
+	if err != nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxImageUploadBytes+1))
+	if err != nil || len(raw) == 0 || len(raw) > maxImageUploadBytes {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	data := decodeImageUploadBounded(raw)
+	if len(data) < 32 || len(data) > maxImageUploadBytes {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+
+	tag, blurHash, ext, err := h.fetcher.CacheIndexedImageBytes(it.ID, kind, idx, data)
+	if err != nil {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+
+	// Index 0 also updates the legacy items-table slot so DTOs and the
+	// non-indexed routes stay consistent.
+	if idx == 0 {
+		applyItemImageTag(it, kind, tag, blurHash)
+		if err := h.store.UpsertItem(it); err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+	}
+
+	rec := &store.IndexedImage{
+		ItemID:     it.ID,
+		ImageType:  kind,
+		ImageIndex: idx,
+		ImageTag:   tag,
+		BlurHash:   blurHash,
+		FileExt:    ext,
+		SizeBytes:  int64(len(data)),
+	}
+	if err := h.store.UpsertIndexedImage(rec); err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleDeleteItemImageByIndex handles DELETE /Items/{itemId}/Images/{imageType}/{imageIndex}.
+// Admin only. Removes the indexed file and its store record. Deleting index 0
+// also clears the legacy items-table slot and sweeps orphaned higher indexes.
+func (h *Handler) handleDeleteItemImageByIndex(w http.ResponseWriter, r *http.Request, itemID, imgType, idxRaw string) {
+	u := currentUser(r)
+	if u == nil || !u.IsAdmin {
+		writeAuthorizationDenied(w)
+		return
+	}
+	itemID = store.NormalizeID(itemID)
+	kind := store.CanonicalImageType(imgType)
+	if kind == "" {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	idx, ok := parseImageIndex(idxRaw)
+	if !ok {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	it, err := h.store.GetItem(itemID, "", false)
+	if err != nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+
+	if h.fetcher != nil {
+		h.fetcher.DeleteIndexedImage(it.ID, kind, idx)
+	}
+	if err := h.store.DeleteIndexedImage(it.ID, kind, idx); err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+
+	if idx == 0 {
+		// Clearing index 0 clears the legacy slot and sweeps higher indexes
+		// so no orphaned files or records remain for this type.
+		applyItemImageTag(it, kind, "", "")
+		if err := h.store.UpsertItem(it); err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+		if h.fetcher != nil {
+			h.fetcher.DeleteAllIndexedImages(it.ID, kind)
+		}
+		_ = h.store.DeleteAllIndexedImages(it.ID, kind)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleUpdateItemImageIndex handles POST /Items/{itemId}/Images/{imageType}/{imageIndex}/Index?newIndex=N.
+// Admin only. Reorders an indexed image to a new index. The store transaction
+// shifts neighbors so indexes stay contiguous with no collisions or duplicates.
+func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Request, itemID, imgType, idxRaw string) {
+	u := currentUser(r)
+	if u == nil || !u.IsAdmin {
+		writeAuthorizationDenied(w)
+		return
+	}
+	itemID = store.NormalizeID(itemID)
+	kind := store.CanonicalImageType(imgType)
+	if kind == "" {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	fromIdx, ok := parseImageIndex(idxRaw)
+	if !ok {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	newIndexRaw := queryAny(r.URL.Query(), "newIndex", "NewIndex")
+	toIdx, ok := parseImageIndex(newIndexRaw)
+	if !ok {
+		writeWireValidationProblem(w, "newIndex", "The newIndex field is required and must be a non-negative integer.")
+		return
+	}
+	if _, err := h.store.GetItem(itemID, "", false); err != nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+
+	affected, err := h.store.ReorderIndexedImage(itemID, kind, fromIdx, toIdx)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	if affected == 0 && fromIdx != toIdx {
+		// Source index did not exist: official behavior is 404.
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+
+	// Reorder the on-disk files to match the new indexes. We rename each file
+	// that shifted. The store transaction already committed; if a file rename
+	// fails we leave the record (the next read will 404 on the missing file,
+	// which is safer than serving a wrong image).
+	if h.fetcher != nil && fromIdx != toIdx {
+		h.reorderIndexedImageFiles(itemID, kind, fromIdx, toIdx)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// reorderIndexedImageFiles renames on-disk files to match a committed DB reorder.
+// It uses a two-phase rename with temporary names so no file is ever overwritten
+// before its content is safely relocated. Best-effort: individual failures are
+// ignored (a missing file simply 404s on next read).
+//
+// The DB reorder parks the source at index -1, shifts neighbors, then moves the
+// source to the target. The file rename mirrors this: park source at a temp
+// name, shift neighbors from the far end toward the source, then move the temp
+// to the target.
+func (h *Handler) reorderIndexedImageFiles(itemID, kind string, fromIdx, toIdx int) {
+	f := h.fetcher
+	if f == nil {
+		return
+	}
+
+	// Phase 1: park the source file at a temporary name.
+	srcPath := f.IndexedImageFilePath(itemID, kind, fromIdx)
+	var tmpPath string
+	if srcPath != "" {
+		tmpPath = srcPath + ".p15tmp"
+		if err := os.Rename(srcPath, tmpPath); err != nil {
+			// If the park fails, abort the file reorder; DB is already consistent
+			// and the next read will serve from the DB record's file path.
+			return
+		}
+	}
+
+	// Phase 2: shift neighbors. Process in an order that never overwrites an
+	// occupied target: forward moves go ascending from fromIdx+1, backward
+	// moves go descending from fromIdx-1. Each target was freed by the previous
+	// rename (or by parking the source).
+	if fromIdx < toIdx {
+		// Forward: (fromIdx, toIdx] shift down by one. Ascending order.
+		for i := fromIdx + 1; i <= toIdx; i++ {
+			oldPath := f.IndexedImageFilePath(itemID, kind, i)
+			if oldPath == "" {
+				continue
+			}
+			newPath := replaceIndexInPath(oldPath, kind, i, i-1)
+			if newPath != oldPath {
+				_ = os.Rename(oldPath, newPath)
+			}
+		}
+	} else {
+		// Backward: [toIdx, fromIdx) shift up by one. Descending order.
+		for i := fromIdx - 1; i >= toIdx; i-- {
+			oldPath := f.IndexedImageFilePath(itemID, kind, i)
+			if oldPath == "" {
+				continue
+			}
+			newPath := replaceIndexInPath(oldPath, kind, i, i+1)
+			if newPath != oldPath {
+				_ = os.Rename(oldPath, newPath)
+			}
+		}
+	}
+
+	// Phase 3: move the parked source to its final index.
+	if tmpPath != "" {
+		finalPath := replaceIndexInPath(srcPath, kind, fromIdx, toIdx)
+		if finalPath != srcPath {
+			_ = os.Rename(tmpPath, finalPath)
+		} else {
+			_ = os.Remove(tmpPath)
+		}
+	}
+}
+
+// replaceIndexInPath rewrites the "_<oldIdx>." segment in an indexed image
+// filename to "_<newIdx>.". Returns the original path when no match is found.
+func replaceIndexInPath(path, kind string, oldIdx, newIdx int) string {
+	oldSeg := "_" + strconv.Itoa(oldIdx) + "."
+	newSeg := "_" + strconv.Itoa(newIdx) + "."
+	idx := strings.LastIndex(path, oldSeg)
+	if idx < 0 {
+		return path
+	}
+	return path[:idx] + newSeg + path[idx+len(oldSeg):]
+}
+
+// --- Official /UserImage routes ---
+
+// resolveUserImageTarget determines the target user for /UserImage routes.
+// The userId query parameter selects the target; when absent it defaults to
+// the caller. Authorization: self or admin.
+func (h *Handler) resolveUserImageTarget(w http.ResponseWriter, r *http.Request) (*store.User, bool) {
+	caller := currentUser(r)
+	if caller == nil {
+		writeAuthChallenge(w)
+		return nil, false
+	}
+	targetUID := queryAny(r.URL.Query(), "userId", "UserId")
+	if targetUID == "" {
+		return caller, true
+	}
+	targetUID = store.NormalizeID(targetUID)
+	if targetUID != caller.ID && !caller.IsAdmin {
+		writeWireException(w, wireExceptionSecurity)
+		return nil, false
+	}
+	target, err := h.store.GetUserByID(targetUID)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, "User not found")
+		return nil, false
+	}
+	return target, true
+}
+
+// handleGetUserImageOfficial serves GET /UserImage.
+// Shares the existing avatar store (user_<id>/Primary) and preserves
+// ETag/304/Range via ServeContent.
+func (h *Handler) handleGetUserImageOfficial(w http.ResponseWriter, r *http.Request) {
+	if h.fetcher == nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	target, ok := h.resolveUserImageTarget(w, r)
+	if !ok {
+		return
+	}
+	p := h.fetcher.ImageFilePath("user_"+store.NormalizeID(target.ID), "Primary")
+	if p == "" {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	serveImageFile(w, r, p, "Primary")
+}
+
+// handlePostUserImageOfficial handles POST /UserImage.
+// Self or admin. Uploads raw or base64 image bytes (4 MiB cap including decode
+// bounds) into the existing avatar store and updates the user's avatar tag.
+func (h *Handler) handlePostUserImageOfficial(w http.ResponseWriter, r *http.Request) {
+	target, ok := h.resolveUserImageTarget(w, r)
+	if !ok {
+		return
+	}
+	if h.fetcher == nil {
+		writeWireStatus(w, http.StatusServiceUnavailable)
+		return
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxImageUploadBytes+1))
+	if err != nil || len(raw) == 0 || len(raw) > maxImageUploadBytes {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	data := decodeImageUploadBounded(raw)
+	if len(data) < 32 || len(data) > maxImageUploadBytes {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	tag, _, err := h.fetcher.CacheImageBytes("user_"+store.NormalizeID(target.ID), "Primary", data)
+	if err != nil {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	_ = h.store.SetUserAvatarTag(target.ID, tag)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleDeleteUserImageOfficial handles DELETE /UserImage.
+// Self or admin. Removes the avatar file and clears the user's avatar tag.
+func (h *Handler) handleDeleteUserImageOfficial(w http.ResponseWriter, r *http.Request) {
+	target, ok := h.resolveUserImageTarget(w, r)
+	if !ok {
+		return
+	}
+	if h.fetcher != nil {
+		h.fetcher.DeleteImage("user_"+store.NormalizeID(target.ID), "Primary")
+	}
+	_ = h.store.SetUserAvatarTag(target.ID, "")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// --- Shared helpers ---
+
+// serveImageFile opens and serves an image file with ETag, Cache-Control,
+// Content-Type, and ServeContent (which handles If-None-Match -> 304, HEAD,
+// and Range requests). Same header contract as the existing handleItemImage.
+func serveImageFile(w http.ResponseWriter, r *http.Request, filePath, nameHint string) {
+	f, err := os.Open(filePath)
+	if err != nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		writeWireException(w, wireExceptionResourceNotFound)
+		return
+	}
+	ct := "image/jpeg"
+	lower := strings.ToLower(filePath)
+	if strings.HasSuffix(lower, ".png") {
+		ct = "image/png"
+	}
+	w.Header().Set("ETag", fmt.Sprintf("\"%x-%x\"", fi.Size(), fi.ModTime().UnixNano()))
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	serveName := nameHint
+	if serveName == "" {
+		serveName = filepath.Base(filePath)
+	}
+	http.ServeContent(w, r, serveName, fi.ModTime(), f)
+}
+
+// decodeImageUploadBounded accepts raw JPEG/PNG bytes or a base64 payload
+// (with optional "base64," data-URL prefix). The input is already bounded by
+// maxImageUploadBytes at the read site; base64 decoding allocates at most
+// ~3/4 of the input size, staying within the same budget. Returns the raw
+// bytes unchanged when they are not valid base64.
+func decodeImageUploadBounded(raw []byte) []byte {
+	isRaw := (len(raw) >= 3 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF) ||
+		(len(raw) >= 4 && raw[0] == 0x89 && raw[1] == 'P' && raw[2] == 'N' && raw[3] == 'G')
+	if isRaw {
+		return raw
+	}
+	trimmed := strings.TrimSpace(string(raw))
+	if idx := strings.Index(trimmed, "base64,"); idx != -1 {
+		trimmed = trimmed[idx+7:]
+	}
+	// Decode into a bounded buffer: base64.StdEncoding.DecodeString allocates
+	// len/4*3 bytes, which for a 4 MiB input is ~3 MiB -- within budget.
+	if decoded, err := decodeBase64Bounded(trimmed, maxImageUploadBytes); err == nil && len(decoded) >= 32 {
+		return decoded
+	}
+	return raw
+}
+
+// decodeBase64Bounded decodes a base64 string with a hard output cap so a
+// malicious payload cannot expand memory beyond the upload budget.
+func decodeBase64Bounded(s string, maxOut int) ([]byte, error) {
+	// Worst-case decoded size for base64: (len(s)/4)*3. Reject early if the
+	// input is so large that decoding could exceed the cap.
+	if len(s) > (maxOut/3)*4+4 {
+		return nil, fmt.Errorf("base64 input too large")
+	}
+	decoded := make([]byte, 0, (len(s)/4)*3)
+	for len(s) >= 4 {
+		var quad [4]byte
+		for i := 0; i < 4; i++ {
+			c := s[i]
+			switch {
+			case c >= 'A' && c <= 'Z':
+				quad[i] = c - 'A'
+			case c >= 'a' && c <= 'z':
+				quad[i] = c - 'a' + 26
+			case c >= '0' && c <= '9':
+				quad[i] = c - '0' + 52
+			case c == '+':
+				quad[i] = 62
+			case c == '/':
+				quad[i] = 63
+			case c == '=':
+				quad[i] = 0
+			default:
+				return nil, fmt.Errorf("invalid base64 character")
+			}
+		}
+		b0 := quad[0]<<2 | quad[1]>>4
+		b1 := quad[1]<<4 | quad[2]>>2
+		b2 := quad[2]<<6 | quad[3]
+		decoded = append(decoded, b0)
+		if len(decoded) > maxOut {
+			return nil, fmt.Errorf("decoded exceeds cap")
+		}
+		if s[2] != '=' {
+			decoded = append(decoded, b1)
+			if len(decoded) > maxOut {
+				return nil, fmt.Errorf("decoded exceeds cap")
+			}
+		}
+		if s[3] != '=' {
+			decoded = append(decoded, b2)
+			if len(decoded) > maxOut {
+				return nil, fmt.Errorf("decoded exceeds cap")
+			}
+		}
+		s = s[4:]
+	}
+	if len(s) > 0 {
+		return nil, fmt.Errorf("trailing base64 data")
+	}
+	return decoded, nil
+}
