@@ -676,7 +676,7 @@ func (h *Handler) wsSessionsSnapshot(userID string, isAdmin bool) any {
 			owner = loaded
 			owners[s.UserID] = owner
 		}
-		dto := toSessionDto(s, owner, h.serverID)
+		dto := h.sessionDtoWithState(s, owner)
 		if as, ok := h.active.Get(s.Token); ok {
 			h.attachNowPlaying(&dto, as)
 		}

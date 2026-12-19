@@ -29,7 +29,6 @@ type SessionCapabilities struct {
 	SupportedCommands            []string `json:"SupportedCommands"`
 	SupportsMediaControl         bool     `json:"SupportsMediaControl"`
 	SupportsPersistentIdentifier bool     `json:"SupportsPersistentIdentifier"`
-	SupportsRemoteControl        bool     `json:"SupportsRemoteControl"`
 	IconUrl                      string   `json:"IconUrl,omitempty"`
 }
 

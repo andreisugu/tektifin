@@ -41,6 +41,7 @@ type Scanner struct {
 
 	mu     sync.Mutex
 	status ScanStatus
+	cancel context.CancelFunc
 }
 
 // NewScanner constructs an incremental library scanner over any storage backend
@@ -94,6 +95,34 @@ func (sc *Scanner) Status() ScanStatus {
 	return sc.status
 }
 
+const asyncScanTimeout = 45 * time.Minute
+
+// beginAsyncScan claims the scan slot and registers its cancellation handle in
+// one critical section, so Cancel cannot miss a newly accepted asynchronous run.
+func (sc *Scanner) beginAsyncScan() (context.Context, context.CancelFunc, bool) {
+	sc.mu.Lock()
+	defer sc.mu.Unlock()
+	if !sc.beginScanLocked() {
+		return nil, nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), asyncScanTimeout)
+	sc.cancel = cancel
+	return ctx, cancel, true
+}
+
+// Cancel requests cancellation of the active async scan. It returns false when
+// no async scan is running; repeated calls while a scan finishes are harmless.
+func (sc *Scanner) Cancel() bool {
+	sc.mu.Lock()
+	cancel := sc.cancel
+	sc.mu.Unlock()
+	if cancel == nil {
+		return false
+	}
+	cancel()
+	return true
+}
+
 // TriggerAsync launches a scan in a background goroutine if none is already running.
 func (sc *Scanner) TriggerAsync(forceMetadata bool) bool {
 	return sc.TriggerAsyncOpts(forceMetadata, false)
@@ -101,12 +130,12 @@ func (sc *Scanner) TriggerAsync(forceMetadata bool) bool {
 
 // TriggerAsyncOpts launches a scan with optional forceMetadata and forceReprobe (e.g. MKV chapters backfill).
 func (sc *Scanner) TriggerAsyncOpts(forceMetadata, forceReprobe bool) bool {
-	if !sc.beginScan() {
+	ctx, cancel, ok := sc.beginAsyncScan()
+	if !ok {
 		return false
 	}
 
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 		defer cancel()
 		if err := sc.runLocked(ctx, forceMetadata, forceReprobe); err != nil {
 			log.Printf("[scanner] error: %v", err)
@@ -128,11 +157,17 @@ func (sc *Scanner) ScanSyncOpts(ctx context.Context, forceMetadata, forceReprobe
 	return sc.runLocked(ctx, forceMetadata, forceReprobe)
 }
 
-// beginScan claims the single scan slot, resetting the per-run counters. It
-// returns false when a full or targeted scan already holds it.
+// beginScan claims the single scan slot for synchronous work, resetting the
+// per-run counters. It returns false when another scan already holds it.
 func (sc *Scanner) beginScan() bool {
 	sc.mu.Lock()
 	defer sc.mu.Unlock()
+	sc.cancel = nil
+	return sc.beginScanLocked()
+}
+
+// beginScanLocked claims the scan slot while sc.mu is held.
+func (sc *Scanner) beginScanLocked() bool {
 	if sc.status.Running {
 		return false
 	}
@@ -149,6 +184,7 @@ func (sc *Scanner) beginScan() bool {
 // library, where every title is "new" but nothing is worth announcing.
 func (sc *Scanner) completeRun(runErr error, delta *scanDelta, notify bool) {
 	sc.mu.Lock()
+	sc.cancel = nil
 	sc.status.Running = false
 	sc.status.FinishedAt = time.Now().UTC()
 	if runErr != nil {

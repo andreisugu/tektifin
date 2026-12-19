@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -333,6 +334,43 @@ func TestP16Filters2RestrictedUserScope(t *testing.T) {
 	}
 }
 
+func TestP16Filters2ParentalRatingScope(t *testing.T) {
+	e := newAuthzEnv(t)
+	libID := store.DeterministicID("library:P16Ratings")
+	if err := e.st.SyncLibraries([]store.Library{{ID: libID, Name: "Ratings", CollectionType: "movies", Prefix: "Ratings"}}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	for _, item := range []store.Item{
+		{ID: store.DeterministicID("movie:p16/pg"), LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "PG", OfficialRating: "PG", Genres: []string{"Family"}, Tags: []string{"safe"}},
+		{ID: store.DeterministicID("movie:p16/r"), LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "R", OfficialRating: "R", Genres: []string{"Horror"}, Tags: []string{"mature"}},
+	} {
+		item := item
+		if err := e.st.UpsertItem(&item); err != nil {
+			t.Fatalf("upsert %s: %v", item.Name, err)
+		}
+	}
+	if err := e.st.UpdateUserPermissions(e.viewer.ID, nil, store.RatingLevel("PG")); err != nil {
+		t.Fatalf("update permissions: %v", err)
+	}
+	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
+	req := httptest.NewRequest(http.MethodGet, "/Items/Filters2", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec := httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Filters2 = %d body=%q", rec.Code, rec.Body.String())
+	}
+	qf := p16DecodeFilters(t, rec.Body.Bytes())
+	genres := map[string]bool{}
+	for _, genre := range qf.Genres {
+		genres[genre.Name] = true
+	}
+	if !genres["Family"] || genres["Horror"] {
+		t.Fatalf("parental-scoped genres = %v, want Family without Horror", genres)
+	}
+}
+
 func TestP16GroupingOptions(t *testing.T) {
 	e := newAuthzEnv(t)
 	tvLibID := store.DeterministicID("library:TVShows")
@@ -453,16 +491,13 @@ func TestP16AuthKeysList(t *testing.T) {
 		t.Fatalf("Items count = %d, want 2", len(result.Items))
 	}
 
-	// Verify no raw tokens are exposed and Id is a stable non-empty TokenID
+	// Verify no raw tokens are exposed and Id is a stable positive rowid.
 	for _, item := range result.Items {
 		if item.AccessToken != nil {
 			t.Fatalf("AccessToken exposed in listing: %+v", item)
 		}
-		if item.Id == "" {
-			t.Fatal("Id should not be empty")
-		}
-		if len(item.Id) != 16 {
-			t.Fatalf("Id should be a 16-char TokenID, got %q (len=%d)", item.Id, len(item.Id))
+		if item.Id <= 0 {
+			t.Fatalf("Id should be a positive rowid, got %d", item.Id)
 		}
 		if item.UserId == "" {
 			t.Fatal("UserId should not be empty")
@@ -515,11 +550,8 @@ func TestP16AuthKeysCreate(t *testing.T) {
 	if info.AccessToken == nil || *info.AccessToken == "" {
 		t.Fatal("AccessToken should be returned on create")
 	}
-	if info.Id == "" {
-		t.Fatal("Id should be returned on create")
-	}
-	if len(info.Id) != 16 {
-		t.Fatalf("Id should be a 16-char TokenID, got %q (len=%d)", info.Id, len(info.Id))
+	if info.Id <= 0 {
+		t.Fatalf("Id should be a positive rowid, got %d", info.Id)
 	}
 	if info.AppName == nil || *info.AppName != "TestApp" {
 		t.Fatalf("AppName = %v, want TestApp", info.AppName)
@@ -531,10 +563,13 @@ func TestP16AuthKeysCreate(t *testing.T) {
 		t.Fatal("IsActive should be true on create")
 	}
 
-	// Verify the Id matches the TokenID of the returned token
-	expectedID := store.TokenID(*info.AccessToken)
+	// Verify the Id matches the persisted session rowid.
+	expectedID, err := e.st.APIKeyRowID(*info.AccessToken)
+	if err != nil {
+		t.Fatalf("APIKeyRowID: %v", err)
+	}
 	if info.Id != expectedID {
-		t.Fatalf("Id = %q, want TokenID %q", info.Id, expectedID)
+		t.Fatalf("Id = %d, want rowid %d", info.Id, expectedID)
 	}
 
 	// Verify the key is usable for authentication
@@ -625,8 +660,8 @@ func TestP16AuthKeysListCreateRevokeStability(t *testing.T) {
 	}
 	created := p16DecodeAuthKey(t, rec.Body.Bytes())
 	createdID := created.Id
-	if createdID == "" {
-		t.Fatal("create should return a non-empty Id")
+	if createdID <= 0 {
+		t.Fatalf("create should return a positive rowid, got %d", createdID)
 	}
 
 	// List keys and verify the same ID appears
@@ -647,7 +682,7 @@ func TestP16AuthKeysListCreateRevokeStability(t *testing.T) {
 		}
 	}
 	if !foundInList {
-		t.Fatalf("created key Id %q not found in listing", createdID)
+		t.Fatalf("created key Id %d not found in listing", createdID)
 	}
 
 	// Create a second key to change the list ordering
@@ -678,15 +713,16 @@ func TestP16AuthKeysListCreateRevokeStability(t *testing.T) {
 		}
 	}
 	if !stillFound {
-		t.Fatalf("original key Id %q not found after adding a new key", createdID)
+		t.Fatalf("original key Id %d not found after adding a new key", createdID)
 	}
 
-	// Revoke using the ID from create (should work)
-	req = httptest.NewRequest(http.MethodDelete, "/Auth/Keys/"+createdID, nil)
+	// Revoke using the ID from create (should work).
+	createdKey := strconv.FormatInt(createdID, 10)
+	req = httptest.NewRequest(http.MethodDelete, "/Auth/Keys/"+createdKey, nil)
 	req.RemoteAddr = "127.0.0.1:12345"
 	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
 	rec = httptest.NewRecorder()
-	e.h.handleAuthKeyRevoke(rec, req, createdID)
+	e.h.handleAuthKeyRevoke(rec, req, createdKey)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("DELETE /Auth/Keys/{createdID} = %d, want 204", rec.Code)
 	}
@@ -703,7 +739,7 @@ func TestP16AuthKeysListCreateRevokeStability(t *testing.T) {
 	result = p16DecodeAuthKeysResult(t, rec.Body.Bytes())
 	for _, item := range result.Items {
 		if item.Id == createdID {
-			t.Fatalf("revoked key Id %q still in listing", createdID)
+			t.Fatalf("revoked key Id %d still in listing", createdID)
 		}
 	}
 }

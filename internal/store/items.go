@@ -100,16 +100,18 @@ type MediaStream struct {
 
 // UserData tracks isolated per-user watch progress, played state, and favorites.
 type UserData struct {
-	UserID            string  `json:"user_id"`
-	ItemID            string  `json:"item_id"`
-	PositionTicks     int64   `json:"position_ticks"`
-	Played            bool    `json:"played"`
-	PlayCount         int     `json:"play_count"`
-	IsFavorite        bool    `json:"is_favorite"`
-	HideFromResume    bool    `json:"hide_from_resume"`
-	LastPlayedAt      int64   `json:"last_played_at"`
-	UnplayedItemCount int     `json:"unplayed_item_count"`
-	PlayedPercentage  float64 `json:"played_percentage"`
+	UserID            string   `json:"user_id"`
+	ItemID            string   `json:"item_id"`
+	PositionTicks     int64    `json:"position_ticks"`
+	Played            bool     `json:"played"`
+	PlayCount         int      `json:"play_count"`
+	IsFavorite        bool     `json:"is_favorite"`
+	Likes             *bool    `json:"likes,omitempty"`
+	Rating            *float64 `json:"rating,omitempty"`
+	HideFromResume    bool     `json:"hide_from_resume"`
+	LastPlayedAt      int64    `json:"last_played_at"`
+	UnplayedItemCount int      `json:"unplayed_item_count"`
+	PlayedPercentage  float64  `json:"played_percentage"`
 }
 
 // ItemFilter filters queries for /Users/{uid}/Items and /Items with full Jellyfin filter-bar parity.
@@ -1008,7 +1010,7 @@ func (s *Store) batchUserData(userID string, items []*Item, seriesIDs, seasonIDs
 			args = append(args, id)
 		}
 		rows, err := s.reader().Query(`
-			SELECT item_id, position_ticks, played, play_count, is_favorite, hide_from_resume, last_played_at
+			SELECT item_id, position_ticks, played, play_count, is_favorite, hide_from_resume, last_played_at, likes, rating
 			FROM user_data WHERE user_id = ? AND item_id IN (`+sqlPlaceholders(len(chunk))+`)`, args...)
 		if err != nil {
 			return
@@ -1016,19 +1018,31 @@ func (s *Store) batchUserData(userID string, items []*Item, seriesIDs, seasonIDs
 		for rows.Next() {
 			var itemID string
 			var playedInt, favInt, hideInt int
+			var likesInt sql.NullInt64
+			var ratingVal sql.NullFloat64
 			ud := &UserData{UserID: uid}
-			if err := rows.Scan(&itemID, &ud.PositionTicks, &playedInt, &ud.PlayCount, &favInt, &hideInt, &ud.LastPlayedAt); err != nil {
+			if err := rows.Scan(&itemID, &ud.PositionTicks, &playedInt, &ud.PlayCount, &favInt, &hideInt, &ud.LastPlayedAt, &likesInt, &ratingVal); err != nil {
 				continue
 			}
 			ud.ItemID = itemID
 			ud.Played = playedInt != 0
 			ud.IsFavorite = favInt != 0
 			ud.HideFromResume = hideInt != 0
+			if likesInt.Valid {
+				likes := likesInt.Int64 != 0
+				ud.Likes = &likes
+			}
+			if ratingVal.Valid {
+				rating := ratingVal.Float64
+				ud.Rating = &rating
+			}
 			if dst, ok := byItem[itemID]; ok {
 				dst.PositionTicks = ud.PositionTicks
 				dst.Played = ud.Played
 				dst.PlayCount = ud.PlayCount
 				dst.IsFavorite = ud.IsFavorite
+				dst.Likes = ud.Likes
+				dst.Rating = ud.Rating
 				dst.HideFromResume = ud.HideFromResume
 				dst.LastPlayedAt = ud.LastPlayedAt
 			}
@@ -1371,16 +1385,26 @@ func (s *Store) GetUserData(userID string, it *Item) (*UserData, error) {
 	userID = NormalizeID(userID)
 	ud := &UserData{UserID: userID, ItemID: it.ID}
 	var playedInt, favInt, hideInt int
+	var likesInt sql.NullInt64
+	var ratingVal sql.NullFloat64
 	err := s.reader().QueryRow(`
-		SELECT position_ticks, played, play_count, is_favorite, hide_from_resume, last_played_at
+		SELECT position_ticks, played, play_count, is_favorite, hide_from_resume, last_played_at, likes, rating
 		FROM user_data WHERE user_id = ? AND item_id = ?`, userID, it.ID,
-	).Scan(&ud.PositionTicks, &playedInt, &ud.PlayCount, &favInt, &hideInt, &ud.LastPlayedAt)
+	).Scan(&ud.PositionTicks, &playedInt, &ud.PlayCount, &favInt, &hideInt, &ud.LastPlayedAt, &likesInt, &ratingVal)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
 	ud.Played = playedInt != 0
 	ud.IsFavorite = favInt != 0
 	ud.HideFromResume = hideInt != 0
+	if likesInt.Valid {
+		likes := likesInt.Int64 != 0
+		ud.Likes = &likes
+	}
+	if ratingVal.Valid {
+		rating := ratingVal.Float64
+		ud.Rating = &rating
+	}
 
 	if it.Kind == "Series" || it.Kind == "Season" {
 		col := "series_id"

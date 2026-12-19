@@ -589,6 +589,18 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 	if err := s.backfillInheritedParentalLevels(); err != nil {
 		return err
 	}
+	if err := s.EnsurePlaystateRatingSchema(); err != nil {
+		return err
+	}
+	if err := s.MigrateSessionsP14a(); err != nil {
+		return err
+	}
+	if err := s.MigrateTaskTriggersP14b(); err != nil {
+		return err
+	}
+	if err := s.MigrateImagesP15(); err != nil {
+		return err
+	}
 	return s.backfillFacets()
 }
 
@@ -884,6 +896,9 @@ func (s *Store) PruneStaleSessions(maxAgeSec int64) (int64, error) {
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
+		return 0, err
+	}
+	if err := s.cleanupOrphanedSessionStateP14a(); err != nil {
 		return 0, err
 	}
 	return n, nil

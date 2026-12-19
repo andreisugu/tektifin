@@ -27,7 +27,6 @@ type ClientCapabilitiesDto struct {
 	SupportedCommands            []string `json:"SupportedCommands"`
 	SupportsMediaControl         bool     `json:"SupportsMediaControl"`
 	SupportsPersistentIdentifier bool     `json:"SupportsPersistentIdentifier"`
-	SupportsRemoteControl        bool     `json:"SupportsRemoteControl,omitempty"`
 	IconUrl                      string   `json:"IconUrl,omitempty"`
 }
 
@@ -70,7 +69,6 @@ func toClientCapabilitiesDto(caps *store.SessionCapabilities) *ClientCapabilitie
 		SupportedCommands:            nonNilStringSlice(caps.SupportedCommands),
 		SupportsMediaControl:         caps.SupportsMediaControl,
 		SupportsPersistentIdentifier: caps.SupportsPersistentIdentifier,
-		SupportsRemoteControl:        caps.SupportsRemoteControl,
 		IconUrl:                      caps.IconUrl,
 	}
 }
@@ -149,7 +147,6 @@ func (h *Handler) handleSessionsCapabilitiesP14a(w http.ResponseWriter, r *http.
 			}
 			caps.SupportsMediaControl = body.SupportsMediaControl
 			caps.SupportsPersistentIdentifier = body.SupportsPersistentIdentifier
-			caps.SupportsRemoteControl = body.SupportsRemoteControl
 			caps.IconUrl = body.IconUrl
 		}
 	}
@@ -205,7 +202,6 @@ func (h *Handler) handleSessionsCapabilitiesFullP14a(w http.ResponseWriter, r *h
 		SupportedCommands:            body.SupportedCommands,
 		SupportsMediaControl:         body.SupportsMediaControl,
 		SupportsPersistentIdentifier: body.SupportsPersistentIdentifier,
-		SupportsRemoteControl:        body.SupportsRemoteControl,
 		IconUrl:                      body.IconUrl,
 	}
 	if err := h.store.SetSessionCapabilities(sess.Token, caps); err != nil {

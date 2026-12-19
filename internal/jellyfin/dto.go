@@ -149,21 +149,24 @@ type PinRedeemResult struct {
 
 // SessionInfoDto matches Jellyfin 10.10 SessionInfoDto.
 type SessionInfoDto struct {
-	Id                    string           `json:"Id"`
-	UserId                string           `json:"UserId"`
-	UserName              string           `json:"UserName"`
-	Client                string           `json:"Client"`
-	LastActivityDate      string           `json:"LastActivityDate"`
-	DeviceName            string           `json:"DeviceName"`
-	DeviceId              string           `json:"DeviceId"`
-	ApplicationVersion    string           `json:"ApplicationVersion"`
-	IsActive              bool             `json:"IsActive"`
-	SupportsMediaControl  bool             `json:"SupportsMediaControl"`
-	SupportsRemoteControl bool             `json:"SupportsRemoteControl"`
-	PlayableMediaTypes    []string         `json:"PlayableMediaTypes"`
-	ServerId              string           `json:"ServerId"`
-	NowPlayingItem        *BaseItemDto     `json:"NowPlayingItem,omitempty"`
-	PlayState             *PlayerStateInfo `json:"PlayState,omitempty"`
+	Id                    string                 `json:"Id"`
+	UserId                string                 `json:"UserId"`
+	UserName              string                 `json:"UserName"`
+	Client                string                 `json:"Client"`
+	LastActivityDate      string                 `json:"LastActivityDate"`
+	DeviceName            string                 `json:"DeviceName"`
+	DeviceId              string                 `json:"DeviceId"`
+	ApplicationVersion    string                 `json:"ApplicationVersion"`
+	IsActive              bool                   `json:"IsActive"`
+	SupportsMediaControl  bool                   `json:"SupportsMediaControl"`
+	SupportsRemoteControl bool                   `json:"SupportsRemoteControl"`
+	PlayableMediaTypes    []string               `json:"PlayableMediaTypes"`
+	SupportedCommands     []string               `json:"SupportedCommands"`
+	Capabilities          *ClientCapabilitiesDto `json:"Capabilities,omitempty"`
+	ServerId              string                 `json:"ServerId"`
+	NowPlayingItem        *BaseItemDto           `json:"NowPlayingItem,omitempty"`
+	NowViewingItem        *BaseItemDto           `json:"NowViewingItem,omitempty"`
+	PlayState             *PlayerStateInfo       `json:"PlayState,omitempty"`
 }
 
 // PlayerStateInfo matches Jellyfin 10.10 PlayerStateInfo for /Sessions.
@@ -195,15 +198,17 @@ type QueryResult struct {
 
 // UserItemDataDto matches Jellyfin 10.10 UserItemDataDto.
 type UserItemDataDto struct {
-	PlaybackPositionTicks int64   `json:"PlaybackPositionTicks"`
-	PlayCount             int     `json:"PlayCount"`
-	IsFavorite            bool    `json:"IsFavorite"`
-	Played                bool    `json:"Played"`
-	Key                   string  `json:"Key"`
-	ItemId                string  `json:"ItemId"`
-	UnplayedItemCount     *int    `json:"UnplayedItemCount,omitempty"`
-	PlayedPercentage      float64 `json:"PlayedPercentage,omitempty"`
-	LastPlayedDate        *string `json:"LastPlayedDate,omitempty"`
+	PlaybackPositionTicks int64    `json:"PlaybackPositionTicks"`
+	PlayCount             int      `json:"PlayCount"`
+	IsFavorite            bool     `json:"IsFavorite"`
+	Likes                 *bool    `json:"Likes,omitempty"`
+	Rating                *float64 `json:"Rating,omitempty"`
+	Played                bool     `json:"Played"`
+	Key                   string   `json:"Key"`
+	ItemId                string   `json:"ItemId"`
+	UnplayedItemCount     *int     `json:"UnplayedItemCount,omitempty"`
+	PlayedPercentage      float64  `json:"PlayedPercentage,omitempty"`
+	LastPlayedDate        *string  `json:"LastPlayedDate,omitempty"`
 }
 
 // BaseItemDto matches Jellyfin 10.10 BaseItemDto for Libraries, Series, Seasons, Episodes, Movies, Genres.
@@ -570,6 +575,7 @@ func toSessionDto(sess *store.Session, u *store.User, serverID string) SessionIn
 		IsActive:             true,
 		SupportsMediaControl: false,
 		PlayableMediaTypes:   []string{"Video"},
+		SupportedCommands:    []string{},
 		ServerId:             serverID,
 	}
 }
@@ -1226,6 +1232,8 @@ func toUserDataDto(it *store.Item) UserItemDataDto {
 	dto.PlaybackPositionTicks = ud.PositionTicks
 	dto.PlayCount = ud.PlayCount
 	dto.IsFavorite = ud.IsFavorite
+	dto.Likes = ud.Likes
+	dto.Rating = ud.Rating
 	dto.Played = ud.Played
 	dto.PlayedPercentage = ud.PlayedPercentage
 	if it.Kind == "Series" || it.Kind == "Season" {

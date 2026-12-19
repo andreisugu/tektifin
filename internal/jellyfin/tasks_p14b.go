@@ -237,8 +237,8 @@ func (h *Handler) handleScheduledTaskStartP14b(w http.ResponseWriter, r *http.Re
 }
 
 // handleScheduledTaskStopP14b serves DELETE /ScheduledTasks/Running/{taskId}.
-// The scanner does not support cancellation; this is a truthful no-op that
-// returns 204 without claiming to stop the scan.
+// It cancels the scanner's active async context; stopping an idle scanner remains
+// an idempotent 204.
 func (h *Handler) handleScheduledTaskStopP14b(w http.ResponseWriter, r *http.Request, taskID string) {
 	u := currentUser(r)
 	if u == nil || !u.IsAdmin {
@@ -250,7 +250,9 @@ func (h *Handler) handleScheduledTaskStopP14b(w http.ResponseWriter, r *http.Req
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	// The scanner has no cancellation API. Return 204 without claiming to stop.
+	if h.scanner != nil {
+		h.scanner.Cancel()
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

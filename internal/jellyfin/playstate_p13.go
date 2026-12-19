@@ -12,16 +12,6 @@ import (
 	"github.com/andreisugu/tektifin/internal/store"
 )
 
-// playstateUserItemDataDto extends UserItemDataDto with the nullable Likes and
-// Rating fields that Jellyfin 10.10 includes in UserItemDataDto responses.
-// The shared UserItemDataDto in dto.go does not carry these fields yet; the
-// integrator should add them there and drop this slice-local type.
-type playstateUserItemDataDto struct {
-	UserItemDataDto
-	Likes  *bool    `json:"Likes,omitempty"`
-	Rating *float64 `json:"Rating,omitempty"`
-}
-
 // playstateBodyFromQuery builds the JSON body that handlePlaybackProgress
 // expects, mapping the PlayingItems query parameters onto body fields. The
 // existing pipeline reads ItemId/MediaSourceId/PositionTicks/IsPaused/
@@ -32,13 +22,25 @@ func playstateBodyFromQuery(itemID string, q map[string][]string) []byte {
 	if v := queryAny(q, "mediaSourceId", "MediaSourceId"); v != "" {
 		body["MediaSourceId"] = v
 	}
+	if v := queryAny(q, "playSessionId", "PlaySessionId"); v != "" {
+		body["PlaySessionId"] = v
+	}
+	if v := queryAny(q, "playMethod", "PlayMethod"); v != "" {
+		body["PlayMethod"] = v
+	}
 	if v := queryAny(q, "positionTicks", "PositionTicks"); v != "" {
 		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
 			body["PositionTicks"] = n
 		}
 	}
-	if v := queryAny(q, "isPaused", "IsPaused"); v != "" {
-		body["IsPaused"] = strings.EqualFold(v, "true")
+	if v := queryTriBool(q, "isPaused", "IsPaused"); v != nil {
+		body["IsPaused"] = *v
+	}
+	if v := queryTriBool(q, "isMuted", "IsMuted"); v != nil {
+		body["IsMuted"] = *v
+	}
+	if v := queryTriBool(q, "canSeek", "CanSeek"); v != nil {
+		body["CanSeek"] = *v
 	}
 	if v := queryAny(q, "audioStreamIndex", "AudioStreamIndex"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
@@ -106,22 +108,14 @@ func (h *Handler) resolveRatingTarget(w http.ResponseWriter, r *http.Request) (c
 	return caller, target, true
 }
 
-// playstateRatingDTO builds the response DTO from stored user data plus the
-// slice-specific rating/likes columns.
-func (h *Handler) playstateRatingDTO(target *store.User, itemID string) playstateUserItemDataDto {
+// playstateRatingDTO builds the response from the same hydrated user data used
+// by every other item response, including nullable likes and rating.
+func (h *Handler) playstateRatingDTO(target *store.User, itemID string) UserItemDataDto {
 	it, err := h.store.GetItem(itemID, target.ID, false)
 	if err != nil {
-		return playstateUserItemDataDto{
-			UserItemDataDto: UserItemDataDto{Key: itemID, ItemId: itemID},
-		}
+		return UserItemDataDto{Key: itemID, ItemId: itemID}
 	}
-	base := toUserDataDto(it)
-	likes, rating, _ := h.store.GetPlaystateRating(target.ID, itemID)
-	return playstateUserItemDataDto{
-		UserItemDataDto: base,
-		Likes:           likes,
-		Rating:          rating,
-	}
+	return toUserDataDto(it)
 }
 
 // handleUpdateRating serves POST /UserItems/{itemId}/Rating (UpdateUserItemRating).

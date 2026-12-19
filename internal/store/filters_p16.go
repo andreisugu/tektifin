@@ -1,7 +1,9 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 )
 
@@ -30,6 +32,7 @@ type QueryFilters struct {
 // APIKeyInfo represents one API key row with joined user information.
 // Token is never exposed; TokenID is the opaque non-secret identifier.
 type APIKeyInfo struct {
+	ID               int64  `json:"Id"`
 	TokenID          string `json:"TokenId"`
 	UserID           string `json:"UserId"`
 	UserName         string `json:"UserName"`
@@ -50,29 +53,32 @@ type GroupingOption struct {
 
 // GetQueryFilters returns distinct genres (as NameGuidPair with deterministic
 // IDs) and tags for /Items/Filters2, scoped to the target user's accessible
-// libraries. Honors userID (library ACL), parentID (library restriction), and
-// includeItemTypes (kind restriction). Uses indexed facet queries, no N+1.
+// libraries and parental rating. Honors userID (library/rating ACLs), parentID
+// (library restriction), and includeItemTypes (kind restriction). Uses indexed
+// facet queries, no N+1.
 func (s *Store) GetQueryFilters(userID, parentID string, includeItemTypes []string) (*QueryFilters, error) {
-	// Resolve the target user's accessible libraries for ACL scoping.
+	// Resolve the target user's library and parental-rating ACLs.
 	var userLibIDs []string
+	maxParentalRating := 0
 	if userID != "" {
 		u, err := s.GetUserByID(userID)
 		if err != nil {
 			return nil, err
 		}
-		if u != nil && !u.IsAdmin && len(u.EnabledLibraries) > 0 {
+		if u != nil {
 			userLibIDs = u.EnabledLibraries
+			maxParentalRating = u.MaxParentalRating
 		}
 	}
 
 	parent := NormalizeID(parentID)
 	kinds := normalizeKinds(includeItemTypes)
 
-	genres, err := s.facetNameGuidPairsScoped("item_genres", "genre", "genre_lower", parent, kinds, userLibIDs)
+	genres, err := s.facetNameGuidPairsScoped("item_genres", "genre", "genre_lower", parent, kinds, userLibIDs, maxParentalRating)
 	if err != nil {
 		return nil, err
 	}
-	tags, err := s.facetNamesScoped("item_tags", "tag", "tag_lower", parent, kinds, userLibIDs)
+	tags, err := s.facetNamesScoped("item_tags", "tag", "tag_lower", parent, kinds, userLibIDs, maxParentalRating)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +102,7 @@ func normalizeKinds(includeItemTypes []string) []string {
 // facet value. parentID optionally restricts to a library; kinds optionally
 // restricts to item kinds; userLibIDs optionally restricts to the user's
 // enabled libraries (empty = no library restriction).
-func (s *Store) facetNameGuidPairsScoped(table, valueCol, lowerCol, parentID string, kinds []string, userLibIDs []string) ([]NameGuidPair, error) {
+func (s *Store) facetNameGuidPairsScoped(table, valueCol, lowerCol, parentID string, kinds []string, userLibIDs []string, maxParentalRating int) ([]NameGuidPair, error) {
 	q := `SELECT MIN(f.` + valueCol + `), f.` + lowerCol + ` FROM ` + table + ` f JOIN items i ON i.id = f.item_id WHERE ` + seriesMovieScope
 	args := []any{}
 	if parentID != "" {
@@ -108,6 +114,10 @@ func (s *Store) facetNameGuidPairsScoped(table, valueCol, lowerCol, parentID str
 		for _, id := range userLibIDs {
 			args = append(args, NormalizeID(id))
 		}
+	}
+	if maxParentalRating > 0 {
+		q += ` AND i.parental_level <= ?`
+		args = append(args, maxParentalRating)
 	}
 	if len(kinds) > 0 {
 		q += ` AND LOWER(i.kind) IN (` + placeholders(len(kinds)) + `)`
@@ -139,7 +149,7 @@ func (s *Store) facetNameGuidPairsScoped(table, valueCol, lowerCol, parentID str
 // ordered case-insensitively. parentID optionally restricts to a library;
 // kinds optionally restricts to item kinds; userLibIDs optionally restricts
 // to the user's enabled libraries (empty = no library restriction).
-func (s *Store) facetNamesScoped(table, valueCol, lowerCol, parentID string, kinds []string, userLibIDs []string) ([]string, error) {
+func (s *Store) facetNamesScoped(table, valueCol, lowerCol, parentID string, kinds []string, userLibIDs []string, maxParentalRating int) ([]string, error) {
 	q := `SELECT MIN(f.` + valueCol + `) FROM ` + table + ` f JOIN items i ON i.id = f.item_id WHERE ` + seriesMovieScope
 	args := []any{}
 	if parentID != "" {
@@ -151,6 +161,10 @@ func (s *Store) facetNamesScoped(table, valueCol, lowerCol, parentID string, kin
 		for _, id := range userLibIDs {
 			args = append(args, NormalizeID(id))
 		}
+	}
+	if maxParentalRating > 0 {
+		q += ` AND i.parental_level <= ?`
+		args = append(args, maxParentalRating)
 	}
 	if len(kinds) > 0 {
 		q += ` AND LOWER(i.kind) IN (` + placeholders(len(kinds)) + `)`
@@ -191,7 +205,7 @@ func placeholders(n int) string {
 // in a single indexed query (no per-key user lookups).
 func (s *Store) ListAPIKeysJoined() ([]APIKeyInfo, error) {
 	rows, err := s.reader().Query(`
-		SELECT s.token, s.user_id, u.username, s.client, s.version, s.device, s.device_id, s.created_at, s.last_seen_at
+		SELECT s.rowid, s.token, s.user_id, u.username, s.client, s.version, s.device, s.device_id, s.created_at, s.last_seen_at
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.is_api_key = 1 ORDER BY s.created_at DESC`)
 	if err != nil {
@@ -200,12 +214,14 @@ func (s *Store) ListAPIKeysJoined() ([]APIKeyInfo, error) {
 	defer rows.Close()
 	out := []APIKeyInfo{}
 	for rows.Next() {
+		var id int64
 		var token, userID, username, client, version, device, deviceID string
 		var createdAt, lastSeenAt int64
-		if err := rows.Scan(&token, &userID, &username, &client, &version, &device, &deviceID, &createdAt, &lastSeenAt); err != nil {
+		if err := rows.Scan(&id, &token, &userID, &username, &client, &version, &device, &deviceID, &createdAt, &lastSeenAt); err != nil {
 			return nil, err
 		}
 		out = append(out, APIKeyInfo{
+			ID:               id,
 			TokenID:          TokenID(token),
 			UserID:           userID,
 			UserName:         username,
@@ -219,6 +235,32 @@ func (s *Store) ListAPIKeysJoined() ([]APIKeyInfo, error) {
 		})
 	}
 	return out, rows.Err()
+}
+
+// APIKeyRowID returns the stable SQLite rowid published as AuthenticationInfo.Id.
+func (s *Store) APIKeyRowID(token string) (int64, error) {
+	var id int64
+	err := s.reader().QueryRow(`SELECT rowid FROM sessions WHERE token = ? AND is_api_key = 1`, token).Scan(&id)
+	if err == sql.ErrNoRows {
+		return 0, ErrNotFound
+	}
+	return id, err
+}
+
+// DeleteAPIKeyP16 revokes by the published numeric rowid, with TokenID and raw
+// token fallback for compatibility with the existing admin console.
+func (s *Store) DeleteAPIKeyP16(idOrToken string) error {
+	idOrToken = strings.TrimSpace(idOrToken)
+	if id, err := strconv.ParseInt(idOrToken, 10, 64); err == nil && id > 0 {
+		res, err := s.db.Exec(`DELETE FROM sessions WHERE rowid = ? AND is_api_key = 1`, id)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			return nil
+		}
+	}
+	return s.DeleteAPIKeyByID(idOrToken)
 }
 
 // CreateAPIKey creates a new static API key for the given user. The app name

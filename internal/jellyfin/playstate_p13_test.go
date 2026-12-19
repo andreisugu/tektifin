@@ -164,7 +164,7 @@ func TestP13RatingPostDelete(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("rate: status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
 	}
-	var dto playstateUserItemDataDto
+	var dto UserItemDataDto
 	if err := json.Unmarshal(rec.Body.Bytes(), &dto); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestP13RatingPostDelete(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("delete rating: status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
 	}
-	var dtoDel playstateUserItemDataDto
+	var dtoDel UserItemDataDto
 	if err := json.Unmarshal(rec.Body.Bytes(), &dtoDel); err != nil {
 		t.Fatalf("decode delete response: %v", err)
 	}

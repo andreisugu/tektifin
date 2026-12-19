@@ -135,6 +135,10 @@ type ActiveStream struct {
 	PositionTicks       int64  `json:"position_ticks"`
 	RuntimeTicks        int64  `json:"runtime_ticks"`
 	IsPaused            bool   `json:"is_paused"`
+	IsMuted             bool   `json:"is_muted"`
+	PlaySessionID       string `json:"play_session_id,omitempty"`
+	PlayMethod          string `json:"play_method,omitempty"`
+	CanSeek             *bool  `json:"can_seek,omitempty"`
 	MediaSourceID       string `json:"media_source_id,omitempty"`
 	AudioStreamIndex    *int   `json:"audio_stream_index,omitempty"`
 	SubtitleStreamIndex *int   `json:"subtitle_stream_index,omitempty"`

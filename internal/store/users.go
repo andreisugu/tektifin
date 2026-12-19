@@ -509,8 +509,10 @@ func (s *Store) LookupSession(token string) (*Session, *User, error) {
 
 // DeleteSession revokes a single bearer token or API key.
 func (s *Store) DeleteSession(token string) error {
-	_, err := s.db.Exec(`DELETE FROM sessions WHERE token = ?`, strings.TrimSpace(token))
-	return err
+	if _, err := s.db.Exec(`DELETE FROM sessions WHERE token = ?`, strings.TrimSpace(token)); err != nil {
+		return err
+	}
+	return s.cleanupOrphanedSessionStateP14a()
 }
 
 // ListDevices returns all logged-in client sessions (excluding static API keys).
@@ -559,6 +561,9 @@ func (s *Store) DeleteDevice(deviceOrID, callerUserID string, isAdmin bool) erro
 		res, err = s.db.Exec(`DELETE FROM sessions WHERE is_api_key = 0 AND user_id = ? AND (device_id = ? OR token = ? OR substr(token, 1, 16) = ?)`, NormalizeID(callerUserID), deviceOrID, deviceOrID, deviceOrID)
 	}
 	if err != nil {
+		return err
+	}
+	if err := s.cleanupOrphanedSessionStateP14a(); err != nil {
 		return err
 	}
 	n, _ := res.RowsAffected()

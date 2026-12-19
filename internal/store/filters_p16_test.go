@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -194,6 +195,64 @@ func TestGetQueryFiltersUserLibraryScope(t *testing.T) {
 	}
 }
 
+func TestGetQueryFiltersParentalRatingScope(t *testing.T) {
+	st := openUserStore(t)
+	libID := DeterministicID("library:Ratings")
+	if err := st.SyncLibraries([]Library{{ID: libID, Name: "Ratings", CollectionType: "movies", Prefix: "Ratings"}}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	for _, item := range []Item{
+		{ID: DeterministicID("movie:pg"), LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "PG", OfficialRating: "PG", Genres: []string{"Family"}, Tags: []string{"safe"}},
+		{ID: DeterministicID("movie:r"), LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "R", OfficialRating: "R", Genres: []string{"Horror"}, Tags: []string{"mature"}},
+	} {
+		item := item
+		if err := st.UpsertItem(&item); err != nil {
+			t.Fatalf("upsert %s: %v", item.Name, err)
+		}
+	}
+	viewer, _ := st.CreateUser("viewer", "pw", false, "auto")
+	if err := st.UpdateUserPermissions(viewer.ID, nil, RatingLevel("PG")); err != nil {
+		t.Fatalf("update permissions: %v", err)
+	}
+
+	qf, err := st.GetQueryFilters(viewer.ID, "", nil)
+	if err != nil {
+		t.Fatalf("GetQueryFilters: %v", err)
+	}
+	genres := map[string]bool{}
+	for _, genre := range qf.Genres {
+		genres[genre.Name] = true
+	}
+	if !genres["Family"] || genres["Horror"] {
+		t.Fatalf("parental-scoped genres = %v, want Family without Horror", genres)
+	}
+	tags := map[string]bool{}
+	for _, tag := range qf.Tags {
+		tags[tag] = true
+	}
+	if !tags["safe"] || tags["mature"] {
+		t.Fatalf("parental-scoped tags = %v, want safe without mature", tags)
+	}
+
+	// Admin status does not bypass the admin's own saved restrictions; this
+	// matches canAccessItem and every existing item-query path.
+	admin, _ := st.CreateUser("admin", "pw", true, "auto")
+	if err := st.UpdateUserPermissions(admin.ID, nil, RatingLevel("PG")); err != nil {
+		t.Fatalf("update admin permissions: %v", err)
+	}
+	qf, err = st.GetQueryFilters(admin.ID, "", nil)
+	if err != nil {
+		t.Fatalf("GetQueryFilters admin: %v", err)
+	}
+	genres = map[string]bool{}
+	for _, genre := range qf.Genres {
+		genres[genre.Name] = true
+	}
+	if !genres["Family"] || genres["Horror"] {
+		t.Fatalf("restricted admin genres = %v, want Family without Horror", genres)
+	}
+}
+
 func TestListAPIKeysJoined(t *testing.T) {
 	st := openUserStore(t)
 	admin, _ := st.CreateUser("admin", "pw", true, "auto")
@@ -221,6 +280,24 @@ func TestListAPIKeysJoined(t *testing.T) {
 	}
 	if len(infos) != 2 {
 		t.Fatalf("ListAPIKeysJoined returned %d keys, want 2", len(infos))
+	}
+	for _, key := range []*Session{key1, key2} {
+		rowID, err := st.APIKeyRowID(key.Token)
+		if err != nil {
+			t.Fatalf("APIKeyRowID: %v", err)
+		}
+		if rowID <= 0 {
+			t.Fatalf("APIKeyRowID = %d, want positive", rowID)
+		}
+		found := false
+		for _, info := range infos {
+			if info.ID == rowID && info.TokenID == TokenID(key.Token) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("key rowid %d missing from listing", rowID)
+		}
 	}
 
 	// Verify joined user info
@@ -261,6 +338,45 @@ func TestListAPIKeysJoined(t *testing.T) {
 				// Found matching key
 			}
 		}
+	}
+}
+
+func TestDeleteAPIKeyP16RowIDStability(t *testing.T) {
+	st := openUserStore(t)
+	admin, _ := st.CreateUser("admin", "pw", true, "auto")
+	first, err := st.CreateAPIKey(admin.ID, "First", "")
+	if err != nil {
+		t.Fatalf("create first key: %v", err)
+	}
+	firstID, err := st.APIKeyRowID(first.Token)
+	if err != nil {
+		t.Fatalf("first rowid: %v", err)
+	}
+	second, err := st.CreateAPIKey(admin.ID, "Second", "")
+	if err != nil {
+		t.Fatalf("create second key: %v", err)
+	}
+
+	infos, err := st.ListAPIKeysJoined()
+	if err != nil {
+		t.Fatalf("list keys: %v", err)
+	}
+	for _, info := range infos {
+		if info.TokenID == TokenID(first.Token) && info.ID != firstID {
+			t.Fatalf("first key ID changed from %d to %d", firstID, info.ID)
+		}
+	}
+	if err := st.DeleteAPIKeyP16(strconv.FormatInt(firstID, 10)); err != nil {
+		t.Fatalf("revoke by rowid: %v", err)
+	}
+	if _, _, err := st.LookupSession(first.Token); err == nil {
+		t.Fatal("first key still authenticates after rowid revoke")
+	}
+	if _, _, err := st.LookupSession(second.Token); err != nil {
+		t.Fatalf("second key affected by first revoke: %v", err)
+	}
+	if err := st.DeleteAPIKeyP16(strconv.FormatInt(firstID, 10)); err != ErrNotFound {
+		t.Fatalf("second rowid revoke error = %v, want ErrNotFound", err)
 	}
 }
 

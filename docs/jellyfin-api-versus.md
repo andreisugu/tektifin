@@ -21,7 +21,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 
 - The OpenAPI surface is **309 paths and 362 standard operations** (201 GET, 129 POST, 32 DELETE; 20 HEAD operations excluded). The real core controller surface has **396 non-HEAD route-method pairs**: **35 controller-only routes** plus **1 spec-only operation** (`GET /Tmdb/ClientConfiguration` from the bundled TMDb provider controller) relative to the spec.
 - **111 operations are implemented cleanly enough to count as `implemented`**, but **79 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
-- The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **56 / 153** official fields, `MediaStream` **26 / 63**, `MediaSourceInfo` **30 / 45**, `SessionInfoDto` **15 / 29**, and `UserPolicy` **43 / 43**.
+- The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **56 / 153** official fields, `MediaStream` **26 / 63**, `MediaSourceInfo` **30 / 45**, `SessionInfoDto` **18 / 29**, and `UserPolicy` **43 / 43**.
 - Query-parameter debt is concentrated in a few high-fanout operations: `GET /Items` has **86** official query params, and the top 20 operations account for 895 of the 1,665 query params (53.8%), while the four direct-play stream routes expose **48–51** each. The stream handlers intentionally accept direct-play only.
 - **12 partial** and **11 stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **9** missing operations have an exact collision/shadowing explanation rather than a plain 404.
 - **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **251 non-implemented operations** (`12 partial + 11 stub + 228 missing`).
@@ -342,12 +342,12 @@ The primary DTO diff below is generated from `dto_gaps.json`, which compares JSO
 | UserDto | 12 / 14 | 2 / 0 | missing: PrimaryImageAspectRatio, ServerName |
 | UserConfiguration | 16 / 16 | 0 / 0 | matches |
 | UserPolicy | 43 / 43 | 0 / 0 | matches |
-| SessionInfoDto | 15 / 29 | 14 / 0 | missing: AdditionalUsers, Capabilities, DeviceType, HasCustomDeviceName, LastPausedDate, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems, NowViewingItem, PlaylistItemId, RemoteEndPoint, SupportedCommands, TranscodingInfo, UserPrimaryImageTag |
+| SessionInfoDto | 18 / 29 | 11 / 0 | missing: AdditionalUsers, DeviceType, HasCustomDeviceName, LastPausedDate, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems, PlaylistItemId, RemoteEndPoint, TranscodingInfo, UserPrimaryImageTag |
 | PlayerStateInfo | 8 / 12 | 4 / 0 | missing: LiveStreamId, PlaybackOrder, RepeatMode, VolumeLevel |
 | AuthenticationResult | 4 / 4 | 0 / 0 | matches |
 | PublicSystemInfo | 7 / 7 | 0 / 0 | matches |
 | SystemInfo | 27 / 27 | 1 / 1 | missing: PackageName; extra: ServerType |
-| UserItemDataDto | 9 / 11 | 2 / 0 | missing: Likes, Rating |
+| UserItemDataDto | 11 / 11 | 0 / 0 | matches |
 | MediaSourceInfo | 30 / 45 | 16 / 1 | missing: AnalyzeDurationMs, BufferMs, EncoderPath, EncoderProtocol, FallbackMaxStreamingBitrate, HasSegments, IsoType, LiveStreamId, OpenToken, RequiredHttpHeaders, Timestamp, TranscodingContainer, TranscodingSubProtocol, TranscodingUrl, UseMostCompatibleTranscodingProfile, Video3DFormat; extra: DirectStreamUrl |
 | MediaStreamDto → MediaStream | 26 / 63 | 37 / 0 | missing: AspectRatio, AudioSpatialFormat, BitRate, BlPresentFlag, CodecTag, CodecTimeBase, ColorPrimaries, ColorRange, ColorSpace, ColorTransfer, Comment, DvBlSignalCompatibilityId, DvLevel, DvProfile, DvVersionMajor, DvVersionMinor, ElPresentFlag, IsAVC, IsAnamorphic, IsHearingImpaired, Level, LocalizedDefault, LocalizedExternal, LocalizedForced, LocalizedHearingImpaired, LocalizedUndefined, NalLengthSize, PacketLength, PixelFormat, Profile, RefFrames, ReferenceFrameRate, Rotation, RpuPresentFlag, Score, TimeBase, VideoDoViTitle |
 | PlaybackInfoResponse | 2 / 3 | 1 / 0 | missing: ErrorCode |

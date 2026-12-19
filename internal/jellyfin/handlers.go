@@ -58,6 +58,9 @@ type Handler struct {
 	trickMu    sync.Mutex
 	trickCache map[string]trickplayCacheEntry
 
+	// playstateStops suppresses exact stop retries independently per session.
+	playstateStops *playstateStopTracker
+
 	// now is injectable in tests for deterministic parental-schedule checks.
 	now func() time.Time
 }
@@ -65,19 +68,20 @@ type Handler struct {
 // NewHandler wires all Jellyfin API dependencies.
 func NewHandler(cfg *config.Config, st *store.Store, dav storage.Backend, fetcher *metadata.Fetcher, scanner *metadata.Scanner, serverID string) *Handler {
 	h := &Handler{
-		cfg:        cfg,
-		store:      st,
-		dav:        dav,
-		fetcher:    fetcher,
-		scanner:    scanner,
-		subs:       subtitles.NewClient(),
-		qc:         NewQuickConnectStore(),
-		active:     NewActiveSessionTracker(),
-		auth:       newAuthRateLimiter(),
-		ws:         NewWSHub(),
-		serverID:   serverID,
-		trickCache: make(map[string]trickplayCacheEntry),
-		now:        time.Now,
+		cfg:            cfg,
+		store:          st,
+		dav:            dav,
+		fetcher:        fetcher,
+		scanner:        scanner,
+		subs:           subtitles.NewClient(),
+		qc:             NewQuickConnectStore(),
+		active:         NewActiveSessionTracker(),
+		auth:           newAuthRateLimiter(),
+		ws:             NewWSHub(),
+		serverID:       serverID,
+		trickCache:     make(map[string]trickplayCacheEntry),
+		playstateStops: newPlaystateStopTracker(),
+		now:            time.Now,
 	}
 	h.bgCtx, h.bgCancel = context.WithCancel(context.Background())
 	h.trustedProxies = parseIPNets(cfg.GetTrustedProxies())
@@ -260,6 +264,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	// Public artwork reads only: POST/DELETE fall through to the authenticated
 	// admin upload/delete routes instead of being served anonymously.
+	case len(lowSegs) == 5 && lowSegs[0] == "items" && lowSegs[2] == "images" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		h.handleGetItemImageByIndex(w, r, segs[1], segs[3], segs[4])
+		return
 	case len(lowSegs) >= 4 && lowSegs[0] == "items" && lowSegs[2] == "images" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		h.handleItemImage(w, r, segs[1], segs[3])
 		return
@@ -294,8 +301,17 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case len(lowSegs) == 3 && lowSegs[0] == "items" && lowSegs[2] == "images" && r.Method == http.MethodGet:
 		h.handleItemImages(w, r, segs[1])
 		return
+	case len(lowSegs) == 6 && lowSegs[0] == "items" && lowSegs[2] == "images" && lowSegs[5] == "index" && r.Method == http.MethodPost:
+		h.handleUpdateItemImageIndex(w, r, segs[1], segs[3], segs[4])
+		return
+	case len(lowSegs) == 5 && lowSegs[0] == "items" && lowSegs[2] == "images" && r.Method == http.MethodPost:
+		h.handleSetItemImageByIndex(w, r, segs[1], segs[3], segs[4])
+		return
 	case len(lowSegs) >= 4 && lowSegs[0] == "items" && lowSegs[2] == "images" && r.Method == http.MethodPost:
 		h.handleUploadItemImage(w, r, segs[1], segs[3])
+		return
+	case len(lowSegs) == 5 && lowSegs[0] == "items" && lowSegs[2] == "images" && r.Method == http.MethodDelete:
+		h.handleDeleteItemImageByIndex(w, r, segs[1], segs[3], segs[4])
 		return
 	case len(lowSegs) >= 4 && lowSegs[0] == "items" && lowSegs[2] == "images" && r.Method == http.MethodDelete:
 		h.handleDeleteItemImage(w, r, segs[1], segs[3])
@@ -308,6 +324,18 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case len(lowSegs) >= 3 && lowSegs[0] == "users" && lowSegs[2] == "images" && r.Method == http.MethodDelete:
 		h.handleDeleteUserImage(w, r, segs[1])
+		return
+	case lowerTrim == "/userimage":
+		switch r.Method {
+		case http.MethodGet:
+			h.handleGetUserImageOfficial(w, r)
+		case http.MethodPost:
+			h.handlePostUserImageOfficial(w, r)
+		case http.MethodDelete:
+			h.handleDeleteUserImageOfficial(w, r)
+		default:
+			writeWireException(w, wireExceptionMethodNotAllowed)
+		}
 		return
 	case (len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "password" || lowerTrim == "/users/password") && r.Method == http.MethodPost:
 		targetUID := u.ID
@@ -322,16 +350,29 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		h.handleChangePassword(w, r, targetUID, explicitTarget)
 		return
 	case lowerTrim == "/devices" && r.Method == http.MethodGet:
-		h.handleListDevices(w, r)
+		h.handleListDevicesP14a(w, r)
 		return
 	case lowerTrim == "/devices" && r.Method == http.MethodDelete:
 		h.handleDeleteDevice(w, r)
+		return
+	case lowerTrim == "/devices/info" && r.Method == http.MethodGet:
+		h.handleGetDeviceInfoP14a(w, r)
+		return
+	case lowerTrim == "/devices/options" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+		if r.Method == http.MethodGet {
+			h.handleGetDeviceOptionsP14a(w, r)
+		} else {
+			h.handleUpdateDeviceOptionsP14a(w, r)
+		}
 		return
 	case lowerTrim == "/system/info":
 		h.handleSystemInfo(w, r)
 		return
 	case lowerTrim == "/system/endpoint":
-		writeJSON(w, http.StatusOK, map[string]any{"IsLocal": false, "IsInNetwork": true})
+		h.handleSystemEndpointP14b(w, r)
+		return
+	case lowerTrim == "/getutctime" && r.Method == http.MethodGet:
+		h.handleGetUtcTimeP14b(w, r)
 		return
 	case lowerTrim == "/users" && r.Method == http.MethodGet:
 		h.handleListUsers(w, r)
@@ -354,8 +395,23 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "policy" && r.Method == http.MethodPost:
 		h.handleUpdateUserPolicy(w, r, segs[1])
 		return
-	case len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "groupingoptions":
-		writeJSON(w, http.StatusOK, []any{})
+	case len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "groupingoptions" && r.Method == http.MethodGet:
+		h.handleGroupingOptions(w, r, segs[1])
+		return
+	case lowerTrim == "/userviews/groupingoptions" && r.Method == http.MethodGet:
+		h.handleGroupingOptions(w, r, "")
+		return
+	case lowerTrim == "/auth/keys" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+		h.handleAuthKeys(w, r)
+		return
+	case len(lowSegs) == 3 && lowSegs[0] == "auth" && lowSegs[1] == "keys" && r.Method == http.MethodDelete:
+		h.handleAuthKeyRevoke(w, r, segs[2])
+		return
+	case lowerTrim == "/auth/providers" && r.Method == http.MethodGet:
+		h.handleAuthProvidersP14b(w, r)
+		return
+	case lowerTrim == "/auth/passwordresetproviders" && r.Method == http.MethodGet:
+		h.handlePasswordResetProvidersP14b(w, r)
 		return
 	case lowerTrim == "/users/configuration" && r.Method == http.MethodPost:
 		targetUID := queryAny(r.URL.Query(), "userId", "UserId")
@@ -383,13 +439,32 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, []any{})
 		return
 	case lowerTrim == "/scheduledtasks" && r.Method == http.MethodGet:
-		h.handleScheduledTasks(w, r)
+		h.handleScheduledTasksListP14b(w, r)
+		return
+	case len(lowSegs) == 3 && lowSegs[0] == "scheduledtasks" && lowSegs[1] == "running" && (r.Method == http.MethodPost || r.Method == http.MethodDelete):
+		if r.Method == http.MethodPost {
+			h.handleScheduledTaskStartP14b(w, r, segs[2])
+		} else {
+			h.handleScheduledTaskStopP14b(w, r, segs[2])
+		}
+		return
+	case len(lowSegs) == 3 && lowSegs[0] == "scheduledtasks" && lowSegs[2] == "triggers" && r.Method == http.MethodPost:
+		h.handleScheduledTaskTriggersP14b(w, r, segs[1])
+		return
+	case len(lowSegs) == 2 && lowSegs[0] == "scheduledtasks" && r.Method == http.MethodGet:
+		h.handleScheduledTaskGetP14b(w, r, segs[1])
 		return
 	case lowerTrim == "/system/info/storage":
 		h.handleSystemInfoStorage(w, r)
 		return
-	case lowerTrim == "/sessions/capabilities" || lowerTrim == "/sessions/capabilities/full":
-		w.WriteHeader(http.StatusNoContent)
+	case lowerTrim == "/sessions/viewing" && r.Method == http.MethodPost:
+		h.handleSessionsViewingP14a(w, r)
+		return
+	case lowerTrim == "/sessions/capabilities" && r.Method == http.MethodPost:
+		h.handleSessionsCapabilitiesP14a(w, r)
+		return
+	case lowerTrim == "/sessions/capabilities/full" && r.Method == http.MethodPost:
+		h.handleSessionsCapabilitiesFullP14a(w, r)
 		return
 	case lowerTrim == "/sessions" && r.Method == http.MethodGet:
 		h.handleSessions(w, r)
@@ -597,6 +672,22 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 
 	// Watch Progress, Played & Favorites (isolated per user + Track Memory + Watch History + AniList Scrobble)
+	case len(lowSegs) == 2 && lowSegs[0] == "playingitems" && r.Method == http.MethodPost:
+		h.handlePlayingItemsStart(w, r, segs[1])
+		return
+	case len(lowSegs) == 2 && lowSegs[0] == "playingitems" && r.Method == http.MethodDelete:
+		h.handlePlayingItemsStopped(w, r, segs[1])
+		return
+	case len(lowSegs) == 3 && lowSegs[0] == "playingitems" && lowSegs[2] == "progress" && r.Method == http.MethodPost:
+		h.handlePlayingItemsProgress(w, r, segs[1])
+		return
+	case len(lowSegs) == 3 && lowSegs[0] == "useritems" && lowSegs[2] == "rating" && (r.Method == http.MethodPost || r.Method == http.MethodDelete):
+		if r.Method == http.MethodPost {
+			h.handleUpdateRating(w, r, segs[1])
+		} else {
+			h.handleDeleteRating(w, r, segs[1])
+		}
+		return
 	case lowerTrim == "/sessions/playing" && r.Method == http.MethodPost:
 		h.handlePlaybackProgress(w, r, false)
 		return
@@ -641,9 +732,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case lowerTrim == "/search/hints":
 		h.handleSearchHints(w, r)
 		return
-	case lowerTrim == "/items/filters" || lowerTrim == "/items/filters2":
+	case lowerTrim == "/items/filters":
 		fo, _ := h.store.GetFilterOptions(queryAny(r.URL.Query(), "parentId", "ParentId"))
 		writeJSON(w, http.StatusOK, fo)
+		return
+	case lowerTrim == "/items/filters2" && r.Method == http.MethodGet:
+		h.handleFilters2(w, r)
 		return
 	case len(lowSegs) == 3 && (lowSegs[0] == "items" || lowSegs[0] == "shows" || lowSegs[0] == "movies") && lowSegs[2] == "similar":
 		h.handleSimilar(w, r, segs[1])
@@ -663,9 +757,13 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case len(lowSegs) == 5 && lowSegs[0] == "users" && lowSegs[2] == "items" && (lowSegs[4] == "thememedia" || lowSegs[4] == "themesongs" || lowSegs[4] == "themevideos"):
 		h.handleItemThemes(w, r, segs[3], lowSegs[4])
 		return
-	case (len(lowSegs) == 3 && lowSegs[0] == "items" && lowSegs[2] == "intros") ||
-		(len(lowSegs) == 5 && lowSegs[0] == "users" && lowSegs[2] == "items" && lowSegs[4] == "intros"):
-		writeJSON(w, http.StatusOK, QueryResult{Items: []BaseItemDto{}})
+	case ((len(lowSegs) == 3 && lowSegs[0] == "items" && lowSegs[2] == "intros") ||
+		(len(lowSegs) == 5 && lowSegs[0] == "users" && lowSegs[2] == "items" && lowSegs[4] == "intros")) && r.Method == http.MethodGet:
+		itemID := segs[1]
+		if len(lowSegs) == 5 {
+			itemID = segs[3]
+		}
+		h.handleItemIntros(w, r, itemID)
 		return
 	case lowerTrim == "/livetv/channels" || lowerTrim == "/musicgenres":
 		writeJSON(w, http.StatusOK, QueryResult{Items: []BaseItemDto{}})
@@ -1013,7 +1111,7 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 func (h *Handler) handleSessions(w http.ResponseWriter, r *http.Request) {
 	sess := currentSession(r)
 	u := currentUser(r)
-	out := []SessionInfoDto{toSessionDto(sess, u, h.serverID)}
+	out := []SessionInfoDto{h.sessionDtoWithState(sess, u)}
 	// Surface the caller's own stream first so remote-control clients see what is playing.
 	if as, ok := h.active.Get(sess.Token); ok {
 		h.attachNowPlaying(&out[0], as)
@@ -1032,6 +1130,7 @@ func (h *Handler) handleSessions(w http.ResponseWriter, r *http.Request) {
 				LastActivityDate:   formatISO(as.UpdatedAt),
 				IsActive:           true,
 				PlayableMediaTypes: []string{"Video"},
+				SupportedCommands:  []string{},
 				ServerId:           h.serverID,
 			}
 			h.attachNowPlaying(&dto, as)
@@ -1047,11 +1146,20 @@ func (h *Handler) attachNowPlaying(dto *SessionInfoDto, as ActiveStream) {
 		item := toBaseItemDtoForUser(it, h.serverID, false, nil, nil)
 		dto.NowPlayingItem = &item
 	}
+	canSeek := true
+	if as.CanSeek != nil {
+		canSeek = *as.CanSeek
+	}
+	playMethod := as.PlayMethod
+	if playMethod == "" {
+		playMethod = "DirectPlay"
+	}
 	dto.PlayState = &PlayerStateInfo{
 		PositionTicks:       as.PositionTicks,
-		CanSeek:             true,
+		CanSeek:             canSeek,
 		IsPaused:            as.IsPaused,
-		PlayMethod:          "DirectPlay",
+		IsMuted:             as.IsMuted,
+		PlayMethod:          playMethod,
 		MediaSourceId:       as.MediaSourceID,
 		AudioStreamIndex:    as.AudioStreamIndex,
 		SubtitleStreamIndex: as.SubtitleStreamIndex,
@@ -1597,8 +1705,12 @@ func (h *Handler) handlePlaybackProgress(w http.ResponseWriter, r *http.Request,
 	var body struct {
 		ItemId              string `json:"ItemId"`
 		MediaSourceId       string `json:"MediaSourceId"`
+		PlaySessionId       string `json:"PlaySessionId"`
 		PositionTicks       int64  `json:"PositionTicks"`
 		IsPaused            bool   `json:"IsPaused"`
+		IsMuted             bool   `json:"IsMuted"`
+		PlayMethod          string `json:"PlayMethod"`
+		CanSeek             *bool  `json:"CanSeek"`
 		AudioStreamIndex    *int   `json:"AudioStreamIndex"`
 		SubtitleStreamIndex *int   `json:"SubtitleStreamIndex"`
 	}
@@ -1615,6 +1727,22 @@ func (h *Handler) handlePlaybackProgress(w http.ResponseWriter, r *http.Request,
 	if !h.canAccessItem(u, it) {
 		writeWireException(w, wireExceptionSecurity)
 		return
+	}
+	stopSignature := strings.Join([]string{
+		store.NormalizeID(body.ItemId),
+		store.NormalizeID(body.MediaSourceId),
+		body.PlaySessionId,
+		strconv.FormatInt(body.PositionTicks, 10),
+	}, "\x00")
+	if isStopped {
+		done, duplicate := h.beginPlaystateStop(sess.Token, stopSignature)
+		if duplicate {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		defer done()
+	} else {
+		h.resetPlaystateStop(sess.Token)
 	}
 	wasPlayed := it.UserData != nil && it.UserData.Played
 
@@ -1670,6 +1798,10 @@ func (h *Handler) handlePlaybackProgress(w http.ResponseWriter, r *http.Request,
 			PositionTicks:       body.PositionTicks,
 			RuntimeTicks:        it.RuntimeTicks,
 			IsPaused:            body.IsPaused,
+			IsMuted:             body.IsMuted,
+			PlaySessionID:       body.PlaySessionId,
+			PlayMethod:          body.PlayMethod,
+			CanSeek:             body.CanSeek,
 			MediaSourceID:       store.NormalizeID(body.MediaSourceId),
 			AudioStreamIndex:    body.AudioStreamIndex,
 			SubtitleStreamIndex: body.SubtitleStreamIndex,

@@ -12,12 +12,10 @@ import (
 )
 
 // AuthenticationInfo mirrors Jellyfin's AuthenticationInfo DTO for /Auth/Keys.
-// AccessToken is only populated on create; listings omit it.
-// Id is the stable opaque TokenID (16-char hex of SHA-256(token)), never a raw
-// token and never a sequential position, so it survives reorder/new keys and
-// is accepted directly by DELETE /Auth/Keys/{id}.
+// AccessToken is only populated on create; listings omit it. Id is the stable
+// SQLite rowid, matching the official integer schema rather than a list index.
 type AuthenticationInfo struct {
-	Id               string  `json:"Id"`
+	Id               int64   `json:"Id"`
 	UserId           string  `json:"UserId"`
 	UserName         *string `json:"UserName,omitempty"`
 	AppName          *string `json:"AppName,omitempty"`
@@ -159,7 +157,7 @@ func (h *Handler) handleGroupingOptions(w http.ResponseWriter, r *http.Request, 
 
 // handleAuthKeys serves GET /Auth/Keys (admin-only list) and POST /Auth/Keys
 // (admin-only create). Listings never expose raw tokens; create returns the
-// raw secret exactly once. Id is the stable TokenID accepted by revoke.
+// raw secret exactly once. Id is the stable numeric rowid accepted by revoke.
 func (h *Handler) handleAuthKeys(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if u == nil || !u.IsAdmin {
@@ -186,7 +184,7 @@ func (h *Handler) p16ListAuthKeys(w http.ResponseWriter, r *http.Request) {
 	items := make([]AuthenticationInfo, 0, len(infos))
 	for _, info := range infos {
 		items = append(items, AuthenticationInfo{
-			Id:               info.TokenID,
+			Id:               info.ID,
 			UserId:           info.UserID,
 			UserName:         p16StrPtr(info.UserName),
 			AppName:          p16StrPtr(info.AppName),
@@ -242,10 +240,15 @@ func (h *Handler) p16CreateAuthKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rowID, err := h.store.APIKeyRowID(sess.Token)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+
 	// Return the full AuthenticationInfo including the raw AccessToken (only on create).
-	// Id is the stable TokenID that revoke accepts.
 	info := AuthenticationInfo{
-		Id:               store.TokenID(sess.Token),
+		Id:               rowID,
 		UserId:           sess.UserID,
 		UserName:         p16StrPtr(u.Username),
 		AppName:          p16StrPtr(sess.Client),
@@ -261,8 +264,8 @@ func (h *Handler) p16CreateAuthKey(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleAuthKeyRevoke serves DELETE /Auth/Keys/{key} (admin-only revoke).
-// The {key} path parameter accepts the stable TokenID (16-char hex) published
-// in listings and returned on create, or the raw token for backward compatibility.
+// The {key} path parameter accepts the published numeric rowid. TokenID and raw
+// token fallback remain supported for compatibility with the admin console.
 func (h *Handler) handleAuthKeyRevoke(w http.ResponseWriter, r *http.Request, keyID string) {
 	u := currentUser(r)
 	if u == nil || !u.IsAdmin {
@@ -278,7 +281,7 @@ func (h *Handler) handleAuthKeyRevoke(w http.ResponseWriter, r *http.Request, ke
 		writeWireException(w, wireExceptionArgument)
 		return
 	}
-	if err := h.store.DeleteAPIKeyByID(keyID); err != nil {
+	if err := h.store.DeleteAPIKeyP16(keyID); err != nil {
 		if err == store.ErrNotFound {
 			writeWireException(w, wireExceptionResourceNotFound)
 			return

@@ -141,21 +141,18 @@
   {
    "goType": "SessionInfoDto",
    "schema": "SessionInfoDto",
-   "oursFields": 15,
+   "oursFields": 18,
    "officialFields": 29,
    "missing": [
     "AdditionalUsers",
-    "Capabilities",
     "DeviceType",
     "HasCustomDeviceName",
     "LastPausedDate",
     "LastPlaybackCheckIn",
     "NowPlayingQueue",
     "NowPlayingQueueFullItems",
-    "NowViewingItem",
     "PlaylistItemId",
     "RemoteEndPoint",
-    "SupportedCommands",
     "TranscodingInfo",
     "UserPrimaryImageTag"
    ],
@@ -210,12 +207,9 @@
   {
    "goType": "UserItemDataDto",
    "schema": "UserItemDataDto",
-   "oursFields": 9,
+   "oursFields": 11,
    "officialFields": 11,
-   "missing": [
-    "Likes",
-    "Rating"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },

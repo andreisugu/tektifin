@@ -75,11 +75,11 @@ func (sc *Scanner) TriggerPathsAsync(rawPaths []string, forceMetadata, forceRepr
 	if err != nil {
 		return false, err
 	}
-	if !sc.beginScan() {
+	ctx, cancel, ok := sc.beginAsyncScan()
+	if !ok {
 		return false, nil
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 		defer cancel()
 		if _, err := sc.runTargets(ctx, targets, forceMetadata, forceReprobe); err != nil {
 			log.Printf("[scanner] targeted scan error: %v", err)

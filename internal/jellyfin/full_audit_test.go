@@ -1892,12 +1892,19 @@ func TestFullAuditBrowseAndMetadata(t *testing.T) {
 	})
 
 	t.Run("filter facets", func(t *testing.T) {
-		for _, path := range []string{"/Items/Filters", "/Items/Filters2"} {
-			var fo store.FilterOptions
-			f.getJSON(t, path, f.tok, &fo)
-			// Jellyfin's FilterOptions carries genres, tags, official ratings and years.
-			if len(fo.Genres) == 0 || len(fo.Tags) == 0 || len(fo.OfficialRatings) == 0 || len(fo.Years) == 0 {
-				t.Fatalf("%s = %+v", path, fo)
+		var legacy store.FilterOptions
+		f.getJSON(t, "/Items/Filters", f.tok, &legacy)
+		if len(legacy.Genres) == 0 || len(legacy.Tags) == 0 || len(legacy.OfficialRatings) == 0 || len(legacy.Years) == 0 {
+			t.Fatalf("legacy filters = %+v", legacy)
+		}
+		var filters QueryFiltersResponse
+		f.getJSON(t, "/Items/Filters2", f.tok, &filters)
+		if len(filters.Genres) == 0 || len(filters.Tags) == 0 {
+			t.Fatalf("Filters2 = %+v", filters)
+		}
+		for _, genre := range filters.Genres {
+			if genre.Id == "" || genre.Name == "" {
+				t.Fatalf("Filters2 genre missing id/name: %+v", genre)
 			}
 		}
 		var scoped store.FilterOptions
@@ -1905,6 +1912,13 @@ func TestFullAuditBrowseAndMetadata(t *testing.T) {
 		for _, g := range scoped.Genres {
 			if g == "Comedy" {
 				t.Fatalf("scoped filters leaked a show-only genre: %+v", scoped.Genres)
+			}
+		}
+		var scoped2 QueryFiltersResponse
+		f.getJSON(t, "/Items/Filters2?parentId="+f.movie, f.tok, &scoped2)
+		for _, genre := range scoped2.Genres {
+			if genre.Name == "Comedy" {
+				t.Fatalf("scoped Filters2 leaked a show-only genre: %+v", scoped2.Genres)
 			}
 		}
 	})
