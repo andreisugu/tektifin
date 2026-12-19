@@ -1,8 +1,18 @@
 package store
 
 import (
+	"errors"
 	"strings"
 )
+
+// ErrAppTooLong is returned when the app name exceeds the maximum length.
+var ErrAppTooLong = errors.New("app name exceeds maximum length of 128 characters")
+
+// ErrLabelTooLong is returned when the label exceeds the maximum length.
+var ErrLabelTooLong = errors.New("label exceeds maximum length of 128 characters")
+
+// MaxAPIKeyFieldLength is the maximum allowed length for app name and label.
+const MaxAPIKeyFieldLength = 128
 
 // NameGuidPair mirrors Jellyfin's NameGuidPair DTO used by /Items/Filters2.
 type NameGuidPair struct {
@@ -39,17 +49,30 @@ type GroupingOption struct {
 }
 
 // GetQueryFilters returns distinct genres (as NameGuidPair with deterministic
-// IDs) and tags for /Items/Filters2. Honors parentID (library restriction) and
+// IDs) and tags for /Items/Filters2, scoped to the target user's accessible
+// libraries. Honors userID (library ACL), parentID (library restriction), and
 // includeItemTypes (kind restriction). Uses indexed facet queries, no N+1.
-func (s *Store) GetQueryFilters(parentID string, includeItemTypes []string) (*QueryFilters, error) {
+func (s *Store) GetQueryFilters(userID, parentID string, includeItemTypes []string) (*QueryFilters, error) {
+	// Resolve the target user's accessible libraries for ACL scoping.
+	var userLibIDs []string
+	if userID != "" {
+		u, err := s.GetUserByID(userID)
+		if err != nil {
+			return nil, err
+		}
+		if u != nil && !u.IsAdmin && len(u.EnabledLibraries) > 0 {
+			userLibIDs = u.EnabledLibraries
+		}
+	}
+
 	parent := NormalizeID(parentID)
 	kinds := normalizeKinds(includeItemTypes)
 
-	genres, err := s.facetNameGuidPairs("item_genres", "genre", "genre_lower", parent, kinds)
+	genres, err := s.facetNameGuidPairsScoped("item_genres", "genre", "genre_lower", parent, kinds, userLibIDs)
 	if err != nil {
 		return nil, err
 	}
-	tags, err := s.facetNamesScoped("item_tags", "tag", "tag_lower", parent, kinds)
+	tags, err := s.facetNamesScoped("item_tags", "tag", "tag_lower", parent, kinds, userLibIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -68,16 +91,23 @@ func normalizeKinds(includeItemTypes []string) []string {
 	return out
 }
 
-// facetNameGuidPairs lists distinct values of a facet table as NameGuidPair,
+// facetNameGuidPairsScoped lists distinct values of a facet table as NameGuidPair,
 // ordered case-insensitively, with deterministic IDs derived from the lowercase
 // facet value. parentID optionally restricts to a library; kinds optionally
-// restricts to item kinds.
-func (s *Store) facetNameGuidPairs(table, valueCol, lowerCol, parentID string, kinds []string) ([]NameGuidPair, error) {
+// restricts to item kinds; userLibIDs optionally restricts to the user's
+// enabled libraries (empty = no library restriction).
+func (s *Store) facetNameGuidPairsScoped(table, valueCol, lowerCol, parentID string, kinds []string, userLibIDs []string) ([]NameGuidPair, error) {
 	q := `SELECT MIN(f.` + valueCol + `), f.` + lowerCol + ` FROM ` + table + ` f JOIN items i ON i.id = f.item_id WHERE ` + seriesMovieScope
 	args := []any{}
 	if parentID != "" {
 		q += ` AND i.library_id = ?`
 		args = append(args, parentID)
+	}
+	if len(userLibIDs) > 0 {
+		q += ` AND i.library_id IN (` + placeholders(len(userLibIDs)) + `)`
+		for _, id := range userLibIDs {
+			args = append(args, NormalizeID(id))
+		}
 	}
 	if len(kinds) > 0 {
 		q += ` AND LOWER(i.kind) IN (` + placeholders(len(kinds)) + `)`
@@ -107,13 +137,20 @@ func (s *Store) facetNameGuidPairs(table, valueCol, lowerCol, parentID string, k
 
 // facetNamesScoped lists distinct values of a facet table as plain strings,
 // ordered case-insensitively. parentID optionally restricts to a library;
-// kinds optionally restricts to item kinds.
-func (s *Store) facetNamesScoped(table, valueCol, lowerCol, parentID string, kinds []string) ([]string, error) {
+// kinds optionally restricts to item kinds; userLibIDs optionally restricts
+// to the user's enabled libraries (empty = no library restriction).
+func (s *Store) facetNamesScoped(table, valueCol, lowerCol, parentID string, kinds []string, userLibIDs []string) ([]string, error) {
 	q := `SELECT MIN(f.` + valueCol + `) FROM ` + table + ` f JOIN items i ON i.id = f.item_id WHERE ` + seriesMovieScope
 	args := []any{}
 	if parentID != "" {
 		q += ` AND i.library_id = ?`
 		args = append(args, parentID)
+	}
+	if len(userLibIDs) > 0 {
+		q += ` AND i.library_id IN (` + placeholders(len(userLibIDs)) + `)`
+		for _, id := range userLibIDs {
+			args = append(args, NormalizeID(id))
+		}
 	}
 	if len(kinds) > 0 {
 		q += ` AND LOWER(i.kind) IN (` + placeholders(len(kinds)) + `)`
@@ -184,18 +221,22 @@ func (s *Store) ListAPIKeysJoined() ([]APIKeyInfo, error) {
 	return out, rows.Err()
 }
 
-// CreateAPIKey creates a new static API key for the given user. The app label
-// is bounded to 128 characters. Returns the full Session including the raw
-// token (to be returned only on create).
+// CreateAPIKey creates a new static API key for the given user. The app name
+// and label are bounded to 128 characters; overlong values return ErrAppTooLong
+// or ErrLabelTooLong instead of being silently truncated.
+// Returns the full Session including the raw token (to be returned only on create).
 func (s *Store) CreateAPIKey(userID, app, label string) (*Session, error) {
 	userID = NormalizeID(userID)
 	app = strings.TrimSpace(app)
-	if len(app) > 128 {
-		app = app[:128]
+	if app == "" {
+		return nil, errors.New("app name cannot be empty")
+	}
+	if len(app) > MaxAPIKeyFieldLength {
+		return nil, ErrAppTooLong
 	}
 	label = strings.TrimSpace(label)
-	if len(label) > 128 {
-		label = label[:128]
+	if len(label) > MaxAPIKeyFieldLength {
+		return nil, ErrLabelTooLong
 	}
 	// API keys use the app name as the client field, matching how Seerr and
 	// other integrations identify themselves.
@@ -205,6 +246,11 @@ func (s *Store) CreateAPIKey(userID, app, label string) (*Session, error) {
 // GetGroupingOptions returns the grouping options available to a user based on
 // the collection types of libraries they can access. Returns SpecialViewOptionDto
 // entries. A user with no accessible libraries gets an empty list.
+//
+// PROBE-NEEDED: The exact grouping options returned by official Jellyfin for
+// each collection type combination has not been verified against a live server.
+// The current mapping (Series/Season for tvshows, None fallback) is a
+// conservative static approximation.
 func (s *Store) GetGroupingOptions(userID string) ([]GroupingOption, error) {
 	u, err := s.GetUserByID(userID)
 	if err != nil {

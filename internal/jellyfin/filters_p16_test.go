@@ -251,6 +251,88 @@ func TestP16Filters2UserIDACL(t *testing.T) {
 	}
 }
 
+func TestP16Filters2RestrictedUserScope(t *testing.T) {
+	e := newAuthzEnv(t)
+	libID := seedP16Media(t, e)
+
+	// Create a second library with different genres
+	otherLibID := store.DeterministicID("library:OtherP16")
+	if err := e.st.SyncLibraries([]store.Library{
+		{ID: libID, Name: "Movies", CollectionType: "movies", Prefix: "Movies"},
+		{ID: otherLibID, Name: "Other", CollectionType: "movies", Prefix: "Other"},
+	}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	otherMovieID := store.DeterministicID("movie:p16/other")
+	if err := e.st.UpsertItem(&store.Item{
+		ID: otherMovieID, LibraryID: otherLibID, ParentID: otherLibID, Kind: "Movie",
+		Name: "Other Movie", Genres: []string{"Horror"}, Tags: []string{"scary"},
+	}); err != nil {
+		t.Fatalf("upsert other movie: %v", err)
+	}
+
+	// Restrict the viewer to only the first library
+	if err := e.st.UpdateUserPermissions(e.viewer.ID, []string{libID}, 0); err != nil {
+		t.Fatalf("update viewer permissions: %v", err)
+	}
+
+	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+
+	// Restricted viewer should only see genres from their enabled library
+	req := httptest.NewRequest(http.MethodGet, "/Items/Filters2", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec := httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restricted viewer Filters2 = %d", rec.Code)
+	}
+	qf := p16DecodeFilters(t, rec.Body.Bytes())
+	genreNames := map[string]bool{}
+	for _, g := range qf.Genres {
+		genreNames[g.Name] = true
+	}
+	if !genreNames["Drama"] {
+		t.Fatalf("restricted viewer should see Drama: %v", genreNames)
+	}
+	if genreNames["Horror"] {
+		t.Fatalf("restricted viewer should NOT see Horror from inaccessible library: %v", genreNames)
+	}
+
+	// Restricted viewer explicitly requesting the inaccessible library should get empty
+	req = httptest.NewRequest(http.MethodGet, "/Items/Filters2?parentId="+otherLibID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.viewer, viewerSess, ClientMeta{Token: e.viewerTo})
+	rec = httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restricted viewer with inaccessible parentId = %d", rec.Code)
+	}
+	qf = p16DecodeFilters(t, rec.Body.Bytes())
+	if len(qf.Genres) != 0 || len(qf.Tags) != 0 {
+		t.Fatalf("restricted viewer requesting inaccessible library should get empty, got genres=%v tags=%v", qf.Genres, qf.Tags)
+	}
+
+	// Admin should still see all genres
+	req = httptest.NewRequest(http.MethodGet, "/Items/Filters2", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleFilters2(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin Filters2 = %d", rec.Code)
+	}
+	qf = p16DecodeFilters(t, rec.Body.Bytes())
+	genreNames = map[string]bool{}
+	for _, g := range qf.Genres {
+		genreNames[g.Name] = true
+	}
+	if !genreNames["Drama"] || !genreNames["Horror"] {
+		t.Fatalf("admin should see all genres including Horror: %v", genreNames)
+	}
+}
+
 func TestP16GroupingOptions(t *testing.T) {
 	e := newAuthzEnv(t)
 	tvLibID := store.DeterministicID("library:TVShows")
@@ -371,13 +453,16 @@ func TestP16AuthKeysList(t *testing.T) {
 		t.Fatalf("Items count = %d, want 2", len(result.Items))
 	}
 
-	// Verify no raw tokens are exposed
+	// Verify no raw tokens are exposed and Id is a stable non-empty TokenID
 	for _, item := range result.Items {
 		if item.AccessToken != nil {
 			t.Fatalf("AccessToken exposed in listing: %+v", item)
 		}
-		if item.Id <= 0 {
-			t.Fatalf("Id should be positive: %d", item.Id)
+		if item.Id == "" {
+			t.Fatal("Id should not be empty")
+		}
+		if len(item.Id) != 16 {
+			t.Fatalf("Id should be a 16-char TokenID, got %q (len=%d)", item.Id, len(item.Id))
 		}
 		if item.UserId == "" {
 			t.Fatal("UserId should not be empty")
@@ -430,6 +515,12 @@ func TestP16AuthKeysCreate(t *testing.T) {
 	if info.AccessToken == nil || *info.AccessToken == "" {
 		t.Fatal("AccessToken should be returned on create")
 	}
+	if info.Id == "" {
+		t.Fatal("Id should be returned on create")
+	}
+	if len(info.Id) != 16 {
+		t.Fatalf("Id should be a 16-char TokenID, got %q (len=%d)", info.Id, len(info.Id))
+	}
 	if info.AppName == nil || *info.AppName != "TestApp" {
 		t.Fatalf("AppName = %v, want TestApp", info.AppName)
 	}
@@ -438,6 +529,12 @@ func TestP16AuthKeysCreate(t *testing.T) {
 	}
 	if !info.IsActive {
 		t.Fatal("IsActive should be true on create")
+	}
+
+	// Verify the Id matches the TokenID of the returned token
+	expectedID := store.TokenID(*info.AccessToken)
+	if info.Id != expectedID {
+		t.Fatalf("Id = %q, want TokenID %q", info.Id, expectedID)
 	}
 
 	// Verify the key is usable for authentication
@@ -472,27 +569,22 @@ func TestP16AuthKeysCreate(t *testing.T) {
 	}
 }
 
-func TestP16AuthKeysCreateBounds(t *testing.T) {
+func TestP16AuthKeysCreateValidation(t *testing.T) {
 	e := newAuthzEnv(t)
 	adminSess, _, _ := e.st.LookupSession(e.adminTok)
 
-	// Very long app name should be truncated
+	// Very long app name should return 400 (not silently truncated)
 	longApp := strings.Repeat("a", 200)
 	req := httptest.NewRequest(http.MethodPost, "/Auth/Keys?app="+longApp, nil)
 	req.RemoteAddr = "127.0.0.1:12345"
 	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
 	rec := httptest.NewRecorder()
 	e.h.handleAuthKeys(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("POST /Auth/Keys with long app = %d body=%q", rec.Code, rec.Body.String())
-	}
-	info := p16DecodeAuthKey(t, rec.Body.Bytes())
-	if info.AppName != nil && len(*info.AppName) > 128 {
-		t.Fatalf("AppName not truncated: len=%d", len(*info.AppName))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST /Auth/Keys with long app = %d, want 400", rec.Code)
 	}
 
-	// Very long label should be truncated
+	// Very long label should return 400 (not silently truncated)
 	longLabel := strings.Repeat("b", 200)
 	body := `{"Label":"` + longLabel + `"}`
 	req = httptest.NewRequest(http.MethodPost, "/Auth/Keys?app=Test", strings.NewReader(body))
@@ -501,8 +593,118 @@ func TestP16AuthKeysCreateBounds(t *testing.T) {
 	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
 	rec = httptest.NewRecorder()
 	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST /Auth/Keys with long label = %d, want 400", rec.Code)
+	}
+
+	// Boundary: exactly 128 chars should work
+	exactApp := strings.Repeat("c", 128)
+	req = httptest.NewRequest(http.MethodPost, "/Auth/Keys?app="+exactApp, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("POST /Auth/Keys with long label = %d body=%q", rec.Code, rec.Body.String())
+		t.Fatalf("POST /Auth/Keys with 128-char app = %d, want 200", rec.Code)
+	}
+}
+
+func TestP16AuthKeysListCreateRevokeStability(t *testing.T) {
+	e := newAuthzEnv(t)
+	adminSess, _, _ := e.st.LookupSession(e.adminTok)
+
+	// Create a key via the handler
+	req := httptest.NewRequest(http.MethodPost, "/Auth/Keys?app=StableApp", strings.NewReader(`{"Label":"stability-test"}`))
+	req.RemoteAddr = "127.0.0.1:12345"
+	req.Header.Set("Content-Type", "application/json")
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec := httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /Auth/Keys = %d", rec.Code)
+	}
+	created := p16DecodeAuthKey(t, rec.Body.Bytes())
+	createdID := created.Id
+	if createdID == "" {
+		t.Fatal("create should return a non-empty Id")
+	}
+
+	// List keys and verify the same ID appears
+	req = httptest.NewRequest(http.MethodGet, "/Auth/Keys", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /Auth/Keys = %d", rec.Code)
+	}
+	result := p16DecodeAuthKeysResult(t, rec.Body.Bytes())
+	foundInList := false
+	for _, item := range result.Items {
+		if item.Id == createdID {
+			foundInList = true
+			break
+		}
+	}
+	if !foundInList {
+		t.Fatalf("created key Id %q not found in listing", createdID)
+	}
+
+	// Create a second key to change the list ordering
+	req = httptest.NewRequest(http.MethodPost, "/Auth/Keys?app=NewerApp", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /Auth/Keys second = %d", rec.Code)
+	}
+
+	// List again and verify the original ID is still stable
+	req = httptest.NewRequest(http.MethodGet, "/Auth/Keys", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /Auth/Keys again = %d", rec.Code)
+	}
+	result = p16DecodeAuthKeysResult(t, rec.Body.Bytes())
+	stillFound := false
+	for _, item := range result.Items {
+		if item.Id == createdID {
+			stillFound = true
+			break
+		}
+	}
+	if !stillFound {
+		t.Fatalf("original key Id %q not found after adding a new key", createdID)
+	}
+
+	// Revoke using the ID from create (should work)
+	req = httptest.NewRequest(http.MethodDelete, "/Auth/Keys/"+createdID, nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeyRevoke(rec, req, createdID)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE /Auth/Keys/{createdID} = %d, want 204", rec.Code)
+	}
+
+	// Verify the key is gone from the list
+	req = httptest.NewRequest(http.MethodGet, "/Auth/Keys", nil)
+	req.RemoteAddr = "127.0.0.1:12345"
+	req = withAuth(req, e.admin, adminSess, ClientMeta{Token: e.adminTok})
+	rec = httptest.NewRecorder()
+	e.h.handleAuthKeys(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /Auth/Keys after revoke = %d", rec.Code)
+	}
+	result = p16DecodeAuthKeysResult(t, rec.Body.Bytes())
+	for _, item := range result.Items {
+		if item.Id == createdID {
+			t.Fatalf("revoked key Id %q still in listing", createdID)
+		}
 	}
 }
 

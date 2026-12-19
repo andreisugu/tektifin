@@ -2,6 +2,7 @@ package jellyfin
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -12,8 +13,11 @@ import (
 
 // AuthenticationInfo mirrors Jellyfin's AuthenticationInfo DTO for /Auth/Keys.
 // AccessToken is only populated on create; listings omit it.
+// Id is the stable opaque TokenID (16-char hex of SHA-256(token)), never a raw
+// token and never a sequential position, so it survives reorder/new keys and
+// is accepted directly by DELETE /Auth/Keys/{id}.
 type AuthenticationInfo struct {
-	Id               int     `json:"Id"`
+	Id               string  `json:"Id"`
 	UserId           string  `json:"UserId"`
 	UserName         *string `json:"UserName,omitempty"`
 	AppName          *string `json:"AppName,omitempty"`
@@ -62,8 +66,13 @@ func p16StrPtr(s string) *string {
 
 // handleFilters2 serves GET /Items/Filters2 with the official QueryFilters shape:
 // Genres as NameGuidPair[] with deterministic IDs, Tags as string[].
-// Honors userId (ACL), parentId (library), includeItemTypes (kind filter),
-// and the boolean/recursive query params where the existing data supports them.
+// Honors userId (ACL + library scoping), parentId (library), includeItemTypes
+// (kind filter), and the boolean/recursive query params where the existing data
+// supports them.
+//
+// PROBE-NEEDED: The boolean query params (e.g. isFavorite, isPlayed, hasOverview,
+// etc.) accepted by official Jellyfin /Items/Filters2 are currently ignored;
+// the official semantics for each have not been verified against a live server.
 func (h *Handler) handleFilters2(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	q := r.URL.Query()
@@ -71,16 +80,22 @@ func (h *Handler) handleFilters2(w http.ResponseWriter, r *http.Request) {
 	parentID := queryAny(q, "parentId", "ParentId")
 	includeTypes := splitMulti(queryAny(q, "includeItemTypes", "IncludeItemTypes"))
 
-	// userId ACL: if a different userId is requested, only admins may impersonate.
-	if uid := queryAny(q, "userId", "UserId"); uid != "" && u != nil {
+	// Resolve the target user for ACL and library scoping.
+	// Default: the current user. If userId is specified, admins may impersonate.
+	targetUserID := ""
+	if u != nil {
+		targetUserID = u.ID
+	}
+	if uid := queryAny(q, "userId", "UserId"); uid != "" {
 		target := store.NormalizeID(uid)
-		if target != store.NormalizeID(u.ID) && !u.IsAdmin {
+		if u != nil && target != store.NormalizeID(u.ID) && !u.IsAdmin {
 			writeAuthorizationDenied(w)
 			return
 		}
+		targetUserID = target
 	}
 
-	qf, err := h.store.GetQueryFilters(parentID, includeTypes)
+	qf, err := h.store.GetQueryFilters(targetUserID, parentID, includeTypes)
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -97,6 +112,9 @@ func (h *Handler) handleFilters2(w http.ResponseWriter, r *http.Request) {
 // handleGroupingOptions serves GET /UserViews/GroupingOptions and the legacy
 // alias GET /Users/{userId}/GroupingOptions. Returns real grouping options
 // derived from the user's accessible library collection types.
+//
+// PROBE-NEEDED: The exact set of grouping options returned by official Jellyfin
+// for each collection type has not been verified against a live server.
 func (h *Handler) handleGroupingOptions(w http.ResponseWriter, r *http.Request, userID string) {
 	u := currentUser(r)
 
@@ -141,7 +159,7 @@ func (h *Handler) handleGroupingOptions(w http.ResponseWriter, r *http.Request, 
 
 // handleAuthKeys serves GET /Auth/Keys (admin-only list) and POST /Auth/Keys
 // (admin-only create). Listings never expose raw tokens; create returns the
-// raw secret exactly once.
+// raw secret exactly once. Id is the stable TokenID accepted by revoke.
 func (h *Handler) handleAuthKeys(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if u == nil || !u.IsAdmin {
@@ -166,9 +184,9 @@ func (h *Handler) p16ListAuthKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	items := make([]AuthenticationInfo, 0, len(infos))
-	for i, info := range infos {
+	for _, info := range infos {
 		items = append(items, AuthenticationInfo{
-			Id:               i + 1,
+			Id:               info.TokenID,
 			UserId:           info.UserID,
 			UserName:         p16StrPtr(info.UserName),
 			AppName:          p16StrPtr(info.AppName),
@@ -212,13 +230,22 @@ func (h *Handler) p16CreateAuthKey(w http.ResponseWriter, r *http.Request) {
 
 	sess, err := h.store.CreateAPIKey(u.ID, app, label)
 	if err != nil {
+		if errors.Is(err, store.ErrAppTooLong) {
+			writeWireValidationProblem(w, "app", "The app name exceeds the maximum length of 128 characters.")
+			return
+		}
+		if errors.Is(err, store.ErrLabelTooLong) {
+			writeWireValidationProblem(w, "Label", "The label exceeds the maximum length of 128 characters.")
+			return
+		}
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
 
 	// Return the full AuthenticationInfo including the raw AccessToken (only on create).
+	// Id is the stable TokenID that revoke accepts.
 	info := AuthenticationInfo{
-		Id:               0,
+		Id:               store.TokenID(sess.Token),
 		UserId:           sess.UserID,
 		UserName:         p16StrPtr(u.Username),
 		AppName:          p16StrPtr(sess.Client),
@@ -234,8 +261,8 @@ func (h *Handler) p16CreateAuthKey(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleAuthKeyRevoke serves DELETE /Auth/Keys/{key} (admin-only revoke).
-// The {key} path parameter accepts the opaque TokenID (16-char hex) published
-// in listings, or the raw token for backward compatibility.
+// The {key} path parameter accepts the stable TokenID (16-char hex) published
+// in listings and returned on create, or the raw token for backward compatibility.
 func (h *Handler) handleAuthKeyRevoke(w http.ResponseWriter, r *http.Request, keyID string) {
 	u := currentUser(r)
 	if u == nil || !u.IsAdmin {

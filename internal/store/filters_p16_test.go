@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -30,8 +31,9 @@ func seedFiltersP16Media(t *testing.T, st *Store) (libID string, movieID, series
 func TestGetQueryFilters(t *testing.T) {
 	st := openUserStore(t)
 	_, _, _ = seedFiltersP16Media(t, st)
+	admin, _ := st.CreateUser("admin", "pw", true, "auto")
 
-	qf, err := st.GetQueryFilters("", nil)
+	qf, err := st.GetQueryFilters(admin.ID, "", nil)
 	if err != nil {
 		t.Fatalf("GetQueryFilters: %v", err)
 	}
@@ -66,9 +68,10 @@ func TestGetQueryFilters(t *testing.T) {
 func TestGetQueryFiltersParentID(t *testing.T) {
 	st := openUserStore(t)
 	libID, _, _ := seedFiltersP16Media(t, st)
+	admin, _ := st.CreateUser("admin", "pw", true, "auto")
 
 	// Filter by parentID (library)
-	qf, err := st.GetQueryFilters(libID, nil)
+	qf, err := st.GetQueryFilters(admin.ID, libID, nil)
 	if err != nil {
 		t.Fatalf("GetQueryFilters with parentID: %v", err)
 	}
@@ -77,7 +80,7 @@ func TestGetQueryFiltersParentID(t *testing.T) {
 	}
 
 	// Filter by non-existent parentID
-	qf, err = st.GetQueryFilters(DeterministicID("library:NonExistent"), nil)
+	qf, err = st.GetQueryFilters(admin.ID, DeterministicID("library:NonExistent"), nil)
 	if err != nil {
 		t.Fatalf("GetQueryFilters with unknown parentID: %v", err)
 	}
@@ -89,9 +92,10 @@ func TestGetQueryFiltersParentID(t *testing.T) {
 func TestGetQueryFiltersIncludeItemTypes(t *testing.T) {
 	st := openUserStore(t)
 	_, _, _ = seedFiltersP16Media(t, st)
+	admin, _ := st.CreateUser("admin", "pw", true, "auto")
 
 	// Filter by Movie kind only
-	qf, err := st.GetQueryFilters("", []string{"Movie"})
+	qf, err := st.GetQueryFilters(admin.ID, "", []string{"Movie"})
 	if err != nil {
 		t.Fatalf("GetQueryFilters with Movie kind: %v", err)
 	}
@@ -108,7 +112,7 @@ func TestGetQueryFiltersIncludeItemTypes(t *testing.T) {
 	}
 
 	// Filter by Series kind only
-	qf, err = st.GetQueryFilters("", []string{"Series"})
+	qf, err = st.GetQueryFilters(admin.ID, "", []string{"Series"})
 	if err != nil {
 		t.Fatalf("GetQueryFilters with Series kind: %v", err)
 	}
@@ -121,6 +125,72 @@ func TestGetQueryFiltersIncludeItemTypes(t *testing.T) {
 	}
 	if genreNames["Drama"] {
 		t.Fatalf("series genres should not include Drama (from movie): %v", genreNames)
+	}
+}
+
+func TestGetQueryFiltersUserLibraryScope(t *testing.T) {
+	st := openUserStore(t)
+	libID, _, _ := seedFiltersP16Media(t, st)
+
+	// Create a second library with different genres
+	otherLibID := DeterministicID("library:Other")
+	if err := st.SyncLibraries([]Library{
+		{ID: libID, Name: "Movies", CollectionType: "movies", Prefix: "Movies"},
+		{ID: otherLibID, Name: "Other", CollectionType: "movies", Prefix: "Other"},
+	}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	otherMovieID := DeterministicID("movie:filters-p16/other")
+	if err := st.UpsertItem(&Item{
+		ID: otherMovieID, LibraryID: otherLibID, ParentID: otherLibID, Kind: "Movie",
+		Name: "Other Movie", Genres: []string{"Horror"}, Tags: []string{"scary"},
+	}); err != nil {
+		t.Fatalf("upsert other movie: %v", err)
+	}
+
+	// Create a restricted user who can only access the first library
+	restricted, _ := st.CreateUser("restricted", "pw", false, "auto")
+	if err := st.UpdateUserPermissions(restricted.ID, []string{libID}, 0); err != nil {
+		t.Fatalf("update permissions: %v", err)
+	}
+
+	// Admin (no restrictions) should see all genres
+	admin, _ := st.CreateUser("admin", "pw", true, "auto")
+	qf, err := st.GetQueryFilters(admin.ID, "", nil)
+	if err != nil {
+		t.Fatalf("GetQueryFilters admin: %v", err)
+	}
+	genreNames := map[string]bool{}
+	for _, g := range qf.Genres {
+		genreNames[g.Name] = true
+	}
+	if !genreNames["Drama"] || !genreNames["Horror"] {
+		t.Fatalf("admin genres = %v, want Drama and Horror", genreNames)
+	}
+
+	// Restricted user should only see genres from their enabled library
+	qf, err = st.GetQueryFilters(restricted.ID, "", nil)
+	if err != nil {
+		t.Fatalf("GetQueryFilters restricted: %v", err)
+	}
+	genreNames = map[string]bool{}
+	for _, g := range qf.Genres {
+		genreNames[g.Name] = true
+	}
+	if !genreNames["Drama"] {
+		t.Fatalf("restricted genres should include Drama: %v", genreNames)
+	}
+	if genreNames["Horror"] {
+		t.Fatalf("restricted genres should NOT include Horror from inaccessible library: %v", genreNames)
+	}
+
+	// Restricted user explicitly requesting the inaccessible library should get empty
+	qf, err = st.GetQueryFilters(restricted.ID, otherLibID, nil)
+	if err != nil {
+		t.Fatalf("GetQueryFilters restricted with otherLibID: %v", err)
+	}
+	if len(qf.Genres) != 0 || len(qf.Tags) != 0 {
+		t.Fatalf("restricted user requesting inaccessible library should get empty, got genres=%v tags=%v", qf.Genres, qf.Tags)
 	}
 }
 
@@ -198,30 +268,33 @@ func TestCreateAPIKeyBounds(t *testing.T) {
 	st := openUserStore(t)
 	admin, _ := st.CreateUser("admin", "pw", true, "auto")
 
-	// Test app name truncation at 128 chars
-	longApp := ""
-	for i := 0; i < 200; i++ {
-		longApp += "a"
-	}
-	key, err := st.CreateAPIKey(admin.ID, longApp, "test")
-	if err != nil {
-		t.Fatalf("CreateAPIKey with long app: %v", err)
-	}
-	if len(key.Client) > 128 {
-		t.Fatalf("app name not truncated: len=%d", len(key.Client))
+	// Test app name overlong returns ErrAppTooLong
+	longApp := strings.Repeat("a", 200)
+	_, err := st.CreateAPIKey(admin.ID, longApp, "test")
+	if err != ErrAppTooLong {
+		t.Fatalf("CreateAPIKey with long app should return ErrAppTooLong, got %v", err)
 	}
 
-	// Test label truncation at 128 chars
-	longLabel := ""
-	for i := 0; i < 200; i++ {
-		longLabel += "b"
+	// Test label overlong returns ErrLabelTooLong
+	longLabel := strings.Repeat("b", 200)
+	_, err = st.CreateAPIKey(admin.ID, "TestApp", longLabel)
+	if err != ErrLabelTooLong {
+		t.Fatalf("CreateAPIKey with long label should return ErrLabelTooLong, got %v", err)
 	}
-	key, err = st.CreateAPIKey(admin.ID, "TestApp", longLabel)
+
+	// Test empty app returns error
+	_, err = st.CreateAPIKey(admin.ID, "", "test")
+	if err == nil {
+		t.Fatal("CreateAPIKey with empty app should return error")
+	}
+
+	// Test valid values still work
+	key, err := st.CreateAPIKey(admin.ID, "TestApp", "valid-label")
 	if err != nil {
-		t.Fatalf("CreateAPIKey with long label: %v", err)
+		t.Fatalf("CreateAPIKey with valid values: %v", err)
 	}
-	if len(key.Label) > 128 {
-		t.Fatalf("label not truncated: len=%d", len(key.Label))
+	if key == nil || key.Token == "" {
+		t.Fatal("CreateAPIKey should return a valid session")
 	}
 
 	// Verify the key is retrievable
@@ -229,8 +302,8 @@ func TestCreateAPIKeyBounds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAPIKeysJoined: %v", err)
 	}
-	if len(infos) < 2 {
-		t.Fatalf("expected at least 2 API keys, got %d", len(infos))
+	if len(infos) != 1 {
+		t.Fatalf("expected 1 API key, got %d", len(infos))
 	}
 }
 
