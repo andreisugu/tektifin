@@ -205,13 +205,13 @@ func TestAdminUserCRUD(t *testing.T) {
 		}
 	})
 
-	t.Run("weak password rejected", func(t *testing.T) {
+	t.Run("short password accepted", func(t *testing.T) {
 		rec := e.do(t, http.MethodPost, "/Users/New", e.tok, `{"Name":"shortpw","Password":"abc"}`, nil)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("weak password = %d, want 400", rec.Code)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("short password = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
 		}
-		if _, err := e.st.GetUserByUsername("shortpw"); err == nil {
-			t.Fatal("user with a 3-character password was created")
+		if _, err := e.st.AuthenticateUser("shortpw", "abc"); err != nil {
+			t.Fatalf("short password cannot log in: %v", err)
 		}
 	})
 
@@ -298,8 +298,8 @@ func TestAdminUserCRUD(t *testing.T) {
 
 	t.Run("policy rejects self demotion", func(t *testing.T) {
 		rec := e.do(t, http.MethodPost, "/Users/"+e.adminID+"/Policy", e.tok, `{"IsAdministrator":false}`, nil)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("self demotion = %d, want 400", rec.Code)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("self demotion = %d, want 403 (body=%s)", rec.Code, rec.Body.String())
 		}
 		admin, _ := e.st.GetUserByUsername("admin")
 		if !admin.IsAdmin {

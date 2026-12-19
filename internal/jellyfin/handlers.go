@@ -252,6 +252,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case lowerTrim == "/users/authenticatebyname" && r.Method == http.MethodPost:
 		h.handleAuthenticateByName(w, r)
 		return
+	case lowerTrim == "/users/forgotpassword" && r.Method == http.MethodPost:
+		h.handleForgotPassword(w, r)
+		return
+	case lowerTrim == "/users/forgotpassword/pin" && r.Method == http.MethodPost:
+		h.handleForgotPasswordPin(w, r)
+		return
 	// Public artwork reads only: POST/DELETE fall through to the authenticated
 	// admin upload/delete routes instead of being served anonymously.
 	case len(lowSegs) >= 4 && lowSegs[0] == "items" && lowSegs[2] == "images" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
@@ -305,10 +311,15 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case (len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "password" || lowerTrim == "/users/password") && r.Method == http.MethodPost:
 		targetUID := u.ID
+		explicitTarget := false
 		if len(segs) == 3 {
 			targetUID = segs[1]
+			explicitTarget = true
+		} else if queryUserID := queryAny(r.URL.Query(), "userId", "UserId"); queryUserID != "" {
+			targetUID = queryUserID
+			explicitTarget = true
 		}
-		h.handleChangePassword(w, r, targetUID)
+		h.handleChangePassword(w, r, targetUID, explicitTarget)
 		return
 	case lowerTrim == "/devices" && r.Method == http.MethodGet:
 		h.handleListDevices(w, r)
@@ -324,6 +335,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case lowerTrim == "/users" && r.Method == http.MethodGet:
 		h.handleListUsers(w, r)
+		return
+	case lowerTrim == "/users" && r.Method == http.MethodPost:
+		h.handleUpdateUser(w, r)
 		return
 	case lowerTrim == "/users/me":
 		writeJSON(w, http.StatusOK, h.userDto(u))
@@ -343,12 +357,15 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "groupingoptions":
 		writeJSON(w, http.StatusOK, []any{})
 		return
-	case (len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "configuration" || lowerTrim == "/users/configuration") && r.Method == http.MethodPost:
-		targetUID := u.ID
-		if len(segs) == 3 {
-			targetUID = segs[1]
+	case lowerTrim == "/users/configuration" && r.Method == http.MethodPost:
+		targetUID := queryAny(r.URL.Query(), "userId", "UserId")
+		if targetUID == "" {
+			targetUID = u.ID
 		}
 		h.handleUpdateUserConfig(w, r, targetUID)
+		return
+	case len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "configuration" && r.Method == http.MethodPost:
+		h.handleUpdateUserConfig(w, r, segs[1])
 		return
 	case lowerTrim == "/sessions/logout" && r.Method == http.MethodPost:
 		_ = h.store.DeleteSession(sess.Token)
@@ -805,12 +822,49 @@ func (h *Handler) handleUsersPublic(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, []UserDto{})
 		return
 	}
-	out := make([]UserDto, 0, len(users))
+	local := isLocalNetworkIP(h.clientIP(r))
+	deviceID := strings.TrimSpace(ParseMediaBrowserAuth(r).DeviceID)
 	hasCollections := h.hasCollections()
+	out := make([]UserDto, 0, len(users))
 	for i := range users {
-		out = append(out, toUserDto(&users[i], h.serverID, hasCollections))
+		u := &users[i]
+		if u.IsHidden {
+			continue
+		}
+		if !local && !u.EnableRemoteAccess {
+			continue
+		}
+		if deviceID != "" && !u.Policy.EnableAllDevices && !containsString(u.Policy.EnabledDevices, deviceID) {
+			continue
+		}
+		out = append(out, toUserDto(u, h.serverID, hasCollections))
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func containsString(list []string, want string) bool {
+	for _, item := range list {
+		if item == want {
+			return true
+		}
+	}
+	return false
+}
+
+func queryTriBool(q map[string][]string, keys ...string) *bool {
+	for _, key := range keys {
+		if values := q[key]; len(values) > 0 {
+			if strings.EqualFold(values[0], "true") {
+				v := true
+				return &v
+			}
+			if strings.EqualFold(values[0], "false") {
+				v := false
+				return &v
+			}
+		}
+	}
+	return nil
 }
 
 func (h *Handler) handleListUsers(w http.ResponseWriter, r *http.Request) {
@@ -824,9 +878,18 @@ func (h *Handler) handleListUsers(w http.ResponseWriter, r *http.Request) {
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
+	values := r.URL.Query()
+	isHidden := queryTriBool(values, "isHidden", "IsHidden")
+	isDisabled := queryTriBool(values, "isDisabled", "IsDisabled")
 	out := make([]UserDto, 0, len(users))
 	hasCollections := h.hasCollections()
 	for i := range users {
+		if isHidden != nil && users[i].IsHidden != *isHidden {
+			continue
+		}
+		if isDisabled != nil && users[i].IsDisabled != *isDisabled {
+			continue
+		}
 		out = append(out, toUserDto(&users[i], h.serverID, hasCollections))
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -856,29 +919,27 @@ func (h *Handler) handleGetUser(w http.ResponseWriter, r *http.Request, uid stri
 
 func (h *Handler) handleUpdateUserConfig(w http.ResponseWriter, r *http.Request, targetUID string) {
 	caller := currentUser(r)
-	targetUID = store.NormalizeID(targetUID)
-	if targetUID != caller.ID && !caller.IsAdmin {
-		writeWireException(w, wireExceptionSecurity)
+	target, err := h.store.GetUserByID(targetUID)
+	if err != nil {
+		writeRouteNotFound(w)
 		return
 	}
-	var body struct {
-		AudioLanguagePreference    string   `json:"AudioLanguagePreference"`
-		SubtitleLanguagePreference string   `json:"SubtitleLanguagePreference"`
-		SubtitleMode               string   `json:"SubtitleMode"`
-		OrderedViews               []string `json:"OrderedViews"`
-		MyMediaExcludes            []string `json:"MyMediaExcludes"`
-		HidePlayedInLatest         *bool    `json:"HidePlayedInLatest"`
+	if !canUpdateUser(caller, target, true) {
+		writeJSON(w, http.StatusForbidden, "User configuration update not allowed")
+		return
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
+	var patch userConfigPatch
+	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&patch); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
 	}
-	if err := h.store.UpdateUserPreferences(targetUID, body.AudioLanguagePreference, body.SubtitleLanguagePreference, body.SubtitleMode, nil); err != nil {
-		writeWireException(w, wireExceptionInternal)
+	if field, message, ok := patch.validate(); !ok {
+		writeWireValidationProblem(w, field, message)
 		return
 	}
-	if body.OrderedViews != nil || body.MyMediaExcludes != nil || body.HidePlayedInLatest != nil {
-		_ = h.store.UpdateUserHomePrefs(targetUID, body.OrderedViews, body.MyMediaExcludes, body.HidePlayedInLatest)
+	if err := h.store.UpdateUserConfigurationValues(target.ID, applyUserConfigPatch(target, &patch)); err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

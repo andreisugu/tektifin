@@ -471,6 +471,17 @@ func TestFullAuditPublicSurface(t *testing.T) {
 	})
 
 	t.Run("users public", func(t *testing.T) {
+		// New Jellyfin users default to IsHidden=true, so /Users/Public starts empty.
+		var hidden []UserDto
+		f.getJSON(t, "/Users/Public", "", &hidden)
+		if len(hidden) != 0 {
+			t.Fatalf("public users = %d, want 0 with default hidden users", len(hidden))
+		}
+		for _, uid := range []string{f.admin.ID, f.kid.ID, f.tween.ID} {
+			if rec := f.do(http.MethodPost, "/Users/"+uid+"/Policy", f.tok, `{"IsHidden":false}`); rec.Code != http.StatusNoContent {
+				t.Fatalf("unhide %s = %d %s", uid, rec.Code, rec.Body.String())
+			}
+		}
 		var users []UserDto
 		f.getJSON(t, "/Users/Public", "", &users)
 		if len(users) != 3 {
@@ -840,15 +851,23 @@ func TestFullAuditPasswordChange(t *testing.T) {
 
 	t.Run("wrong current password", func(t *testing.T) {
 		rec := f.do(http.MethodPost, "/Users/"+f.kid.ID+"/Password", f.kidTok, `{"CurrentPw":"wrong","NewPw":"newpass1"}`)
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("wrong current password = %d, want 401", rec.Code)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("wrong current password = %d, want 403", rec.Code)
 		}
 	})
 
-	t.Run("weak new password", func(t *testing.T) {
+	t.Run("short new password accepted", func(t *testing.T) {
 		rec := f.do(http.MethodPost, "/Users/"+f.kid.ID+"/Password", f.kidTok, `{"CurrentPw":"kidpass1","NewPw":"ab"}`)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("weak password = %d, want 400", rec.Code)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("short password = %d, want 204 (body=%s)", rec.Code, rec.Body.String())
+		}
+		if rec := f.do(http.MethodPost, "/Users/AuthenticateByName", "", `{"Username":"kid","Pw":"ab"}`); rec.Code != http.StatusOK {
+			t.Fatalf("login with short password = %d", rec.Code)
+		}
+		// Restore the fixture password for the later rotation subtest.
+		rec = f.do(http.MethodPost, "/Users/"+f.kid.ID+"/Password", f.kidTok, `{"CurrentPw":"ab","NewPw":"kidpass1"}`)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("restore password = %d (%s)", rec.Code, rec.Body.String())
 		}
 	})
 
@@ -870,14 +889,17 @@ func TestFullAuditPasswordChange(t *testing.T) {
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("admin reset = %d %s", rec.Code, rec.Body.String())
 		}
-		if rec := f.do(http.MethodPost, "/Users/AuthenticateByName", "", `{"Username":"kid","Pw":"adminreset1"}`); rec.Code != http.StatusOK {
-			t.Fatalf("login after admin reset = %d", rec.Code)
+		login := f.do(http.MethodPost, "/Users/AuthenticateByName", "", `{"Username":"kid","Pw":"adminreset1"}`)
+		if login.Code != http.StatusOK {
+			t.Fatalf("login after admin reset = %d", login.Code)
 		}
-	})
-
-	t.Run("non-admin cannot reset another user", func(t *testing.T) {
-		rec := f.do(http.MethodPost, "/Users/"+f.admin.ID+"/Password", f.kidTok, `{"CurrentPw":"adminreset1","NewPw":"hijacked1"}`)
-		if rec.Code != http.StatusForbidden {
+		var auth AuthenticationResult
+		if err := json.Unmarshal(login.Body.Bytes(), &auth); err != nil || auth.AccessToken == "" {
+			t.Fatalf("decode kid login: %v", err)
+		}
+		freshKidToken := auth.AccessToken
+		// Admin reset revoked the earlier kid session, so use the fresh token.
+		if rec := f.do(http.MethodPost, "/Users/"+f.admin.ID+"/Password", freshKidToken, `{"CurrentPw":"adminreset1","NewPw":"hijacked1"}`); rec.Code != http.StatusForbidden {
 			t.Fatalf("cross-user password change = %d, want 403", rec.Code)
 		}
 	})
@@ -2438,9 +2460,9 @@ func TestFullAuditPreferencesAndDevices(t *testing.T) {
 		if target.MaxParentalRating != 7 || len(target.EnabledLibraries) != 1 {
 			t.Fatalf("policy = %+v", target)
 		}
-		// Self-demotion is refused so an admin cannot lock themselves out.
-		if rec := f.do(http.MethodPost, "/Users/"+f.admin.ID+"/Policy", f.tok, `{"IsAdministrator":false}`); rec.Code != http.StatusBadRequest {
-			t.Fatalf("self demotion = %d, want 400", rec.Code)
+		// Self-demotion of the last administrator is refused with Jellyfin's 403 string.
+		if rec := f.do(http.MethodPost, "/Users/"+f.admin.ID+"/Policy", f.tok, `{"IsAdministrator":false}`); rec.Code != http.StatusForbidden {
+			t.Fatalf("self demotion = %d, want 403 (%s)", rec.Code, rec.Body.String())
 		}
 		if rec := f.do(http.MethodPost, "/Users/deadbeefdeadbeef/Policy", f.tok, `{}`); rec.Code != http.StatusNotFound {
 			t.Fatalf("policy for an unknown user = %d, want 404", rec.Code)

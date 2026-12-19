@@ -111,28 +111,63 @@ func (h *Handler) handleHideFromResume(w http.ResponseWriter, r *http.Request, i
 
 // --- Self-Service User Password Change ---
 
-func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request, targetUID string) {
+func (h *Handler) handleChangePassword(w http.ResponseWriter, r *http.Request, targetUID string, explicitTarget bool) {
 	caller := currentUser(r)
-	targetUID = store.NormalizeID(targetUID)
-	if targetUID != caller.ID && !caller.IsAdmin {
-		writeWireException(w, wireExceptionSecurity)
+	target, err := h.store.GetUserByID(targetUID)
+	if err != nil {
+		writeRouteNotFound(w)
+		return
+	}
+	if !canUpdateUser(caller, target, true) {
+		writeJSON(w, http.StatusForbidden, "User is not allowed to update the password.")
 		return
 	}
 	var body struct {
-		CurrentPw string `json:"CurrentPw"`
-		NewPw     string `json:"NewPw"`
+		CurrentPw     string `json:"CurrentPw"`
+		NewPw         string `json:"NewPw"`
+		ResetPassword bool   `json:"ResetPassword"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
 	}
-	skipCurrent := caller.IsAdmin && targetUID != caller.ID
-	if err := h.store.ChangeOwnPassword(targetUID, body.CurrentPw, body.NewPw, skipCurrent); err != nil {
-		if errors.Is(err, store.ErrAuthFailed) {
-			writeWireException(w, wireExceptionAuthentication)
+	if body.ResetPassword {
+		if target.IsAdmin {
+			writeWireException(w, wireExceptionArgument)
 			return
 		}
+		if err := h.store.UpdateUserPassword(target.ID, ""); err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if !caller.IsAdmin || (explicitTarget && target.ID == caller.ID) {
+		ok, err := h.store.VerifyUserPassword(target.ID, body.CurrentPw)
+		if err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+		if !ok {
+			writeJSON(w, http.StatusForbidden, "Invalid user or password entered.")
+			return
+		}
+	}
+	if target.IsAdmin && strings.TrimSpace(body.NewPw) == "" {
 		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	if err := h.store.UpdateUserPassword(target.ID, body.NewPw); err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	currentToken := ""
+	if sess := currentSession(r); sess != nil {
+		currentToken = sess.Token
+	}
+	if err := h.store.RevokeUserSessions(target.ID, currentToken); err != nil {
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -148,23 +183,27 @@ func (h *Handler) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name     string `json:"Name"`
-		Password string `json:"Password"`
+		Name     string  `json:"Name"`
+		Password *string `json:"Password"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
 	}
 	name := strings.TrimSpace(body.Name)
 	if name == "" {
+		writeWireValidationProblem(w, "Name", "The Name field is required.")
+		return
+	}
+	if !store.ValidUsername(name) {
 		writeWireException(w, wireExceptionArgument)
 		return
 	}
-	if len(body.Password) < 4 {
-		writeWireException(w, wireExceptionArgument)
-		return
+	password := ""
+	if body.Password != nil {
+		password = *body.Password
 	}
-	created, err := h.store.CreateUser(name, body.Password, false, h.cfg.GetDefaultStreamMode())
+	created, err := h.store.CreateUser(name, password, false, h.cfg.GetDefaultStreamMode())
 	if err != nil {
 		writeWireException(w, wireExceptionArgument)
 		return
@@ -199,70 +238,76 @@ func (h *Handler) handleDeleteUser(w http.ResponseWriter, r *http.Request, targe
 // folder access and parental rating. Playback policy fields are inert because
 // Tektifin never transcodes.
 func (h *Handler) handleUpdateUserPolicy(w http.ResponseWriter, r *http.Request, targetUID string) {
-	u := currentUser(r)
-	if !u.IsAdmin {
+	caller := currentUser(r)
+	if !caller.IsAdmin {
 		writeAuthorizationDenied(w)
 		return
 	}
 	target, err := h.store.GetUserByID(targetUID)
 	if err != nil {
-		writeWireException(w, wireExceptionResourceNotFound)
+		writeRouteNotFound(w)
 		return
 	}
-	var body struct {
-		IsAdministrator    *bool                   `json:"IsAdministrator"`
-		EnableAllFolders   *bool                   `json:"EnableAllFolders"`
-		EnabledFolders     *[]string               `json:"EnabledFolders"`
-		MaxParentalRating  *int                    `json:"MaxParentalRating"`
-		EnableRemoteAccess *bool                   `json:"EnableRemoteAccess"`
-		AccessSchedules    *[]store.AccessSchedule `json:"AccessSchedules"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&body); err != nil {
+	var patch userPolicyPatch
+	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&patch); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
 	}
-	if body.AccessSchedules != nil {
-		if err := store.ValidateAccessSchedules(*body.AccessSchedules); err != nil {
-			writeWireValidationProblem(w, "AccessSchedules", err.Error())
+	if field, message, ok := patch.validate(); !ok {
+		writeWireValidationProblem(w, field, message)
+		return
+	}
+	values := applyUserPolicyPatch(target, &patch)
+	if target.IsAdmin && !values.IsAdministrator {
+		users, err := h.store.ListUsers()
+		if err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+		admins := 0
+		for i := range users {
+			if users[i].IsAdmin {
+				admins++
+			}
+		}
+		if admins <= 1 {
+			writeJSON(w, http.StatusForbidden, "There must be at least one user in the system with administrative access.")
 			return
 		}
 	}
-	// An admin locking themselves out of the admin UI cannot be undone from the
-	// client, so self-demotion is rejected.
-	if target.ID == u.ID && body.IsAdministrator != nil && !*body.IsAdministrator {
-		writeWireException(w, wireExceptionArgument)
-		return
-	}
-	isAdmin := target.IsAdmin
-	if body.IsAdministrator != nil {
-		isAdmin = *body.IsAdministrator
-	}
-	if err := h.store.UpdateUserSettings(target.ID, isAdmin, target.StreamMode); err != nil {
-		writeWireException(w, wireExceptionInternal)
-		return
-	}
-	// An empty folder list means every library is enabled.
-	enabledLibs := target.EnabledLibraries
-	switch {
-	case body.EnableAllFolders != nil && *body.EnableAllFolders:
-		enabledLibs = []string{}
-	case body.EnabledFolders != nil:
-		enabledLibs = *body.EnabledFolders
-	}
-	maxRating := target.MaxParentalRating
-	if body.MaxParentalRating != nil {
-		maxRating = *body.MaxParentalRating
-	}
-	if err := h.store.UpdateUserPermissions(target.ID, enabledLibs, maxRating); err != nil {
-		writeWireException(w, wireExceptionInternal)
-		return
-	}
-	if body.EnableRemoteAccess != nil || body.AccessSchedules != nil {
-		if err := h.store.UpdateUserAccessPolicy(target.ID, body.EnableRemoteAccess, body.AccessSchedules); err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				writeWireException(w, wireExceptionResourceNotFound)
+	if values.IsDisabled {
+		if target.IsAdmin {
+			writeJSON(w, http.StatusForbidden, "Administrators cannot be disabled.")
+			return
+		}
+		if !target.IsDisabled {
+			users, err := h.store.ListUsers()
+			if err != nil {
+				writeWireException(w, wireExceptionInternal)
 				return
 			}
+			enabled := 0
+			for i := range users {
+				if !users[i].IsDisabled {
+					enabled++
+				}
+			}
+			if enabled <= 1 {
+				writeJSON(w, http.StatusForbidden, "There must be at least one enabled user in the system.")
+				return
+			}
+		}
+	}
+	if err := h.store.UpdateUserPolicyValues(target.ID, values); err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	if values.IsDisabled && !target.IsDisabled {
+		currentToken := ""
+		if sess := currentSession(r); sess != nil {
+			currentToken = sess.Token
+		}
+		if err := h.store.RevokeUserSessions(target.ID, currentToken); err != nil {
 			writeWireException(w, wireExceptionInternal)
 			return
 		}

@@ -44,6 +44,10 @@ func (h *Handler) authorizeSession(w http.ResponseWriter, r *http.Request, sess 
 		writeAuthChallenge(w)
 		return false
 	}
+	if u.IsDisabled {
+		writeAuthorizationDenied(w)
+		return false
+	}
 	if !isLocalNetworkIP(h.clientIP(r)) && !u.EnableRemoteAccess {
 		writeAuthorizationDenied(w)
 		return false
@@ -59,6 +63,10 @@ func (h *Handler) authorizeSession(w http.ResponseWriter, r *http.Request, sess 
 // parental-schedule checks. Failures are SecurityException -> 403 production
 // text/plain body.
 func (h *Handler) authorizeLogin(w http.ResponseWriter, r *http.Request, u *store.User) bool {
+	if u.IsDisabled {
+		writeWireException(w, wireExceptionSecurity)
+		return false
+	}
 	if !isLocalNetworkIP(h.clientIP(r)) && !u.EnableRemoteAccess {
 		writeWireException(w, wireExceptionSecurity)
 		return false
