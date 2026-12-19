@@ -28,7 +28,15 @@ func TestP14aMigrateIdempotent(t *testing.T) {
 
 func TestP14aSessionCapabilitiesRoundTrip(t *testing.T) {
 	st := openP14aTestStore(t)
-	token := "test-token-1234567890"
+	user, err := st.CreateUser("testuser", "pass", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	sess, err := st.CreateSession(user.ID, "TestApp", "TestDevice", "dev-1", "1.0", false, "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	token := sess.Token
 	caps := &SessionCapabilities{
 		PlayableMediaTypes:           []string{"Video", "Audio"},
 		SupportedCommands:            []string{"MoveUp", "Select", "Back"},
@@ -87,7 +95,15 @@ func TestP14aSessionCapabilitiesOversizedRejected(t *testing.T) {
 
 func TestP14aSessionCapabilitiesDelete(t *testing.T) {
 	st := openP14aTestStore(t)
-	token := "test-token-del"
+	user, err := st.CreateUser("testuser", "pass", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	sess, err := st.CreateSession(user.ID, "TestApp", "TestDevice", "dev-del", "1.0", false, "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	token := sess.Token
 	caps := &SessionCapabilities{PlayableMediaTypes: []string{"Video"}}
 	if err := st.SetSessionCapabilities(token, caps); err != nil {
 		t.Fatalf("set: %v", err)
@@ -153,7 +169,15 @@ func TestP14aDeviceOptionsCapPruning(t *testing.T) {
 
 func TestP14aSessionViewingRoundTrip(t *testing.T) {
 	st := openP14aTestStore(t)
-	token := "test-token-view"
+	user, err := st.CreateUser("testuser", "pass", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	sess, err := st.CreateSession(user.ID, "TestApp", "TestDevice", "dev-view", "1.0", false, "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	token := sess.Token
 	itemID := "0123456789abcdef0123456789abcdef"
 	if err := st.SetSessionViewing(token, itemID); err != nil {
 		t.Fatalf("set viewing: %v", err)
@@ -295,5 +319,97 @@ func TestP14aGetDeviceInfoP14a(t *testing.T) {
 	_, err = st.GetDeviceInfoP14a("nonexistent")
 	if err != ErrNotFound {
 		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestP14aGetDeviceInfoP14aTokenPrefixFallback(t *testing.T) {
+	st := openP14aTestStore(t)
+	admin, err := st.CreateUser("admin", "pass", true, "auto")
+	if err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	// Create a session with an empty device_id.
+	sess, err := st.CreateSession(admin.ID, "TestApp", "TestDevice", "", "1.0", false, "")
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	// Set capabilities for this session.
+	caps := &SessionCapabilities{PlayableMediaTypes: []string{"Video"}}
+	if err := st.SetSessionCapabilities(sess.Token, caps); err != nil {
+		t.Fatalf("set caps: %v", err)
+	}
+
+	// The device ID for an empty-device-id session is the first 16 chars of the token.
+	prefixID := sess.Token[:16]
+	di, err := st.GetDeviceInfoP14a(prefixID)
+	if err != nil {
+		t.Fatalf("get device info by token prefix: %v", err)
+	}
+	if di == nil {
+		t.Fatal("expected device info, got nil")
+	}
+	if di.DeviceID != prefixID {
+		t.Fatalf("DeviceID = %q, want %q", di.DeviceID, prefixID)
+	}
+	if di.Name != "TestDevice" || di.AppName != "TestApp" {
+		t.Fatalf("Name/AppName = %q/%q", di.Name, di.AppName)
+	}
+	if di.Capabilities == nil {
+		t.Fatal("Capabilities = nil, expected capabilities from the session")
+	}
+}
+
+func TestP14aCascadeDeleteOnSessionDelete(t *testing.T) {
+	st := openP14aTestStore(t)
+	admin, err := st.CreateUser("admin", "pass", true, "auto")
+	if err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	sess, err := st.CreateSession(admin.ID, "TestApp", "TestDevice", "dev-cascade", "1.0", false, "")
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+
+	// Set capabilities and viewing for this session.
+	caps := &SessionCapabilities{PlayableMediaTypes: []string{"Video"}}
+	if err := st.SetSessionCapabilities(sess.Token, caps); err != nil {
+		t.Fatalf("set caps: %v", err)
+	}
+	// Use a normalized (32-char hex) item ID since SetSessionViewing normalizes.
+	itemID := "0123456789abcdef0123456789abcdef"
+	if err := st.SetSessionViewing(sess.Token, itemID); err != nil {
+		t.Fatalf("set viewing: %v", err)
+	}
+
+	// Verify they exist.
+	gotCaps, err := st.GetSessionCapabilities(sess.Token)
+	if err != nil || gotCaps == nil {
+		t.Fatalf("caps before delete: %v, %+v", err, gotCaps)
+	}
+	gotViewing, err := st.GetSessionViewing(sess.Token)
+	if err != nil || gotViewing != itemID {
+		t.Fatalf("viewing before delete: %v, %q", err, gotViewing)
+	}
+
+	// Delete the session. With the FK ON DELETE CASCADE, the p14a rows should
+	// be removed automatically. For :memory: databases the FK is enforced.
+	if err := st.DeleteSession(sess.Token); err != nil {
+		t.Fatalf("delete session: %v", err)
+	}
+
+	// Verify capabilities and viewing are gone.
+	gotCaps, err = st.GetSessionCapabilities(sess.Token)
+	if err != nil {
+		t.Fatalf("get caps after delete: %v", err)
+	}
+	if gotCaps != nil {
+		t.Fatal("capabilities should be nil after session delete (cascade)")
+	}
+	gotViewing, err = st.GetSessionViewing(sess.Token)
+	if err != nil {
+		t.Fatalf("get viewing after delete: %v", err)
+	}
+	if gotViewing != "" {
+		t.Fatalf("viewing after delete = %q, want empty", gotViewing)
 	}
 }

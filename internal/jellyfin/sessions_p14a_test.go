@@ -148,11 +148,27 @@ func TestP14aSessionsCapabilitiesCrossSessionDenied(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 
-	// Viewer tries to update a different session id.
+	// Viewer tries to update a different session id: now rejected with 400
+	// (cross-session target lookup is not supported in this slice).
 	path := "/Sessions/Capabilities?id=00000000000000000000000000000000&playableMediaTypes=Video"
 	rec := p14aCall(e, http.MethodPost, path, e.viewerTo, "", e.h.handleSessionsCapabilitiesP14a)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("cross-session capabilities = %d body=%q, want 403", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("cross-session capabilities = %d body=%q, want 400", rec.Code, rec.Body.String())
+	}
+}
+
+func TestP14aSessionsCapabilitiesCrossSessionAdminRejected(t *testing.T) {
+	e := newAuthzEnv(t)
+	if err := e.st.MigrateSessionsP14a(); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	// Admin also cannot update another session: the handler always writes to
+	// the current token. Cross-session target lookup is not supported.
+	path := "/Sessions/Capabilities?id=00000000000000000000000000000000&playableMediaTypes=Video"
+	rec := p14aCall(e, http.MethodPost, path, e.adminTok, "", e.h.handleSessionsCapabilitiesP14a)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("admin cross-session capabilities = %d body=%q, want 400", rec.Code, rec.Body.String())
 	}
 }
 
@@ -217,6 +233,39 @@ func TestP14aSessionsViewingUnknownItem(t *testing.T) {
 	rec := p14aCall(e, http.MethodPost, "/Sessions/Viewing?itemId=nonexistent-item-id", e.viewerTo, "", e.h.handleSessionsViewingP14a)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("viewing unknown item = %d, want 404", rec.Code)
+	}
+}
+
+func TestP14aSessionsViewingCrossSessionRejected(t *testing.T) {
+	e := newAuthzEnv(t)
+	if err := e.st.MigrateSessionsP14a(); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	// Create a test library and item.
+	libID := store.DeterministicID("library:Movies")
+	if err := e.st.SyncLibraries([]store.Library{
+		{ID: libID, Name: "Movies", CollectionType: "movies", Prefix: "Movies"},
+	}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	itemID := store.DeterministicID("item:test-movie")
+	if err := e.st.UpsertItem(&store.Item{
+		ID:        itemID,
+		LibraryID: libID,
+		Kind:      "Movie",
+		Name:      "Test Movie",
+		RelPath:   "test.mp4",
+		Container: "mp4",
+	}); err != nil {
+		t.Fatalf("upsert item: %v", err)
+	}
+
+	// Viewer tries to update viewing for a different session: now rejected with 400.
+	path := "/Sessions/Viewing?itemId=" + itemID + "&sessionId=00000000000000000000000000000000"
+	rec := p14aCall(e, http.MethodPost, path, e.viewerTo, "", e.h.handleSessionsViewingP14a)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("cross-session viewing = %d body=%q, want 400", rec.Code, rec.Body.String())
 	}
 }
 
@@ -512,19 +561,31 @@ func TestP14aCapabilitiesPayloadBound(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 
-	// Build a body larger than 4 KiB of capability data.
-	bigList := make([]string, 500)
+	// Build a body that passes the 8 KiB request limit but whose marshaled
+	// capabilities JSON exceeds the 4 KiB storage cap.
+	// ~200 elements x ~22 bytes each = ~4400 bytes raw, ~4400 bytes marshaled.
+	bigList := make([]string, 200)
 	for i := range bigList {
 		bigList[i] = strings.Repeat("x", 20)
 	}
 	bodyMap := map[string]any{
 		"PlayableMediaTypes": bigList,
-		"SupportedCommands":  bigList,
 	}
 	raw, _ := json.Marshal(bodyMap)
 	rec := p14aCall(e, http.MethodPost, "/Sessions/Capabilities/Full", e.viewerTo, string(raw), e.h.handleSessionsCapabilitiesFullP14a)
-	// The store rejects oversized payloads; the handler maps to 500.
-	if rec.Code == http.StatusNoContent {
-		t.Fatal("oversized payload should have been rejected")
+	// The store rejects oversized payloads with ErrPayloadTooLarge; the handler
+	// maps this to a 400 validation problem with a specific body.
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("oversized payload = %d, want 400; body=%q", rec.Code, rec.Body.String())
+	}
+	var problem wireValidationProblem
+	if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("decode validation problem: %v; body=%q", err, rec.Body.String())
+	}
+	if problem.Status != http.StatusBadRequest {
+		t.Fatalf("problem.Status = %d, want 400", problem.Status)
+	}
+	if _, ok := problem.Errors["capabilities"]; !ok {
+		t.Fatalf("expected 'capabilities' error field, got %+v", problem.Errors)
 	}
 }

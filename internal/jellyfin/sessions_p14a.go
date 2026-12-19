@@ -2,6 +2,7 @@ package jellyfin
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -12,6 +13,12 @@ import (
 // P1-4 sessions/devices slice. All DTOs and handlers in this file are
 // slice-local: the integrator wires routes and shared DTOs. Nothing here edits
 // handlers.go, parity.go, dto.go, or auth files.
+
+// maxCapabilitiesBodyBytes bounds the raw request body for capability payloads.
+// The stored cap is 4 KiB (store.maxSessionCapabilitiesBytes); the request body
+// limit allows ~2x overhead for JSON formatting while the store enforces the
+// hard 4 KiB cap on the marshaled payload.
+const maxCapabilitiesBodyBytes = 8 * 1024
 
 // ClientCapabilitiesDto matches Jellyfin 10.10 ClientCapabilitiesDto.
 // Only the fields we persist and reflect; DeviceProfile is an anti-goal.
@@ -93,29 +100,31 @@ func toDeviceInfoDto(di *store.DeviceInfo, serverID string) DeviceInfoDto {
 // handleSessionsCapabilitiesP14a parses the official query/body forms of
 // POST /Sessions/Capabilities and persists bounded capabilities for the
 // authenticated session. The `id` query param, when present and different from
-// the current session, requires admin.
+// the current session, is rejected: cross-session target lookup is not
+// supported in this slice (official probe needed for admin cross-session updates).
 func (h *Handler) handleSessionsCapabilitiesP14a(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeWireException(w, wireExceptionMethodNotAllowed)
 		return
 	}
-	u := currentUser(r)
+	_ = currentUser(r) // auth context already resolved; user not needed for target check
 	sess := currentSession(r)
 	if sess == nil {
 		writeAuthChallenge(w)
 		return
 	}
 
-	// If an explicit id is given and does not match the current session, only
-	// admins may update another session.
+	// If an explicit id is given and does not match the current session, reject
+	// it. We do not implement cross-session target lookup in this slice; the
+	// handler always writes to the authenticated session's token.
 	idParam := queryAny(r.URL.Query(), "id", "Id")
 	if idParam != "" {
 		currentID := sess.Token
 		if len(currentID) > 32 {
 			currentID = currentID[:32]
 		}
-		if idParam != currentID && idParam != sess.Token && !u.IsAdmin {
-			writeWireException(w, wireExceptionSecurity)
+		if idParam != currentID && idParam != sess.Token {
+			writeWireValidationProblem(w, "id", "Cross-session target update is not supported; use the current session's id.")
 			return
 		}
 	}
@@ -131,7 +140,7 @@ func (h *Handler) handleSessionsCapabilitiesP14a(w http.ResponseWriter, r *http.
 	// Also accept a JSON body form (some clients POST a body instead of query).
 	if r.Body != nil {
 		var body ClientCapabilitiesDto
-		if err := json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&body); err == nil {
+		if err := json.NewDecoder(io.LimitReader(r.Body, maxCapabilitiesBodyBytes)).Decode(&body); err == nil {
 			if len(body.PlayableMediaTypes) > 0 {
 				caps.PlayableMediaTypes = body.PlayableMediaTypes
 			}
@@ -146,6 +155,10 @@ func (h *Handler) handleSessionsCapabilitiesP14a(w http.ResponseWriter, r *http.
 	}
 
 	if err := h.store.SetSessionCapabilities(sess.Token, caps); err != nil {
+		if errors.Is(err, store.ErrPayloadTooLarge) {
+			writeWireValidationProblem(w, "capabilities", "The capabilities payload exceeds the 4 KiB storage limit.")
+			return
+		}
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
@@ -155,13 +168,15 @@ func (h *Handler) handleSessionsCapabilitiesP14a(w http.ResponseWriter, r *http.
 // --- POST /Sessions/Capabilities/Full ---
 
 // handleSessionsCapabilitiesFullP14a accepts the official full ClientCapabilitiesDto
-// body and persists it for the authenticated session.
+// body and persists it for the authenticated session. The `id` query param, when
+// present and different from the current session, is rejected: cross-session
+// target lookup is not supported in this slice.
 func (h *Handler) handleSessionsCapabilitiesFullP14a(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeWireException(w, wireExceptionMethodNotAllowed)
 		return
 	}
-	u := currentUser(r)
+	_ = currentUser(r) // auth context already resolved; user not needed for target check
 	sess := currentSession(r)
 	if sess == nil {
 		writeAuthChallenge(w)
@@ -174,14 +189,14 @@ func (h *Handler) handleSessionsCapabilitiesFullP14a(w http.ResponseWriter, r *h
 		if len(currentID) > 32 {
 			currentID = currentID[:32]
 		}
-		if idParam != currentID && idParam != sess.Token && !u.IsAdmin {
-			writeWireException(w, wireExceptionSecurity)
+		if idParam != currentID && idParam != sess.Token {
+			writeWireValidationProblem(w, "id", "Cross-session target update is not supported; use the current session's id.")
 			return
 		}
 	}
 
 	var body ClientCapabilitiesDto
-	if err := json.NewDecoder(io.LimitReader(r.Body, 8*1024)).Decode(&body); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r.Body, maxCapabilitiesBodyBytes)).Decode(&body); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
 	}
@@ -194,6 +209,10 @@ func (h *Handler) handleSessionsCapabilitiesFullP14a(w http.ResponseWriter, r *h
 		IconUrl:                      body.IconUrl,
 	}
 	if err := h.store.SetSessionCapabilities(sess.Token, caps); err != nil {
+		if errors.Is(err, store.ErrPayloadTooLarge) {
+			writeWireValidationProblem(w, "capabilities", "The capabilities payload exceeds the 4 KiB storage limit.")
+			return
+		}
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
@@ -204,6 +223,9 @@ func (h *Handler) handleSessionsCapabilitiesFullP14a(w http.ResponseWriter, r *h
 
 // handleSessionsViewingP14a updates the authenticated session's NowViewingItem.
 // The itemId query param is required; the item must pass the caller's ACL.
+// The sessionId query param, when present and different from the current
+// session, is rejected: cross-session target lookup is not supported in this
+// slice.
 func (h *Handler) handleSessionsViewingP14a(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeWireException(w, wireExceptionMethodNotAllowed)
@@ -222,15 +244,16 @@ func (h *Handler) handleSessionsViewingP14a(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// If sessionId is provided and does not match, require admin.
+	// If sessionId is provided and does not match the current session, reject
+	// it. We do not implement cross-session target lookup in this slice.
 	sessionID := queryAny(r.URL.Query(), "sessionId", "SessionId")
 	if sessionID != "" {
 		currentID := sess.Token
 		if len(currentID) > 32 {
 			currentID = currentID[:32]
 		}
-		if sessionID != currentID && sessionID != sess.Token && !u.IsAdmin {
-			writeWireException(w, wireExceptionSecurity)
+		if sessionID != currentID && sessionID != sess.Token {
+			writeWireValidationProblem(w, "sessionId", "Cross-session target update is not supported; use the current session's id.")
 			return
 		}
 	}
@@ -461,6 +484,10 @@ func (h *Handler) handleUpdateDeviceOptionsP14a(w http.ResponseWriter, r *http.R
 
 	customName := strings.TrimSpace(body.CustomName)
 	if err := h.store.SetDeviceCustomName(deviceID, customName); err != nil {
+		if errors.Is(err, store.ErrPayloadTooLarge) {
+			writeWireValidationProblem(w, "customName", "The device options payload exceeds the storage limit.")
+			return
+		}
 		writeWireException(w, wireExceptionInternal)
 		return
 	}

@@ -60,10 +60,17 @@ type DeviceInfo struct {
 
 // MigrateSessionsP14a creates the slice-owned tables. Idempotent: safe to call
 // on every startup; the integrator wires this into Store.Open or startup.
+//
+// session_capabilities_p14a and session_viewing_p14a reference sessions(token)
+// with ON DELETE CASCADE so rows are removed automatically when their session
+// is deleted. Existing databases created before this constraint are repaired by
+// the orphan cleanup below; the shared DeleteSession/PruneStaleSessions in
+// users.go must also delete these rows explicitly for databases where the
+// foreign key was not applied.
 func (s *Store) MigrateSessionsP14a() error {
 	_, err := s.db.Exec(`
 CREATE TABLE IF NOT EXISTS session_capabilities_p14a (
-	session_token TEXT PRIMARY KEY,
+	session_token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE,
 	capabilities_json TEXT NOT NULL DEFAULT '{}',
 	updated_at INTEGER NOT NULL
 );
@@ -78,11 +85,22 @@ CREATE TABLE IF NOT EXISTS device_options_p14a (
 CREATE INDEX IF NOT EXISTS idx_device_options_p14a_updated ON device_options_p14a(updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS session_viewing_p14a (
-	session_token TEXT PRIMARY KEY,
+	session_token TEXT PRIMARY KEY REFERENCES sessions(token) ON DELETE CASCADE,
 	item_id TEXT NOT NULL DEFAULT '',
 	updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_session_viewing_p14a_updated ON session_viewing_p14a(updated_at DESC);
+`)
+	if err != nil {
+		return err
+	}
+	// Repair orphaned rows from databases created before the FK constraint existed.
+	// This is idempotent: rows that already reference a live session are untouched.
+	_, err = s.db.Exec(`
+DELETE FROM session_capabilities_p14a
+ WHERE session_token NOT IN (SELECT token FROM sessions);
+DELETE FROM session_viewing_p14a
+ WHERE session_token NOT IN (SELECT token FROM sessions);
 `)
 	return err
 }
@@ -428,13 +446,19 @@ func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, erro
 
 // GetDeviceInfoP14a returns one device's aggregated info by device_id.
 // Authorization (self/admin) is enforced by the caller.
+//
+// Like ListDevicesP14a, sessions with an empty device_id are identified by the
+// first 16 characters of their session token. When deviceID does not match any
+// stored device_id, this function falls back to matching that token prefix.
 func (s *Store) GetDeviceInfoP14a(deviceID string) (*DeviceInfo, error) {
 	deviceID = strings.TrimSpace(deviceID)
 	if deviceID == "" {
 		return nil, ErrNotFound
 	}
 
-	// Find the most recent session for this device.
+	// Find the most recent session for this device. First try an exact device_id
+	// match; if none, fall back to a token-prefix match for sessions whose
+	// device_id is empty (same fallback ListDevicesP14a uses).
 	var token, device, client, version, uid, username string
 	var lastSeen int64
 	err := s.reader().QueryRow(`
@@ -443,6 +467,15 @@ func (s *Store) GetDeviceInfoP14a(deviceID string) (*DeviceInfo, error) {
 		WHERE s.is_api_key = 0 AND s.device_id = ?
 		ORDER BY s.last_seen_at DESC LIMIT 1`, deviceID,
 	).Scan(&token, &device, &client, &version, &uid, &username, &lastSeen)
+	if err == sql.ErrNoRows {
+		// Fallback: match by token prefix for sessions with empty device_id.
+		err = s.reader().QueryRow(`
+			SELECT s.token, s.device, s.client, s.version, s.user_id, u.username, s.last_seen_at
+			FROM sessions s JOIN users u ON u.id = s.user_id
+			WHERE s.is_api_key = 0 AND s.device_id = '' AND substr(s.token, 1, 16) = ?
+			ORDER BY s.last_seen_at DESC LIMIT 1`, deviceID,
+		).Scan(&token, &device, &client, &version, &uid, &username, &lastSeen)
+	}
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
@@ -481,9 +514,12 @@ func minIntStore(a, b int) int {
 	return b
 }
 
-// errPayloadTooLarge is returned when a capability or options payload exceeds
-// its hard cap. The handler maps this to a 400 validation problem.
-var errPayloadTooLarge = &payloadTooLargeError{}
+// ErrPayloadTooLarge is returned when a capability or options payload exceeds
+// its hard cap. Handlers map this to a 400 validation problem.
+var ErrPayloadTooLarge = &payloadTooLargeError{}
+
+// errPayloadTooLarge is kept as an alias for in-package tests.
+var errPayloadTooLarge = ErrPayloadTooLarge
 
 type payloadTooLargeError struct{}
 
