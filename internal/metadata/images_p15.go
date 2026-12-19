@@ -15,11 +15,21 @@ import (
 // maxIndexedImageIndex caps the imageIndex path segment to keep filenames bounded.
 const maxIndexedImageIndex = 999
 
-// indexedImageFileName builds the on-disk filename for an indexed image variant.
-// The existing non-indexed cache uses <kind>.jpg / <kind>.png; indexed variants
-// use <kind>_<index>.jpg / <kind>_<index>.png so they coexist without collision.
+// indexedImageFileName builds the suffix-based filename for an indexed image
+// variant. Index zero is handled by cachedImageFileName because it shares the
+// legacy non-indexed cache slot.
 func indexedImageFileName(kind string, index int, ext string) string {
 	return kind + "_" + strconv.Itoa(index) + ext
+}
+
+// cachedImageFileName maps index zero to the legacy <kind>.<ext> path and
+// higher indexes to <kind>_<index>.<ext>. Keeping index zero on the legacy path
+// makes the indexed and non-indexed handlers read and delete the same bytes.
+func cachedImageFileName(kind string, index int, ext string) string {
+	if index == 0 {
+		return kind + ext
+	}
+	return indexedImageFileName(kind, index, ext)
 }
 
 // isSafeIndexedImageKind reports whether kind is one of the four artwork slots.
@@ -34,27 +44,78 @@ func isSafeIndexedImageKind(kind string) bool {
 
 // IndexedImageFilePath returns the cached file path for an indexed image variant
 // if it exists on disk. Returns "" when the index is out of range, the kind is
-// unsafe, or no file exists at either extension.
+// unsafe, or no file exists at either extension. Index zero uses the legacy path.
 func (f *Fetcher) IndexedImageFilePath(itemID, kind string, index int) string {
+	return f.indexedImageFilePath(itemID, kind, index, "")
+}
+
+// IndexedImageFilePathForExt returns only the path matching the extension
+// recorded in the store. This prevents a stale alternate-extension file from
+// being served when the database and disk disagree.
+func (f *Fetcher) IndexedImageFilePathForExt(itemID, kind string, index int, ext string) string {
+	if ext != ".jpg" && ext != ".png" {
+		return ""
+	}
+	return f.indexedImageFilePath(itemID, kind, index, ext)
+}
+
+func (f *Fetcher) indexedImageFilePath(itemID, kind string, index int, ext string) string {
 	if f.imagesDir == "" || !isSafeCacheID(itemID) || !isSafeIndexedImageKind(kind) {
 		return ""
 	}
 	if index < 0 || index > maxIndexedImageIndex {
 		return ""
 	}
+	extensions := []string{".jpg", ".png"}
+	if ext != "" {
+		extensions = []string{ext}
+	} else if kind == "Logo" {
+		// Match the legacy ImageFilePath preference for Logo artwork.
+		extensions = []string{".png", ".jpg"}
+	}
 	dir := filepath.Join(f.imagesDir, itemID)
-	if kind == "Logo" {
-		if p := filepath.Join(dir, indexedImageFileName(kind, index, ".png")); fileExists(p) {
+	for _, candidateExt := range extensions {
+		if p := filepath.Join(dir, cachedImageFileName(kind, index, candidateExt)); fileExists(p) {
 			return p
 		}
 	}
-	if p := filepath.Join(dir, indexedImageFileName(kind, index, ".jpg")); fileExists(p) {
-		return p
-	}
-	if p := filepath.Join(dir, indexedImageFileName(kind, index, ".png")); fileExists(p) {
-		return p
-	}
 	return ""
+}
+
+// indexedImageExtension detects the supported container from the byte signature;
+// the image kind is not a reliable indicator of the encoded format.
+func indexedImageExtension(data []byte) (string, error) {
+	if len(data) >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF {
+		return ".jpg", nil
+	}
+	if len(data) >= 4 && data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G' {
+		return ".png", nil
+	}
+	return "", fmt.Errorf("unsupported image format")
+}
+
+// removeIndexedImageAlternates removes the other container extension after a
+// successful overwrite. Index zero also removes files written by the old _0
+// naming scheme so they cannot be served as a second image.
+func removeIndexedImageAlternates(dir, kind string, index int, keepExt string) error {
+	for _, ext := range []string{".jpg", ".png"} {
+		if ext == keepExt {
+			continue
+		}
+		p := filepath.Join(dir, cachedImageFileName(kind, index, ext))
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if index == 0 {
+		for _, ext := range []string{".jpg", ".png"} {
+			p := filepath.Join(dir, indexedImageFileName(kind, 0, ext))
+			if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // CacheIndexedImageBytes saves raw JPEG/PNG artwork bytes to disk for an indexed
@@ -73,21 +134,24 @@ func (f *Fetcher) CacheIndexedImageBytes(itemID, kind string, index int, data []
 	if f.imagesDir == "" || len(data) < 32 {
 		return "", "", "", fmt.Errorf("empty image data")
 	}
+	ext, err := indexedImageExtension(data)
+	if err != nil {
+		return "", "", "", err
+	}
 	dir := filepath.Join(f.imagesDir, itemID)
 	if err := os.MkdirAll(dir, 0750); err != nil {
 		return "", "", "", err
 	}
-	ext := ".jpg"
-	if kind == "Logo" {
-		ext = ".png"
-	}
-	dst := filepath.Join(dir, indexedImageFileName(kind, index, ext))
+	dst := filepath.Join(dir, cachedImageFileName(kind, index, ext))
 	tmp := dst + ".tmp"
 	if err := os.WriteFile(tmp, data, 0640); err != nil {
 		return "", "", "", err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
 		_ = os.Remove(tmp)
+		return "", "", "", err
+	}
+	if err := removeIndexedImageAlternates(dir, kind, index, ext); err != nil {
 		return "", "", "", err
 	}
 	sum := sha256.Sum256(data)
@@ -100,6 +164,7 @@ func (f *Fetcher) CacheIndexedImageBytes(itemID, kind string, index int, data []
 }
 
 // DeleteIndexedImage removes one indexed image variant from disk (both extensions).
+// Index zero removes the legacy <kind>.<ext> files as well as stale _0 files.
 func (f *Fetcher) DeleteIndexedImage(itemID, kind string, index int) {
 	if f.imagesDir == "" || !isSafeCacheID(itemID) || !isSafeIndexedImageKind(kind) {
 		return
@@ -108,8 +173,14 @@ func (f *Fetcher) DeleteIndexedImage(itemID, kind string, index int) {
 		return
 	}
 	dir := filepath.Join(f.imagesDir, itemID)
-	_ = os.Remove(filepath.Join(dir, indexedImageFileName(kind, index, ".jpg")))
-	_ = os.Remove(filepath.Join(dir, indexedImageFileName(kind, index, ".png")))
+	for _, ext := range []string{".jpg", ".png"} {
+		_ = os.Remove(filepath.Join(dir, cachedImageFileName(kind, index, ext)))
+	}
+	if index == 0 {
+		for _, ext := range []string{".jpg", ".png"} {
+			_ = os.Remove(filepath.Join(dir, indexedImageFileName(kind, 0, ext)))
+		}
+	}
 }
 
 // DeleteAllIndexedImages removes every indexed variant of a given kind for an item.

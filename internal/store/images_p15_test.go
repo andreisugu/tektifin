@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"testing"
 )
 
@@ -230,6 +231,41 @@ func TestImagesP15_ReorderNoOp(t *testing.T) {
 	affected, err = st.ReorderIndexedImage(itemID, "Primary", 99, 2)
 	if err != nil || affected != 0 {
 		t.Fatalf("expected no-op for missing source, got affected=%d err=%v", affected, err)
+	}
+}
+
+func TestImagesP15_ReorderRejectsOutOfRangeAndGaps(t *testing.T) {
+	st := newImagesP15Store(t)
+	itemID := seedImagesP15Item(t, st)
+	for i := 0; i <= 2; i++ {
+		img := &IndexedImage{
+			ItemID: itemID, ImageType: "Primary", ImageIndex: i,
+			ImageTag: "tag" + string(rune('0'+i)), FileExt: ".jpg",
+		}
+		if err := st.UpsertIndexedImage(img); err != nil {
+			t.Fatalf("upsert %d: %v", i, err)
+		}
+	}
+
+	for _, target := range []int{3, 999} {
+		affected, err := st.ReorderIndexedImage(itemID, "Primary", 1, target)
+		if !errors.Is(err, ErrIndexedImageIndexOutOfRange) || affected != 0 {
+			t.Fatalf("target %d: affected=%d err=%v", target, affected, err)
+		}
+	}
+	got, err := st.GetIndexedImage(itemID, "Primary", 1)
+	if err != nil || got.ImageTag != "tag1" {
+		t.Fatalf("invalid reorder changed source: record=%+v err=%v", got, err)
+	}
+
+	// A target inside the numeric range but absent from the sequence is also
+	// rejected rather than leaving a gap.
+	if err := st.DeleteIndexedImage(itemID, "Primary", 1); err != nil {
+		t.Fatalf("delete middle row: %v", err)
+	}
+	affected, err := st.ReorderIndexedImage(itemID, "Primary", 2, 1)
+	if !errors.Is(err, ErrIndexedImageIndexOutOfRange) || affected != 0 {
+		t.Fatalf("gap target: affected=%d err=%v", affected, err)
 	}
 }
 

@@ -2,10 +2,17 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
+
+// ErrIndexedImageIndexOutOfRange reports a reorder target that would create a
+// gap or extend the existing image sequence.
+var ErrIndexedImageIndexOutOfRange = errors.New("indexed image target out of range")
+
+const maxReorderImageIndex = 999
 
 // IndexedImage represents one indexed image variant of an item (P1-5).
 // The existing items table stores only the index-0 slot per image type
@@ -158,13 +165,12 @@ func (s *Store) DeleteAllIndexedImages(itemID, imageType string) error {
 // ReorderIndexedImage moves the image at (itemID, imageType, fromIndex) to toIndex.
 // Images between fromIndex and toIndex are shifted by one to avoid collisions.
 // Returns the number of rows affected (0 if the source index did not exist).
+// A target must already exist in the sequence; moving beyond its maximum or
+// into a gap is rejected instead of creating a new hole in the sequence.
 //
 // The reorder is done in a single transaction so concurrent requests cannot
-// observe a partially-shifted sequence. After the move, indexes remain
-// contiguous (no gaps, no duplicates) for the affected type.
-//
-// The source row is temporarily moved to index -1 before the shift so the
-// PRIMARY KEY (item_id, image_type, image_index) never collides mid-transaction.
+// observe a partially-shifted sequence. The source row is temporarily moved to
+// index -1 before the shift so the PRIMARY KEY never collides mid-transaction.
 func (s *Store) ReorderIndexedImage(itemID, imageType string, fromIndex, toIndex int) (int, error) {
 	itemID = NormalizeID(itemID)
 	if !validImageType(imageType) || fromIndex < 0 || toIndex < 0 || fromIndex == toIndex {
@@ -176,7 +182,8 @@ func (s *Store) ReorderIndexedImage(itemID, imageType string, fromIndex, toIndex
 	}
 	defer tx.Rollback()
 
-	// Verify the source exists.
+	// Verify the source exists before validating the target. Preserve the
+	// handler's 404 behavior for a missing source even when newIndex is invalid.
 	var count int
 	err = tx.QueryRow(
 		`SELECT COUNT(*) FROM item_images_indexed WHERE item_id = ? AND image_type = ? AND image_index = ?`,
@@ -186,6 +193,33 @@ func (s *Store) ReorderIndexedImage(itemID, imageType string, fromIndex, toIndex
 	}
 	if count == 0 {
 		return 0, nil
+	}
+	if fromIndex > maxReorderImageIndex || toIndex > maxReorderImageIndex {
+		return 0, ErrIndexedImageIndexOutOfRange
+	}
+
+	var maxIndex sql.NullInt64
+	if err := tx.QueryRow(
+		`SELECT MAX(image_index) FROM item_images_indexed WHERE item_id = ? AND image_type = ?`,
+		itemID, imageType).Scan(&maxIndex); err != nil {
+		return 0, err
+	}
+	if !maxIndex.Valid || toIndex > int(maxIndex.Int64) {
+		return 0, ErrIndexedImageIndexOutOfRange
+	}
+	lo, hi := fromIndex, toIndex
+	if lo > hi {
+		lo, hi = hi, lo
+	}
+	var sequenceCount int
+	if err := tx.QueryRow(
+		`SELECT COUNT(*) FROM item_images_indexed
+		 WHERE item_id = ? AND image_type = ? AND image_index BETWEEN ? AND ?`,
+		itemID, imageType, lo, hi).Scan(&sequenceCount); err != nil {
+		return 0, err
+	}
+	if sequenceCount != hi-lo+1 {
+		return 0, ErrIndexedImageIndexOutOfRange
 	}
 
 	now := time.Now().Unix()

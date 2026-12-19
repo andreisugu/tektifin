@@ -1,6 +1,7 @@
 package jellyfin
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,10 +13,9 @@ import (
 	"github.com/andreisugu/tektifin/internal/store"
 )
 
-// maxImageUploadBytes is the hard cap for image upload bodies (raw or base64).
-// The 4 MiB budget includes base64 decoding bounds: we read at most this many
-// bytes from the request body, then decode base64 in place without allocating
-// beyond the cap.
+// maxImageUploadBytes caps accepted encoded and decoded image bytes. The request
+// read permits one extra byte to detect overflow; base64 input and output use
+// separate bounded allocations, not an in-place decode or an image pixel decode.
 const maxImageUploadBytes = 4 * 1024 * 1024
 
 // maxImageIndex caps the imageIndex path segment. Jellyfin uses small integers;
@@ -71,19 +71,19 @@ func (h *Handler) handleGetItemImageByIndex(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// The indexed record must exist in the store; index 0 is the legacy slot
-	// tracked on the items table, indexes >= 1 live in item_images_indexed.
-	if idx == 0 {
-		// Fall back to the existing non-indexed handler for index 0 so the
-		// legacy lazy-download and series-fallback behavior is preserved.
-		h.handleItemImage(w, r, itemID, imgType)
-		return
-	}
-	if _, err := h.store.GetIndexedImage(itemID, kind, idx); err != nil {
+	// Index zero can predate the indexed table (scanner and legacy uploads), so
+	// retain the legacy lazy-download/fallback path only when no record exists.
+	// When a record does exist, its extension is authoritative for every index.
+	rec, err := h.store.GetIndexedImage(itemID, kind, idx)
+	if err != nil {
+		if idx == 0 {
+			h.handleItemImage(w, r, itemID, imgType)
+			return
+		}
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	filePath := h.fetcher.IndexedImageFilePath(itemID, kind, idx)
+	filePath := h.fetcher.IndexedImageFilePathForExt(itemID, kind, idx, rec.FileExt)
 	if filePath == "" {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
@@ -192,6 +192,11 @@ func (h *Handler) handleDeleteItemImageByIndex(w http.ResponseWriter, r *http.Re
 
 	if h.fetcher != nil {
 		h.fetcher.DeleteIndexedImage(it.ID, kind, idx)
+		if idx == 0 {
+			// DeleteIndexedImage also covers the legacy path; DeleteImage makes
+			// the index-0 contract explicit for both legacy extensions.
+			h.fetcher.DeleteImage(it.ID, kind)
+		}
 	}
 	if err := h.store.DeleteIndexedImage(it.ID, kind, idx); err != nil {
 		writeWireException(w, wireExceptionInternal)
@@ -215,8 +220,8 @@ func (h *Handler) handleDeleteItemImageByIndex(w http.ResponseWriter, r *http.Re
 }
 
 // handleUpdateItemImageIndex handles POST /Items/{itemId}/Images/{imageType}/{imageIndex}/Index?newIndex=N.
-// Admin only. Reorders an indexed image to a new index. The store transaction
-// shifts neighbors so indexes stay contiguous with no collisions or duplicates.
+// Admin only. Reorders within the existing indexed sequence. Index-zero moves
+// are rejected until the legacy file and database update can be made atomic.
 func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Request, itemID, imgType, idxRaw string) {
 	u := currentUser(r)
 	if u == nil || !u.IsAdmin {
@@ -244,8 +249,20 @@ func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Requ
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
+	if fromIdx != toIdx && (fromIdx == 0 || toIdx == 0) {
+		if _, err := h.store.GetIndexedImage(itemID, kind, fromIdx); err != nil {
+			writeWireException(w, wireExceptionResourceNotFound)
+			return
+		}
+		writeWireValidationProblem(w, "newIndex", "Reordering the legacy index-0 image requires an atomic file and store update.")
+		return
+	}
 
 	affected, err := h.store.ReorderIndexedImage(itemID, kind, fromIdx, toIdx)
+	if errors.Is(err, store.ErrIndexedImageIndexOutOfRange) {
+		writeWireValidationProblem(w, "newIndex", "The newIndex must identify an existing image index.")
+		return
+	}
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -256,10 +273,10 @@ func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Reorder the on-disk files to match the new indexes. We rename each file
-	// that shifted. The store transaction already committed; if a file rename
-	// fails we leave the record (the next read will 404 on the missing file,
-	// which is safer than serving a wrong image).
+	// Reorder the on-disk files to match the new indexes. The store transaction
+	// has already committed; these best-effort renames are not crash-atomic with
+	// the DB. A shared file/store transaction design is still required for that
+	// guarantee (see the P1-5 review handoff).
 	if h.fetcher != nil && fromIdx != toIdx {
 		h.reorderIndexedImageFiles(itemID, kind, fromIdx, toIdx)
 	}
@@ -472,10 +489,10 @@ func serveImageFile(w http.ResponseWriter, r *http.Request, filePath, nameHint s
 }
 
 // decodeImageUploadBounded accepts raw JPEG/PNG bytes or a base64 payload
-// (with optional "base64," data-URL prefix). The input is already bounded by
-// maxImageUploadBytes at the read site; base64 decoding allocates at most
-// ~3/4 of the input size, staying within the same budget. Returns the raw
-// bytes unchanged when they are not valid base64.
+// (with optional "base64," data-URL prefix). The encoded input is bounded at
+// the read site. Decoding uses a separate bounded output buffer and a bounded
+// string conversion; it does not decode image pixels. Returns the raw bytes
+// unchanged when they are not valid base64.
 func decodeImageUploadBounded(raw []byte) []byte {
 	isRaw := (len(raw) >= 3 && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF) ||
 		(len(raw) >= 4 && raw[0] == 0x89 && raw[1] == 'P' && raw[2] == 'N' && raw[3] == 'G')
@@ -486,8 +503,8 @@ func decodeImageUploadBounded(raw []byte) []byte {
 	if idx := strings.Index(trimmed, "base64,"); idx != -1 {
 		trimmed = trimmed[idx+7:]
 	}
-	// Decode into a bounded buffer: base64.StdEncoding.DecodeString allocates
-	// len/4*3 bytes, which for a 4 MiB input is ~3 MiB -- within budget.
+	// The custom decoder allocates its own output slice; the input string and
+	// output slice are separate bounded allocations, not an in-place decode.
 	if decoded, err := decodeBase64Bounded(trimmed, maxImageUploadBytes); err == nil && len(decoded) >= 32 {
 		return decoded
 	}
@@ -495,14 +512,30 @@ func decodeImageUploadBounded(raw []byte) []byte {
 }
 
 // decodeBase64Bounded decodes a base64 string with a hard output cap so a
-// malicious payload cannot expand memory beyond the upload budget.
+// malicious payload cannot expand memory beyond the upload budget. The input
+// string and decoded slice are separate allocations; neither is an in-place
+// or zero-allocation decode.
 func decodeBase64Bounded(s string, maxOut int) ([]byte, error) {
-	// Worst-case decoded size for base64: (len(s)/4)*3. Reject early if the
-	// input is so large that decoding could exceed the cap.
-	if len(s) > (maxOut/3)*4+4 {
+	if maxOut < 0 {
+		return nil, fmt.Errorf("negative output cap")
+	}
+	// Reject obviously excessive input before allocating the output slice. The
+	// caller's request-body cap provides the normal upper bound on this work.
+	if len(s)/4 > maxOut/3+1 {
 		return nil, fmt.Errorf("base64 input too large")
 	}
-	decoded := make([]byte, 0, (len(s)/4)*3)
+	capacity := (len(s) / 4) * 3
+	if capacity > maxOut {
+		capacity = maxOut
+	}
+	decoded := make([]byte, 0, capacity)
+	appendByte := func(b byte) error {
+		if len(decoded) >= maxOut {
+			return fmt.Errorf("decoded exceeds cap")
+		}
+		decoded = append(decoded, b)
+		return nil
+	}
 	for len(s) >= 4 {
 		var quad [4]byte
 		for i := 0; i < 4; i++ {
@@ -527,20 +560,17 @@ func decodeBase64Bounded(s string, maxOut int) ([]byte, error) {
 		b0 := quad[0]<<2 | quad[1]>>4
 		b1 := quad[1]<<4 | quad[2]>>2
 		b2 := quad[2]<<6 | quad[3]
-		decoded = append(decoded, b0)
-		if len(decoded) > maxOut {
-			return nil, fmt.Errorf("decoded exceeds cap")
+		if err := appendByte(b0); err != nil {
+			return nil, err
 		}
 		if s[2] != '=' {
-			decoded = append(decoded, b1)
-			if len(decoded) > maxOut {
-				return nil, fmt.Errorf("decoded exceeds cap")
+			if err := appendByte(b1); err != nil {
+				return nil, err
 			}
 		}
 		if s[3] != '=' {
-			decoded = append(decoded, b2)
-			if len(decoded) > maxOut {
-				return nil, fmt.Errorf("decoded exceeds cap")
+			if err := appendByte(b2); err != nil {
+				return nil, err
 			}
 		}
 		s = s[4:]

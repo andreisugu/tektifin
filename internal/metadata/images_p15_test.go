@@ -1,6 +1,7 @@
 package metadata
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,6 +22,12 @@ func testJPEGBytes() []byte {
 	}
 	b = append(b, 0xFF, 0xD9)
 	return b
+}
+
+func testPNGBytes() []byte {
+	// PNG signature plus enough synthetic payload for the cache minimum.
+	b := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'}
+	return append(b, make([]byte, 40)...)
 }
 
 func TestImagesP15_CacheAndPath(t *testing.T) {
@@ -57,7 +64,7 @@ func TestImagesP15_CacheAndPath(t *testing.T) {
 func TestImagesP15_LogoUsesPNG(t *testing.T) {
 	f := newImagesP15Fetcher(t)
 	itemID := "abc123def456"
-	data := testJPEGBytes()
+	data := testPNGBytes()
 
 	_, _, ext, err := f.CacheIndexedImageBytes(itemID, "Logo", 0, data)
 	if err != nil {
@@ -72,6 +79,83 @@ func TestImagesP15_LogoUsesPNG(t *testing.T) {
 	}
 	if filepath.Ext(p) != ".png" {
 		t.Fatalf("expected .png extension, got %q", filepath.Ext(p))
+	}
+}
+
+func TestImagesP15_ExtensionFollowsBytesAndRemovesAlternate(t *testing.T) {
+	f := newImagesP15Fetcher(t)
+	itemID := "abc123def456"
+	jpeg := testJPEGBytes()
+	png := testPNGBytes()
+
+	_, _, ext, err := f.CacheIndexedImageBytes(itemID, "Primary", 1, jpeg)
+	if err != nil || ext != ".jpg" {
+		t.Fatalf("JPEG cache: ext=%q err=%v", ext, err)
+	}
+	jpgPath := filepath.Join(f.imagesDir, itemID, "Primary_1.jpg")
+	if _, err := os.Stat(jpgPath); err != nil {
+		t.Fatalf("JPEG file missing: %v", err)
+	}
+
+	_, _, ext, err = f.CacheIndexedImageBytes(itemID, "Primary", 1, png)
+	if err != nil || ext != ".png" {
+		t.Fatalf("PNG cache: ext=%q err=%v", ext, err)
+	}
+	if _, err := os.Stat(jpgPath); !os.IsNotExist(err) {
+		t.Fatalf("stale JPEG remains after PNG overwrite: %v", err)
+	}
+	pngPath := filepath.Join(f.imagesDir, itemID, "Primary_1.png")
+	got, err := os.ReadFile(pngPath)
+	if err != nil || !bytes.Equal(got, png) {
+		t.Fatalf("PNG bytes mismatch: err=%v", err)
+	}
+	if p := f.IndexedImageFilePathForExt(itemID, "Primary", 1, ".jpg"); p != "" {
+		t.Fatalf("recorded-extension lookup returned stale JPEG %q", p)
+	}
+	if p := f.IndexedImageFilePathForExt(itemID, "Primary", 1, ".png"); p != pngPath {
+		t.Fatalf("recorded-extension lookup = %q, want %q", p, pngPath)
+	}
+
+	// Logo is not a format hint: JPEG stays JPEG and PNG becomes PNG.
+	if _, _, ext, err = f.CacheIndexedImageBytes(itemID, "Logo", 0, jpeg); err != nil || ext != ".jpg" {
+		t.Fatalf("JPEG Logo: ext=%q err=%v", ext, err)
+	}
+	if _, _, ext, err = f.CacheIndexedImageBytes(itemID, "Logo", 0, png); err != nil || ext != ".png" {
+		t.Fatalf("PNG Logo: ext=%q err=%v", ext, err)
+	}
+}
+
+func TestImagesP15_IndexZeroLegacyPathAndDelete(t *testing.T) {
+	f := newImagesP15Fetcher(t)
+	itemID := "abc123def456"
+	data := testJPEGBytes()
+	if _, _, ext, err := f.CacheIndexedImageBytes(itemID, "Primary", 0, data); err != nil || ext != ".jpg" {
+		t.Fatalf("cache index zero: ext=%q err=%v", ext, err)
+	}
+	legacy := filepath.Join(f.imagesDir, itemID, "Primary.jpg")
+	if p := f.IndexedImageFilePath(itemID, "Primary", 0); p != legacy {
+		t.Fatalf("index-zero path = %q, want legacy %q", p, legacy)
+	}
+	stale := filepath.Join(f.imagesDir, itemID, "Primary_0.jpg")
+	if err := os.WriteFile(stale, data, 0o640); err != nil {
+		t.Fatalf("write stale _0 file: %v", err)
+	}
+	if _, _, _, err := f.CacheIndexedImageBytes(itemID, "Primary", 0, testPNGBytes()); err != nil {
+		t.Fatalf("overwrite index zero: %v", err)
+	}
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("stale legacy JPEG remains: %v", err)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatalf("stale _0 file remains: %v", err)
+	}
+
+	f.DeleteIndexedImage(itemID, "Primary", 0)
+	if p := f.IndexedImageFilePath(itemID, "Primary", 0); p != "" {
+		t.Fatalf("index zero still resolves after delete: %q", p)
+	}
+	if _, err := os.Stat(filepath.Join(f.imagesDir, itemID, "Primary.png")); !os.IsNotExist(err) {
+		t.Fatalf("legacy PNG remains after delete: %v", err)
 	}
 }
 
