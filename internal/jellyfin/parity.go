@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,34 +24,81 @@ import (
 
 func (h *Handler) handleCreateCollection(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
-	if !u.IsAdmin {
+	if !canManageCollections(u) {
 		writeAuthorizationDenied(w)
 		return
 	}
 	q := r.URL.Query()
 	name := queryAny(q, "name", "Name")
-	ids := splitCSV(queryAny(q, "ids", "Ids"))
+	idsRaw := splitCSV(queryAny(q, "ids", "Ids"))
 	overview := ""
-	if name == "" {
-		var body struct {
-			Name     string   `json:"Name"`
-			Overview string   `json:"Overview"`
-			Ids      []string `json:"Ids"`
+	isLocked := false
+	if raw := queryAny(q, "isLocked", "IsLocked"); raw != "" {
+		v, err := strconv.ParseBool(raw)
+		if err != nil {
+			writeWireValidationProblem(w, "isLocked", fmt.Sprintf("The value '%s' is not valid.", raw))
+			return
 		}
-		if json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&body) == nil {
-			name = body.Name
-			overview = body.Overview
-			if len(body.Ids) > 0 {
-				ids = body.Ids
+		isLocked = v
+	}
+	if raw := queryAny(q, "parentId", "ParentId"); raw != "" {
+		if _, ok := parseGUIDParam(raw); !ok {
+			writeWireValidationProblem(w, "parentId", fmt.Sprintf("The value '%s' is not valid.", raw))
+			return
+		}
+		// Jellyfin 10.10.7 accepts ParentId but CollectionManager always creates
+		// BoxSets under the Collections library folder, so the value is validated
+		// and intentionally not used as a parent override.
+	}
+	// Keep a lenient JSON fallback for older Tektifin clients; the official
+	// contract is query-only.
+	if strings.TrimSpace(name) == "" {
+		rawBody, _ := io.ReadAll(io.LimitReader(r.Body, 33*1024))
+		if len(bytes.TrimSpace(rawBody)) > 0 {
+			var body struct {
+				Name     string   `json:"Name"`
+				Overview string   `json:"Overview"`
+				Ids      []string `json:"Ids"`
 			}
+			if err := json.Unmarshal(rawBody, &body); err != nil {
+				writeWireRequestValidationProblem(w)
+				return
+			}
+			if body.Name != "" {
+				name = body.Name
+			}
+			if len(body.Ids) > 0 {
+				idsRaw = body.Ids
+			}
+			overview = body.Overview
 		}
 	}
-	col, err := h.store.CreateCollection(name, overview, ids)
-	if err != nil {
-		writeWireException(w, wireExceptionArgument)
+	if strings.TrimSpace(name) == "" {
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"Id": col.ID})
+	ids := make([]string, 0, len(idsRaw))
+	for _, raw := range idsRaw {
+		id, ok := parseGUIDParam(raw)
+		if !ok {
+			// FormatException in Jellyfin's new Guid(x) maps to a 500 production body.
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
+		if _, err := h.store.GetItem(id, "", false); err != nil {
+			writeWireException(w, wireExceptionArgument)
+			return
+		}
+	}
+	col, err := h.store.CreateCollectionWithOptions(name, overview, ids, isLocked)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	writeJSON(w, http.StatusOK, CollectionCreationResult{Id: col.ID})
 }
 
 func (h *Handler) handleListCollections(w http.ResponseWriter, r *http.Request) {
@@ -64,10 +112,6 @@ func (h *Handler) handleListCollections(w http.ResponseWriter, r *http.Request) 
 
 func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, colID string) {
 	u := currentUser(r)
-	if !u.IsAdmin && r.Method != http.MethodGet {
-		writeAuthorizationDenied(w)
-		return
-	}
 	switch r.Method {
 	case http.MethodGet:
 		items, _ := h.store.GetCollectionItems(colID, u.ID)
@@ -79,13 +123,40 @@ func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, 
 			dtos = append(dtos, toBaseItemDtoForUser(it, h.serverID, false, u, nil))
 		}
 		writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
-	case http.MethodPost:
-		ids := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
-		_ = h.store.AddCollectionItems(colID, ids)
-		w.WriteHeader(http.StatusNoContent)
-	case http.MethodDelete:
-		ids := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
-		_ = h.store.RemoveCollectionItems(colID, ids)
+	case http.MethodPost, http.MethodDelete:
+		if !canManageCollections(u) {
+			writeAuthorizationDenied(w)
+			return
+		}
+		if _, err := h.store.GetCollection(colID); err != nil {
+			writeWireException(w, wireExceptionArgument)
+			return
+		}
+		idsRaw := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
+		if len(idsRaw) == 0 {
+			writeWireValidationProblem(w, "ids", "The ids field is required.")
+			return
+		}
+		ids := make([]string, 0, len(idsRaw))
+		for _, raw := range idsRaw {
+			id, ok := parseGUIDParam(raw)
+			if !ok {
+				writeWireValidationProblem(w, "ids", fmt.Sprintf("The value '%s' is not valid.", raw))
+				return
+			}
+			ids = append(ids, id)
+		}
+		if r.Method == http.MethodPost {
+			for _, id := range ids {
+				if _, err := h.store.GetItem(id, "", false); err != nil {
+					writeWireException(w, wireExceptionArgument)
+					return
+				}
+			}
+			_ = h.store.AddCollectionItems(colID, ids)
+		} else {
+			_ = h.store.RemoveCollectionItems(colID, ids)
+		}
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		writeWireException(w, wireExceptionMethodNotAllowed)

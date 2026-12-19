@@ -448,6 +448,24 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case len(lowSegs) == 6 && lowSegs[0] == "playlists" && lowSegs[2] == "items" && lowSegs[4] == "move" && r.Method == http.MethodPost:
 		h.handleMovePlaylistItem(w, r, segs[1], segs[3], segs[5])
 		return
+	case len(lowSegs) == 3 && lowSegs[0] == "playlists" && lowSegs[2] == "users" && r.Method == http.MethodGet:
+		h.handleGetPlaylistUsers(w, r, segs[1])
+		return
+	case len(lowSegs) == 4 && lowSegs[0] == "playlists" && lowSegs[2] == "users":
+		switch r.Method {
+		case http.MethodGet:
+			h.handleGetPlaylistUser(w, r, segs[1], segs[3])
+		case http.MethodPost:
+			h.handleUpdatePlaylistUser(w, r, segs[1], segs[3])
+		case http.MethodDelete:
+			h.handleRemovePlaylistUser(w, r, segs[1], segs[3])
+		default:
+			writeWireException(w, wireExceptionMethodNotAllowed)
+		}
+		return
+	case len(lowSegs) == 2 && lowSegs[0] == "playlists" && r.Method == http.MethodGet:
+		h.handleGetPlaylist(w, r, segs[1])
+		return
 	case len(lowSegs) == 2 && lowSegs[0] == "playlists" && r.Method == http.MethodPost:
 		h.handleUpdatePlaylist(w, r, segs[1])
 		return
@@ -1170,127 +1188,6 @@ func (h *Handler) handleVirtualFolders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *Handler) handleCreatePlaylist(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	q := r.URL.Query()
-	name := queryAny(q, "name", "Name")
-	ids := splitCSV(queryAny(q, "ids", "Ids"))
-	if name == "" {
-		var body struct {
-			Name string   `json:"Name"`
-			Ids  []string `json:"Ids"`
-		}
-		if json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&body) == nil {
-			if body.Name != "" {
-				name = body.Name
-			}
-			if len(body.Ids) > 0 {
-				ids = body.Ids
-			}
-		}
-	}
-	pl, err := h.store.CreatePlaylist(u.ID, name, ids)
-	if err != nil {
-		writeWireException(w, wireExceptionArgument)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"Id": pl.ID})
-}
-
-func (h *Handler) handleListPlaylists(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	pls, _ := h.store.ListPlaylists(u.ID)
-	dtos := make([]BaseItemDto, 0, len(pls))
-	for _, pl := range pls {
-		dtos = append(dtos, toPlaylistDto(pl, h.serverID))
-	}
-	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
-}
-
-func (h *Handler) handlePlaylistItems(w http.ResponseWriter, r *http.Request, playlistID string) {
-	u := currentUser(r)
-	pl, err := h.store.GetPlaylist(playlistID)
-	if err != nil {
-		writeWireException(w, wireExceptionResourceNotFound)
-		return
-	}
-	if pl.UserID != u.ID && !u.IsAdmin {
-		writeWireException(w, wireExceptionSecurity)
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		items, _ := h.store.GetPlaylistItems(pl.ID, u.ID)
-		dtos := make([]BaseItemDto, 0, len(items))
-		for _, it := range items {
-			// A playlist is a view over the library, not an ACL bypass: entries the
-			// caller cannot see are omitted rather than listed.
-			if !h.canAccessItem(u, it) {
-				continue
-			}
-			dto := toBaseItemDtoForUser(it, h.serverID, false, u, nil)
-			// Clients address a playlist row by this id, not by the media item's,
-			// so a DELETE or Move lands on the intended entry.
-			dto.PlaylistItemId = it.ID
-			dtos = append(dtos, dto)
-		}
-		writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
-	case http.MethodPost:
-		ids := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
-		_ = h.store.AddPlaylistItems(pl.ID, ids)
-		w.WriteHeader(http.StatusNoContent)
-	case http.MethodDelete:
-		ids := splitCSV(queryAny(r.URL.Query(), "entryIds", "EntryIds", "ids", "Ids"))
-		_ = h.store.RemovePlaylistItems(pl.ID, ids)
-		w.WriteHeader(http.StatusNoContent)
-	default:
-		writeWireException(w, wireExceptionMethodNotAllowed)
-	}
-}
-
-// handleUpdatePlaylist serves POST /Playlists/{id} for rename/overview edits.
-func (h *Handler) handleUpdatePlaylist(w http.ResponseWriter, r *http.Request, playlistID string) {
-	u := currentUser(r)
-	var body struct {
-		Name     string `json:"Name"`
-		Overview string `json:"Overview"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		writeWireRequestValidationProblem(w)
-		return
-	}
-	switch err := h.store.UpdatePlaylist(u.ID, playlistID, body.Name, body.Overview, u.IsAdmin); {
-	case err == nil:
-		w.WriteHeader(http.StatusNoContent)
-	case errors.Is(err, store.ErrForbidden):
-		writeWireException(w, wireExceptionSecurity)
-	case errors.Is(err, store.ErrNotFound):
-		writeWireException(w, wireExceptionResourceNotFound)
-	default:
-		writeWireException(w, wireExceptionArgument)
-	}
-}
-
-// handleMovePlaylistItem serves POST /Playlists/{id}/Items/{itemId}/Move/{newIndex}.
-func (h *Handler) handleMovePlaylistItem(w http.ResponseWriter, r *http.Request, playlistID, itemID, rawIndex string) {
-	u := currentUser(r)
-	newIndex, err := strconv.Atoi(rawIndex)
-	if err != nil {
-		writeWireException(w, wireExceptionArgument)
-		return
-	}
-	switch err := h.store.MovePlaylistItem(u.ID, playlistID, itemID, newIndex, u.IsAdmin); {
-	case err == nil:
-		w.WriteHeader(http.StatusNoContent)
-	case errors.Is(err, store.ErrForbidden):
-		writeWireException(w, wireExceptionSecurity)
-	case errors.Is(err, store.ErrNotFound):
-		writeWireException(w, wireExceptionResourceNotFound)
-	default:
-		writeWireException(w, wireExceptionArgument)
-	}
-}
-
 // --- Home & Browse ---
 
 func (h *Handler) handleLatest(w http.ResponseWriter, r *http.Request) {
@@ -1578,7 +1475,7 @@ func (h *Handler) handleGetItem(w http.ResponseWriter, r *http.Request, itemID s
 		writeJSON(w, http.StatusOK, toCollectionDto(*col, h.serverID))
 		return
 	}
-	if pl, err := h.store.GetPlaylist(itemID); err == nil && (pl.UserID == u.ID || u.IsAdmin) {
+	if pl, err := h.store.GetPlaylist(itemID); err == nil && pl.VisibleTo(u.ID) {
 		writeJSON(w, http.StatusOK, toPlaylistDto(*pl, h.serverID))
 		return
 	}

@@ -402,8 +402,8 @@ func TestBatch1PlaylistUpdateAndMove(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reload playlist: %v", err)
 	}
-	if pl.Name != "Rewatch" || pl.Overview != "Weekend queue" {
-		t.Fatalf("playlist not updated: %+v", pl)
+	if pl.Name != "Rewatch" || pl.Overview != "" {
+		t.Fatalf("playlist not updated per official UpdatePlaylistDto: %+v", pl)
 	}
 
 	// Reorder: move the second entry to the front.
@@ -423,10 +423,10 @@ func TestBatch1PlaylistUpdateAndMove(t *testing.T) {
 	if rec = f.do(http.MethodPost, "/Playlists/deadbeefdeadbeefdeadbeefdeadbeef", f.adminTok, `{"Name":"x"}`); rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for a missing playlist, got %d", rec.Code)
 	}
-	if rec = f.do(http.MethodPost, "/Playlists/"+playlistID, f.kidTok, `{"Name":"Hijacked"}`); rec.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for a non-owner non-admin, got %d", rec.Code)
+	if rec = f.do(http.MethodPost, "/Playlists/"+playlistID, f.kidTok, `{"Name":"Hijacked"}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for an invisible private playlist, got %d", rec.Code)
 	}
-	if rec = f.do(http.MethodPost, "/Playlists/"+playlistID+"/Items/"+f.movie1+"/Move/0", f.kidTok, ""); rec.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for move by a non-owner, got %d", rec.Code)
+	if rec = f.do(http.MethodPost, "/Playlists/"+playlistID+"/Items/"+f.movie1+"/Move/0", f.kidTok, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for move on an invisible private playlist, got %d", rec.Code)
 	}
 }

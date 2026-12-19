@@ -2192,19 +2192,20 @@ func TestFullAuditPlaylists(t *testing.T) {
 		}
 	})
 
-	t.Run("rename and overview", func(t *testing.T) {
+	t.Run("rename ignores non-schema overview", func(t *testing.T) {
 		rec := f.do(http.MethodPost, "/Playlists/"+playlistID, f.tok, `{"Name":"Renamed Mix","Overview":"audited"}`)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("rename = %d %s", rec.Code, rec.Body.String())
 		}
 		var list QueryResult
 		f.getJSON(t, "/Playlists", f.tok, &list)
-		if len(list.Items) != 1 || list.Items[0].Name != "Renamed Mix" || list.Items[0].Overview != "audited" {
+		if len(list.Items) != 1 || list.Items[0].Name != "Renamed Mix" || list.Items[0].Overview != "" {
 			t.Fatalf("renamed playlist = %+v", list.Items)
 		}
-		// An empty body is a no-op rename, and malformed JSON is a 400.
-		if rec := f.do(http.MethodPost, "/Playlists/"+playlistID, f.tok, ""); rec.Code != http.StatusNoContent {
-			t.Fatalf("empty rename = %d, want 204", rec.Code)
+		// UpdatePlaylist requires a JSON object body; an empty body and
+		// malformed JSON are both 400 ProblemDetails.
+		if rec := f.do(http.MethodPost, "/Playlists/"+playlistID, f.tok, ""); rec.Code != http.StatusBadRequest {
+			t.Fatalf("empty rename = %d, want 400", rec.Code)
 		}
 		if rec := f.do(http.MethodPost, "/Playlists/"+playlistID, f.tok, `{"Name":`); rec.Code != http.StatusBadRequest {
 			t.Fatalf("malformed rename = %d, want 400", rec.Code)
@@ -2212,14 +2213,14 @@ func TestFullAuditPlaylists(t *testing.T) {
 	})
 
 	t.Run("ownership is enforced", func(t *testing.T) {
-		if rec := f.do(http.MethodGet, "/Playlists/"+playlistID+"/Items", f.kidTok, ""); rec.Code != http.StatusForbidden {
-			t.Fatalf("kid reading a foreign playlist = %d, want 403", rec.Code)
+		if rec := f.do(http.MethodGet, "/Playlists/"+playlistID+"/Items", f.kidTok, ""); rec.Code != http.StatusNotFound {
+			t.Fatalf("kid reading a foreign private playlist = %d, want 404", rec.Code)
 		}
-		if rec := f.do(http.MethodPost, "/Playlists/"+playlistID, f.kidTok, `{"Name":"Stolen"}`); rec.Code != http.StatusForbidden {
-			t.Fatalf("kid renaming a foreign playlist = %d, want 403", rec.Code)
+		if rec := f.do(http.MethodPost, "/Playlists/"+playlistID, f.kidTok, `{"Name":"Stolen"}`); rec.Code != http.StatusNotFound {
+			t.Fatalf("kid renaming a foreign private playlist = %d, want 404", rec.Code)
 		}
-		if rec := f.do(http.MethodPost, "/Playlists/"+playlistID+"/Items/"+f.bigMovie.ID+"/Move/0", f.kidTok, ""); rec.Code != http.StatusForbidden {
-			t.Fatalf("kid reordering a foreign playlist = %d, want 403", rec.Code)
+		if rec := f.do(http.MethodPost, "/Playlists/"+playlistID+"/Items/"+f.bigMovie.ID+"/Move/0", f.kidTok, ""); rec.Code != http.StatusNotFound {
+			t.Fatalf("kid reordering a foreign private playlist = %d, want 404", rec.Code)
 		}
 		// Another user's own playlist stays invisible in their list.
 		if rec := f.do(http.MethodPost, "/Playlists?name=Kid+Mix&ids="+f.kidEp.ID, f.kidTok, ""); rec.Code != http.StatusOK {
@@ -2980,7 +2981,7 @@ func TestFullAuditAdversarialInputs(t *testing.T) {
 			{"/Videos/deadbeefdeadbeef/DirectUrl", http.StatusNotFound},
 			{"/Items/deadbeefdeadbeef/Download", http.StatusNotFound},
 			{"/Users/deadbeefdeadbeef", http.StatusNotFound},
-			{"/Playlists/deadbeefdeadbeef/Items", http.StatusNotFound},
+			{"/Playlists/deadbeefdeadbeef/Items", http.StatusBadRequest},
 			{"/Shows/deadbeefdeadbeef/Seasons", http.StatusOK}, // empty list, Jellyfin shape
 			{"/Shows/deadbeefdeadbeef/Episodes", http.StatusOK},
 		}
