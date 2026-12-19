@@ -4,7 +4,7 @@
   {
    "goType": "BaseItemDto",
    "schema": "BaseItemDto",
-   "oursFields": 55,
+   "oursFields": 56,
    "officialFields": 153,
    "missing": [
     "AirDays",
@@ -65,7 +65,6 @@
     "IsoType",
     "Latitude",
     "LocalTrailerCount",
-    "LockData",
     "LockedFields",
     "Longitude",
     "MediaSourceCount",

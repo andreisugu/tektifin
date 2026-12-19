@@ -20,6 +20,7 @@ type Collection struct {
 	Overview        string `json:"overview"`
 	PrimaryImageTag string `json:"primary_image_tag"`
 	PrimaryBlurHash string `json:"primary_blurhash"`
+	IsLocked        bool   `json:"is_locked"`
 	ItemCount       int    `json:"item_count"`
 	CreatedAt       int64  `json:"created_at"`
 	UpdatedAt       int64  `json:"updated_at"`
@@ -65,6 +66,13 @@ type WatchStatePlaylist struct {
 // --- Collections (BoxSet) ---
 
 func (s *Store) CreateCollection(name, overview string, itemIDs []string) (*Collection, error) {
+	return s.CreateCollectionWithOptions(name, overview, itemIDs, false)
+}
+
+// CreateCollectionWithOptions persists the official query-driven collection
+// fields (isLocked). Duplicate names resolve to the same deterministic BoxSet
+// ID, matching Jellyfin's folder-based collection identity.
+func (s *Store) CreateCollectionWithOptions(name, overview string, itemIDs []string, isLocked bool) (*Collection, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, fmt.Errorf("collection name cannot be empty")
@@ -75,14 +83,16 @@ func (s *Store) CreateCollection(name, overview string, itemIDs []string) (*Coll
 		Name:      name,
 		SortName:  SortName(name),
 		Overview:  strings.TrimSpace(overview),
+		IsLocked:  isLocked,
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
 	if _, err := s.db.Exec(`
-		INSERT INTO collections(id, name, sort_name, overview, created_at, updated_at)
-		VALUES(?, ?, ?, ?, ?, ?)
-		ON CONFLICT(id) DO UPDATE SET name = excluded.name, sort_name = excluded.sort_name, overview = excluded.overview, updated_at = excluded.updated_at`,
-		c.ID, c.Name, c.SortName, c.Overview, c.CreatedAt, c.UpdatedAt,
+		INSERT INTO collections(id, name, sort_name, overview, is_locked, created_at, updated_at)
+		VALUES(?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET name = excluded.name, sort_name = excluded.sort_name, overview = excluded.overview,
+			is_locked = excluded.is_locked, updated_at = excluded.updated_at`,
+		c.ID, c.Name, c.SortName, c.Overview, boolInt(c.IsLocked), c.CreatedAt, c.UpdatedAt,
 	); err != nil {
 		return nil, err
 	}
@@ -94,7 +104,7 @@ func (s *Store) CreateCollection(name, overview string, itemIDs []string) (*Coll
 
 func (s *Store) ListCollections() ([]Collection, error) {
 	rows, err := s.reader().Query(`
-		SELECT c.id, c.name, c.sort_name, c.overview, c.primary_image_tag, c.primary_blurhash, c.created_at, c.updated_at,
+		SELECT c.id, c.name, c.sort_name, c.overview, c.primary_image_tag, c.primary_blurhash, c.is_locked, c.created_at, c.updated_at,
 		       (SELECT COUNT(*) FROM collection_items ci WHERE ci.collection_id = c.id) AS cnt
 		FROM collections c ORDER BY c.sort_name ASC`)
 	if err != nil {
@@ -104,9 +114,11 @@ func (s *Store) ListCollections() ([]Collection, error) {
 	var out []Collection
 	for rows.Next() {
 		var c Collection
-		if err := rows.Scan(&c.ID, &c.Name, &c.SortName, &c.Overview, &c.PrimaryImageTag, &c.PrimaryBlurHash, &c.CreatedAt, &c.UpdatedAt, &c.ItemCount); err != nil {
+		var locked int
+		if err := rows.Scan(&c.ID, &c.Name, &c.SortName, &c.Overview, &c.PrimaryImageTag, &c.PrimaryBlurHash, &locked, &c.CreatedAt, &c.UpdatedAt, &c.ItemCount); err != nil {
 			return nil, err
 		}
+		c.IsLocked = locked != 0
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -114,15 +126,20 @@ func (s *Store) ListCollections() ([]Collection, error) {
 
 func (s *Store) GetCollection(id string) (*Collection, error) {
 	var c Collection
+	var locked int
 	err := s.reader().QueryRow(`
-		SELECT c.id, c.name, c.sort_name, c.overview, c.primary_image_tag, c.primary_blurhash, c.created_at, c.updated_at,
+		SELECT c.id, c.name, c.sort_name, c.overview, c.primary_image_tag, c.primary_blurhash, c.is_locked, c.created_at, c.updated_at,
 		       (SELECT COUNT(*) FROM collection_items ci WHERE ci.collection_id = c.id) AS cnt
 		FROM collections c WHERE c.id = ?`, NormalizeID(id),
-	).Scan(&c.ID, &c.Name, &c.SortName, &c.Overview, &c.PrimaryImageTag, &c.PrimaryBlurHash, &c.CreatedAt, &c.UpdatedAt, &c.ItemCount)
+	).Scan(&c.ID, &c.Name, &c.SortName, &c.Overview, &c.PrimaryImageTag, &c.PrimaryBlurHash, &locked, &c.CreatedAt, &c.UpdatedAt, &c.ItemCount)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
-	return &c, err
+	if err != nil {
+		return nil, err
+	}
+	c.IsLocked = locked != 0
+	return &c, nil
 }
 
 func (s *Store) AddCollectionItems(collectionID string, itemIDs []string) error {

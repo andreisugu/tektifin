@@ -427,10 +427,20 @@ CREATE TABLE IF NOT EXISTS playlists (
 	user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	name TEXT NOT NULL,
 	overview TEXT NOT NULL DEFAULT '',
+	open_access INTEGER NOT NULL DEFAULT 0,
+	media_type TEXT NOT NULL DEFAULT 'Video',
 	created_at INTEGER NOT NULL,
 	updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_playlists_user ON playlists(user_id);
+
+CREATE TABLE IF NOT EXISTS playlist_shares (
+	playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+	user_id TEXT NOT NULL,
+	can_edit INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY (playlist_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_playlist_shares_user ON playlist_shares(user_id, playlist_id);
 
 CREATE TABLE IF NOT EXISTS playlist_items (
 	playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
@@ -459,6 +469,7 @@ CREATE TABLE IF NOT EXISTS collections (
 	overview TEXT NOT NULL DEFAULT '',
 	primary_image_tag TEXT NOT NULL DEFAULT '',
 	primary_blurhash TEXT NOT NULL DEFAULT '',
+	is_locked INTEGER NOT NULL DEFAULT 0,
 	created_at INTEGER NOT NULL,
 	updated_at INTEGER NOT NULL
 );
@@ -558,6 +569,9 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 		{"users", "is_disabled", "INTEGER NOT NULL DEFAULT 0"},
 		{"users", "config_json", "TEXT NOT NULL DEFAULT '{}'"},
 		{"users", "policy_json", "TEXT NOT NULL DEFAULT '{}'"},
+		{"playlists", "open_access", "INTEGER NOT NULL DEFAULT 0"},
+		{"playlists", "media_type", "TEXT NOT NULL DEFAULT 'Video'"},
+		{"collections", "is_locked", "INTEGER NOT NULL DEFAULT 0"},
 		{"user_data", "hide_from_resume", "INTEGER NOT NULL DEFAULT 0"},
 	}
 	for _, a := range alters {

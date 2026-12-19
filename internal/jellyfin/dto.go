@@ -252,6 +252,7 @@ type BaseItemDto struct {
 	ChildCount              *int                                `json:"ChildCount,omitempty"`
 	RecursiveItemCount      *int                                `json:"RecursiveItemCount,omitempty"`
 	LocationType            string                              `json:"LocationType"`
+	LockData                bool                                `json:"LockData,omitempty"`
 	VideoType               string                              `json:"VideoType,omitempty"`
 	CanDelete               bool                                `json:"CanDelete"`
 	CanDownload             bool                                `json:"CanDownload"`
@@ -597,6 +598,10 @@ func toLibraryDto(lib store.Library, serverID string) BaseItemDto {
 
 func toPlaylistDto(pl store.Playlist, serverID string) BaseItemDto {
 	cc := pl.ItemCount
+	mediaType := pl.MediaType
+	if mediaType == "" {
+		mediaType = "Video"
+	}
 	return BaseItemDto{
 		Name:               pl.Name,
 		ServerId:           serverID,
@@ -605,7 +610,7 @@ func toPlaylistDto(pl store.Playlist, serverID string) BaseItemDto {
 		SortName:           store.SortName(pl.Name),
 		Overview:           pl.Overview,
 		Type:               "Playlist",
-		MediaType:          "Video",
+		MediaType:          mediaType,
 		IsFolder:           true,
 		ChildCount:         &cc,
 		RecursiveItemCount: &cc,
@@ -637,7 +642,9 @@ func toCollectionDto(col store.Collection, serverID string) BaseItemDto {
 		SortName:           col.SortName,
 		Overview:           col.Overview,
 		Type:               "BoxSet",
+		ParentId:           store.DeterministicID("virtual:collections"),
 		IsFolder:           true,
+		LockData:           col.IsLocked,
 		ChildCount:         &cc,
 		RecursiveItemCount: &cc,
 		LocationType:       "FileSystem",

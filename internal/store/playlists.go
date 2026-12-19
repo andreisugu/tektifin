@@ -10,6 +10,9 @@ import (
 // ErrForbidden is returned when a caller tries to mutate another user's playlist.
 var ErrForbidden = errors.New("forbidden")
 
+// ErrShareNotFound is returned when a playlist has no explicit share for a user.
+var ErrShareNotFound = errors.New("user permissions not found")
+
 // Chapter represents an MKV embedded chapter marker (ticks in 100ns units).
 type Chapter struct {
 	StartTicks int64  `json:"start_ticks"`
@@ -53,15 +56,75 @@ type SeriesPref struct {
 	SubtitleOff  bool
 }
 
-// Playlist represents a user-created Jellyfin playlist/collection.
+// PlaylistShare is one explicit user permission on a playlist.
+type PlaylistShare struct {
+	UserID  string `json:"user_id"`
+	CanEdit bool   `json:"can_edit"`
+}
+
+// Playlist represents a user-created Jellyfin playlist.
 type Playlist struct {
-	ID        string `json:"id"`
-	UserID    string `json:"user_id"`
-	Name      string `json:"name"`
-	Overview  string `json:"overview"`
-	ItemCount int    `json:"item_count"`
-	CreatedAt int64  `json:"created_at"`
-	UpdatedAt int64  `json:"updated_at"`
+	ID         string          `json:"id"`
+	UserID     string          `json:"user_id"`
+	Name       string          `json:"name"`
+	Overview   string          `json:"overview"`
+	OpenAccess bool            `json:"open_access"`
+	MediaType  string          `json:"media_type"`
+	Shares     []PlaylistShare `json:"shares,omitempty"`
+	ItemCount  int             `json:"item_count"`
+	CreatedAt  int64           `json:"created_at"`
+	UpdatedAt  int64           `json:"updated_at"`
+}
+
+// VisibleTo reports whether the playlist is visible to userID: public access,
+// ownership, or an explicit share.
+func (p *Playlist) VisibleTo(userID string) bool {
+	if p == nil {
+		return false
+	}
+	userID = NormalizeID(userID)
+	if p.OpenAccess || p.UserID == userID {
+		return true
+	}
+	for _, share := range p.Shares {
+		if share.UserID == userID {
+			return true
+		}
+	}
+	return false
+}
+
+// EditableBy reports whether userID may update/reorder a playlist (owner or
+// a share with CanEdit). Administrators do not bypass share ACLs, matching
+// Jellyfin's playlist controller.
+func (p *Playlist) EditableBy(userID string) bool {
+	if p == nil {
+		return false
+	}
+	userID = NormalizeID(userID)
+	if p.UserID == userID {
+		return true
+	}
+	for _, share := range p.Shares {
+		if share.UserID == userID && share.CanEdit {
+			return true
+		}
+	}
+	return false
+}
+
+// ShareFor returns the explicit share for userID.
+func (p *Playlist) ShareFor(userID string) (PlaylistShare, bool) {
+	if p == nil {
+		return PlaylistShare{}, false
+	}
+	userID = NormalizeID(userID)
+	for _, share := range p.Shares {
+		if share.UserID == userID {
+			return share, true
+		}
+	}
+	return PlaylistShare{}, false
 }
 
 // WatchHistoryEntry records a completed or significant watch event for /admin analytics.
@@ -126,35 +189,121 @@ func (s *Store) SetSeriesPref(userID, seriesID, audioLang, subtitleLang string, 
 
 // --- Native Playlists ---
 
+// PlaylistCreationOptions carries the full Jellyfin CreatePlaylistDto surface.
+type PlaylistCreationOptions struct {
+	UserID     string
+	Name       string
+	ItemIDs    []string
+	MediaType  string
+	OpenAccess bool
+	Shares     []PlaylistShare
+}
+
+func normalizePlaylistShares(shares []PlaylistShare) []PlaylistShare {
+	out := make([]PlaylistShare, 0, len(shares))
+	index := make(map[string]int, len(shares))
+	for _, share := range shares {
+		id := NormalizeID(share.UserID)
+		if id == "" {
+			continue
+		}
+		share.UserID = id
+		if pos, exists := index[id]; exists {
+			out[pos] = share
+			continue
+		}
+		index[id] = len(out)
+		out = append(out, share)
+	}
+	return out
+}
+
+func (s *Store) insertPlaylistShares(playlistID string, shares []PlaylistShare) error {
+	for _, share := range normalizePlaylistShares(shares) {
+		if _, err := s.db.Exec(
+			`INSERT OR REPLACE INTO playlist_shares(playlist_id, user_id, can_edit) VALUES(?, ?, ?)`,
+			playlistID, share.UserID, boolInt(share.CanEdit),
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) loadPlaylistShares(playlistID string) ([]PlaylistShare, error) {
+	rows, err := s.reader().Query(
+		`SELECT user_id, can_edit FROM playlist_shares WHERE playlist_id = ? ORDER BY rowid ASC`,
+		NormalizeID(playlistID),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PlaylistShare{}
+	for rows.Next() {
+		var share PlaylistShare
+		var canEdit int
+		if err := rows.Scan(&share.UserID, &canEdit); err != nil {
+			return nil, err
+		}
+		share.CanEdit = canEdit != 0
+		out = append(out, share)
+	}
+	return out, rows.Err()
+}
+
+// CreatePlaylist keeps the original owner-only helper signature used by admin
+// export/import and store tests. Query-only Jellyfin creates are private.
 func (s *Store) CreatePlaylist(userID, name string, itemIDs []string) (*Playlist, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, fmt.Errorf("playlist name cannot be empty")
 	}
+	return s.CreatePlaylistWithOptions(PlaylistCreationOptions{
+		UserID:    userID,
+		Name:      name,
+		ItemIDs:   itemIDs,
+		MediaType: "Video",
+	})
+}
+
+// CreatePlaylistWithOptions persists the full Jellyfin playlist fields,
+// including sharing permissions and OpenAccess state.
+func (s *Store) CreatePlaylistWithOptions(opts PlaylistCreationOptions) (*Playlist, error) {
+	mediaType := strings.TrimSpace(opts.MediaType)
+	if mediaType == "" {
+		mediaType = "Video"
+	}
 	now := nowUnix()
 	pl := &Playlist{
-		ID:        NewRandomID(),
-		UserID:    NormalizeID(userID),
-		Name:      name,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:         NewRandomID(),
+		UserID:     NormalizeID(opts.UserID),
+		Name:       strings.TrimSpace(opts.Name),
+		OpenAccess: opts.OpenAccess,
+		MediaType:  mediaType,
+		Shares:     normalizePlaylistShares(opts.Shares),
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 	if _, err := s.db.Exec(
-		`INSERT INTO playlists(id, user_id, name, overview, created_at, updated_at) VALUES(?, ?, ?, '', ?, ?)`,
-		pl.ID, pl.UserID, pl.Name, pl.CreatedAt, pl.UpdatedAt,
+		`INSERT INTO playlists(id, user_id, name, overview, open_access, media_type, created_at, updated_at)
+		 VALUES(?, ?, ?, '', ?, ?, ?, ?)`,
+		pl.ID, pl.UserID, pl.Name, boolInt(pl.OpenAccess), pl.MediaType, pl.CreatedAt, pl.UpdatedAt,
 	); err != nil {
 		return nil, err
 	}
-	if len(itemIDs) > 0 {
-		_ = s.AddPlaylistItems(pl.ID, itemIDs)
-		pl.ItemCount = len(itemIDs)
+	if err := s.insertPlaylistShares(pl.ID, pl.Shares); err != nil {
+		return nil, err
 	}
-	return pl, nil
+	if len(opts.ItemIDs) > 0 {
+		_ = s.AddPlaylistItems(pl.ID, opts.ItemIDs)
+	}
+	return s.GetPlaylist(pl.ID)
 }
 
 func (s *Store) ListPlaylists(userID string) ([]Playlist, error) {
 	rows, err := s.reader().Query(`
-		SELECT p.id, p.user_id, p.name, p.overview, p.created_at, p.updated_at,
+		SELECT p.id, p.user_id, p.name, p.overview, p.open_access, p.media_type, p.created_at, p.updated_at,
 		       (SELECT COUNT(*) FROM playlist_items pi WHERE pi.playlist_id = p.id) AS cnt
 		FROM playlists p
 		WHERE p.user_id = ?
@@ -166,9 +315,12 @@ func (s *Store) ListPlaylists(userID string) ([]Playlist, error) {
 	var out []Playlist
 	for rows.Next() {
 		var pl Playlist
-		if err := rows.Scan(&pl.ID, &pl.UserID, &pl.Name, &pl.Overview, &pl.CreatedAt, &pl.UpdatedAt, &pl.ItemCount); err != nil {
+		var openAccess int
+		if err := rows.Scan(&pl.ID, &pl.UserID, &pl.Name, &pl.Overview, &openAccess, &pl.MediaType, &pl.CreatedAt, &pl.UpdatedAt, &pl.ItemCount); err != nil {
 			return nil, err
 		}
+		pl.OpenAccess = openAccess != 0
+		pl.Shares = []PlaylistShare{}
 		out = append(out, pl)
 	}
 	return out, rows.Err()
@@ -176,15 +328,48 @@ func (s *Store) ListPlaylists(userID string) ([]Playlist, error) {
 
 func (s *Store) GetPlaylist(playlistID string) (*Playlist, error) {
 	var pl Playlist
+	var openAccess int
 	err := s.reader().QueryRow(`
-		SELECT p.id, p.user_id, p.name, p.overview, p.created_at, p.updated_at,
+		SELECT p.id, p.user_id, p.name, p.overview, p.open_access, p.media_type, p.created_at, p.updated_at,
 		       (SELECT COUNT(*) FROM playlist_items pi WHERE pi.playlist_id = p.id) AS cnt
 		FROM playlists p WHERE p.id = ?`, NormalizeID(playlistID),
-	).Scan(&pl.ID, &pl.UserID, &pl.Name, &pl.Overview, &pl.CreatedAt, &pl.UpdatedAt, &pl.ItemCount)
+	).Scan(&pl.ID, &pl.UserID, &pl.Name, &pl.Overview, &openAccess, &pl.MediaType, &pl.CreatedAt, &pl.UpdatedAt, &pl.ItemCount)
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
 	}
-	return &pl, err
+	if err != nil {
+		return nil, err
+	}
+	pl.OpenAccess = openAccess != 0
+	shares, err := s.loadPlaylistShares(pl.ID)
+	if err != nil {
+		return nil, err
+	}
+	pl.Shares = shares
+	return &pl, nil
+}
+
+// GetPlaylistItemIDs returns the ordered media item IDs in a playlist.
+func (s *Store) GetPlaylistItemIDs(playlistID string) ([]string, error) {
+	rows, err := s.reader().Query(`
+		SELECT pi.item_id
+		FROM playlist_items pi
+		JOIN items i ON i.id = pi.item_id
+		WHERE pi.playlist_id = ?
+		ORDER BY pi.position ASC, pi.item_id ASC`, NormalizeID(playlistID))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) AddPlaylistItems(playlistID string, itemIDs []string) error {
@@ -247,6 +432,147 @@ func (s *Store) UpdatePlaylist(userID, playlistID, name, overview string, isAdmi
 	args = append(args, strings.TrimSpace(overview))
 	args = append(args, pl.ID)
 	_, err = s.db.Exec(`UPDATE playlists SET `+strings.Join(sets, ", ")+` WHERE id = ?`, args...)
+	return err
+}
+
+// PlaylistUpdateOptions carries the full Jellyfin UpdatePlaylistDto surface;
+// nil pointers leave fields unchanged.
+type PlaylistUpdateOptions struct {
+	Name       *string
+	ItemIDs    *[]string
+	Shares     *[]PlaylistShare
+	OpenAccess *bool
+}
+
+// UpdatePlaylistForUser applies the official visibility/edit permission rules
+// (owner or CanEdit share; no administrator bypass) and atomically persists
+// the supplied nullable fields.
+func (s *Store) UpdatePlaylistForUser(callerID, playlistID string, opts PlaylistUpdateOptions) error {
+	pl, err := s.GetPlaylist(playlistID)
+	if err != nil {
+		return err
+	}
+	callerID = NormalizeID(callerID)
+	if !pl.VisibleTo(callerID) {
+		return ErrNotFound
+	}
+	if !pl.EditableBy(callerID) {
+		return ErrForbidden
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if opts.ItemIDs != nil {
+		if _, err := tx.Exec(`DELETE FROM playlist_items WHERE playlist_id = ?`, pl.ID); err != nil {
+			return err
+		}
+		pos := 0
+		for _, rawID := range *opts.ItemIDs {
+			id := NormalizeID(rawID)
+			if id == "" {
+				continue
+			}
+			res, err := tx.Exec(
+				`INSERT OR IGNORE INTO playlist_items(playlist_id, item_id, position)
+				 SELECT ?, id, ? FROM items WHERE id = ?`,
+				pl.ID, pos+1, id,
+			)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				pos++
+			}
+		}
+	}
+	if opts.Shares != nil {
+		if _, err := tx.Exec(`DELETE FROM playlist_shares WHERE playlist_id = ?`, pl.ID); err != nil {
+			return err
+		}
+		for _, share := range normalizePlaylistShares(*opts.Shares) {
+			if _, err := tx.Exec(
+				`INSERT OR REPLACE INTO playlist_shares(playlist_id, user_id, can_edit) VALUES(?, ?, ?)`,
+				pl.ID, share.UserID, boolInt(share.CanEdit),
+			); err != nil {
+				return err
+			}
+		}
+	}
+	if opts.Name != nil {
+		if _, err := tx.Exec(`UPDATE playlists SET name = ? WHERE id = ?`, strings.TrimSpace(*opts.Name), pl.ID); err != nil {
+			return err
+		}
+	}
+	if opts.OpenAccess != nil {
+		if _, err := tx.Exec(`UPDATE playlists SET open_access = ? WHERE id = ?`, boolInt(*opts.OpenAccess), pl.ID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`UPDATE playlists SET updated_at = ? WHERE id = ?`, nowUnix(), pl.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// AddPlaylistShare adds or replaces one explicit share. Only the owner may
+// manage shares; target user existence is not required (matching Jellyfin).
+func (s *Store) AddPlaylistShare(callerID, playlistID, targetUserID string, canEdit bool) error {
+	pl, err := s.GetPlaylist(playlistID)
+	if err != nil {
+		return err
+	}
+	callerID = NormalizeID(callerID)
+	if !pl.VisibleTo(callerID) {
+		return ErrNotFound
+	}
+	if pl.UserID != callerID {
+		return ErrForbidden
+	}
+	targetUserID = NormalizeID(targetUserID)
+	if targetUserID == "" {
+		return fmt.Errorf("playlist share user id cannot be empty")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(`DELETE FROM playlist_shares WHERE playlist_id = ? AND user_id = ?`, pl.ID, targetUserID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO playlist_shares(playlist_id, user_id, can_edit) VALUES(?, ?, ?)`, pl.ID, targetUserID, boolInt(canEdit)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE playlists SET updated_at = ? WHERE id = ?`, nowUnix(), pl.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// RemovePlaylistShare removes one explicit share when the caller is the owner
+// or has an edit share, matching the controller ACL.
+func (s *Store) RemovePlaylistShare(callerID, playlistID, targetUserID string) error {
+	pl, err := s.GetPlaylist(playlistID)
+	if err != nil {
+		return err
+	}
+	callerID = NormalizeID(callerID)
+	if !pl.VisibleTo(callerID) {
+		return ErrNotFound
+	}
+	if !pl.EditableBy(callerID) {
+		return ErrForbidden
+	}
+	targetUserID = NormalizeID(targetUserID)
+	if _, ok := pl.ShareFor(targetUserID); !ok {
+		return ErrShareNotFound
+	}
+	if _, err := s.db.Exec(`DELETE FROM playlist_shares WHERE playlist_id = ? AND user_id = ?`, pl.ID, targetUserID); err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`UPDATE playlists SET updated_at = ? WHERE id = ?`, nowUnix(), pl.ID)
 	return err
 }
 
