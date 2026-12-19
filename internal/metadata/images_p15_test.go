@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -39,25 +40,29 @@ func TestImagesP15_CacheAndPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("cache: %v", err)
 	}
-	if tag == "" || ext != ".jpg" {
+	if !ValidIndexedImageContentTag(tag) || ext != ".jpg" {
 		t.Fatalf("unexpected tag=%q ext=%q", tag, ext)
 	}
-	// BlurHash may be empty for synthetic (non-decodable) test data; the
-	// existing CacheImageBytes has the same behavior. We only assert it is
-	// a string (possibly empty).
-	_ = bh
+	if bh != "" {
+		t.Fatalf("indexed upload decoded pixels for blurhash %q", bh)
+	}
 
-	p := f.IndexedImageFilePath(itemID, "Primary", 2)
+	p := f.IndexedImageFilePathForRecord(itemID, "Primary", 2, tag, ext)
 	if p == "" {
 		t.Fatalf("expected file path to exist")
+	}
+	if want := "Primary_" + tag + ".jpg"; filepath.Base(p) != want {
+		t.Fatalf("content path = %q, want %q", filepath.Base(p), want)
 	}
 	if _, err := os.Stat(p); err != nil {
 		t.Fatalf("file not on disk: %v", err)
 	}
-
-	// Different index must not collide.
-	if p := f.IndexedImageFilePath(itemID, "Primary", 3); p != "" {
-		t.Fatalf("index 3 should not exist, got %q", p)
+	missingTag := strings.Repeat("0", 64)
+	if missingTag == tag {
+		missingTag = strings.Repeat("1", 64)
+	}
+	if p := f.IndexedImageFilePathForRecord(itemID, "Primary", 2, missingTag, ext); p != "" {
+		t.Fatalf("unknown content tag resolved to %q", p)
 	}
 }
 
@@ -82,46 +87,45 @@ func TestImagesP15_LogoUsesPNG(t *testing.T) {
 	}
 }
 
-func TestImagesP15_ExtensionFollowsBytesAndRemovesAlternate(t *testing.T) {
+func TestImagesP15_ExtensionFollowsBytes(t *testing.T) {
 	f := newImagesP15Fetcher(t)
 	itemID := "abc123def456"
 	jpeg := testJPEGBytes()
 	png := testPNGBytes()
 
-	_, _, ext, err := f.CacheIndexedImageBytes(itemID, "Primary", 1, jpeg)
+	jpegTag, _, ext, err := f.CacheIndexedImageBytes(itemID, "Primary", 1, jpeg)
 	if err != nil || ext != ".jpg" {
 		t.Fatalf("JPEG cache: ext=%q err=%v", ext, err)
 	}
-	jpgPath := filepath.Join(f.imagesDir, itemID, "Primary_1.jpg")
-	if _, err := os.Stat(jpgPath); err != nil {
-		t.Fatalf("JPEG file missing: %v", err)
+	jpgPath := f.IndexedImageFilePathForRecord(itemID, "Primary", 1, jpegTag, ext)
+	got, err := os.ReadFile(jpgPath)
+	if err != nil || !bytes.Equal(got, jpeg) {
+		t.Fatalf("JPEG bytes mismatch: err=%v", err)
 	}
 
-	_, _, ext, err = f.CacheIndexedImageBytes(itemID, "Primary", 1, png)
+	pngTag, _, ext, err := f.CacheIndexedImageBytes(itemID, "Primary", 1, png)
 	if err != nil || ext != ".png" {
 		t.Fatalf("PNG cache: ext=%q err=%v", ext, err)
 	}
-	if _, err := os.Stat(jpgPath); !os.IsNotExist(err) {
-		t.Fatalf("stale JPEG remains after PNG overwrite: %v", err)
-	}
-	pngPath := filepath.Join(f.imagesDir, itemID, "Primary_1.png")
-	got, err := os.ReadFile(pngPath)
+	pngPath := f.IndexedImageFilePathForRecord(itemID, "Primary", 1, pngTag, ext)
+	got, err = os.ReadFile(pngPath)
 	if err != nil || !bytes.Equal(got, png) {
 		t.Fatalf("PNG bytes mismatch: err=%v", err)
 	}
-	if p := f.IndexedImageFilePathForExt(itemID, "Primary", 1, ".jpg"); p != "" {
-		t.Fatalf("recorded-extension lookup returned stale JPEG %q", p)
-	}
-	if p := f.IndexedImageFilePathForExt(itemID, "Primary", 1, ".png"); p != pngPath {
-		t.Fatalf("recorded-extension lookup = %q, want %q", p, pngPath)
+	if jpgPath == pngPath {
+		t.Fatal("different content received the same path")
 	}
 
-	// Logo is not a format hint: JPEG stays JPEG and PNG becomes PNG.
+	// Logo is not a format hint: JPEG stays JPEG and PNG becomes PNG. Index
+	// zero retains the legacy alternate-extension cleanup.
 	if _, _, ext, err = f.CacheIndexedImageBytes(itemID, "Logo", 0, jpeg); err != nil || ext != ".jpg" {
 		t.Fatalf("JPEG Logo: ext=%q err=%v", ext, err)
 	}
 	if _, _, ext, err = f.CacheIndexedImageBytes(itemID, "Logo", 0, png); err != nil || ext != ".png" {
 		t.Fatalf("PNG Logo: ext=%q err=%v", ext, err)
+	}
+	if _, err := os.Stat(filepath.Join(f.imagesDir, itemID, "Logo.jpg")); !os.IsNotExist(err) {
+		t.Fatalf("stale legacy JPEG remains: %v", err)
 	}
 }
 
@@ -159,30 +163,54 @@ func TestImagesP15_IndexZeroLegacyPathAndDelete(t *testing.T) {
 	}
 }
 
-func TestImagesP15_Delete(t *testing.T) {
+func TestImagesP15_DeleteAndSweepContentFiles(t *testing.T) {
 	f := newImagesP15Fetcher(t)
 	itemID := "abc123def456"
-	data := testJPEGBytes()
-
+	tags := map[int]string{}
+	exts := map[int]string{}
 	for _, idx := range []int{1, 2, 3} {
-		if _, _, _, err := f.CacheIndexedImageBytes(itemID, "Backdrop", idx, data); err != nil {
+		data := append(testJPEGBytes(), byte(idx))
+		tag, _, ext, err := f.CacheIndexedImageBytes(itemID, "Backdrop", idx, data)
+		if err != nil {
 			t.Fatalf("cache %d: %v", idx, err)
 		}
+		tags[idx], exts[idx] = tag, ext
 	}
 
-	f.DeleteIndexedImage(itemID, "Backdrop", 2)
-	if p := f.IndexedImageFilePath(itemID, "Backdrop", 2); p != "" {
+	f.DeleteIndexedImageFile(itemID, "Backdrop", 2, tags[2], exts[2])
+	if p := f.IndexedImageFilePathForRecord(itemID, "Backdrop", 2, tags[2], exts[2]); p != "" {
 		t.Fatalf("index 2 should be deleted, got %q", p)
 	}
-	if p := f.IndexedImageFilePath(itemID, "Backdrop", 1); p == "" {
+	if p := f.IndexedImageFilePathForRecord(itemID, "Backdrop", 1, tags[1], exts[1]); p == "" {
 		t.Fatalf("index 1 should still exist")
 	}
 
 	f.DeleteAllIndexedImages(itemID, "Backdrop")
 	for _, idx := range []int{1, 3} {
-		if p := f.IndexedImageFilePath(itemID, "Backdrop", idx); p != "" {
+		if p := f.IndexedImageFilePathForRecord(itemID, "Backdrop", idx, tags[idx], exts[idx]); p != "" {
 			t.Fatalf("index %d should be swept, got %q", idx, p)
 		}
+	}
+}
+
+func TestImagesP15_DuplicateContentSharesStablePath(t *testing.T) {
+	f := newImagesP15Fetcher(t)
+	data := testJPEGBytes()
+	tag1, _, ext1, err := f.CacheIndexedImageBytes("abc123", "Primary", 1, data)
+	if err != nil {
+		t.Fatalf("cache index 1: %v", err)
+	}
+	tag2, _, ext2, err := f.CacheIndexedImageBytes("abc123", "Primary", 2, data)
+	if err != nil {
+		t.Fatalf("cache index 2: %v", err)
+	}
+	if tag1 != tag2 || ext1 != ext2 {
+		t.Fatalf("duplicate content tags differ: %q/%q", tag1, tag2)
+	}
+	p1 := f.IndexedImageFilePathForRecord("abc123", "Primary", 1, tag1, ext1)
+	p2 := f.IndexedImageFilePathForRecord("abc123", "Primary", 2, tag2, ext2)
+	if p1 == "" || p1 != p2 {
+		t.Fatalf("duplicate content paths = %q and %q", p1, p2)
 	}
 }
 
@@ -212,15 +240,22 @@ func TestImagesP15_UnsafeInputs(t *testing.T) {
 	if p := f.IndexedImageFilePath("safeid", "BadKind", 0); p != "" {
 		t.Fatalf("expected empty path for unsafe kind")
 	}
+	for _, tag := range []string{"", "abcd1234", strings.Repeat("g", 64), "../" + strings.Repeat("a", 61)} {
+		if ValidIndexedImageContentTag(tag) {
+			t.Fatalf("unsafe content tag accepted: %q", tag)
+		}
+	}
 }
 
 func TestImagesP15_IndexedFileName(t *testing.T) {
-	name := indexedImageFileName("Primary", 5, ".jpg")
-	if name != "Primary_5.jpg" {
+	if name := indexedImageFileName("Primary", 5, ".jpg"); name != "Primary_5.jpg" {
 		t.Fatalf("expected Primary_5.jpg, got %q", name)
 	}
-	name = indexedImageFileName("Logo", 0, ".png")
-	if name != "Logo_0.png" {
+	if name := indexedImageFileName("Logo", 0, ".png"); name != "Logo_0.png" {
 		t.Fatalf("expected Logo_0.png, got %q", name)
+	}
+	tag := strings.Repeat("a", 64)
+	if name := contentAddressedImageFileName("Primary", tag, ".jpg"); name != "Primary_"+tag+".jpg" {
+		t.Fatalf("unexpected content filename %q", name)
 	}
 }

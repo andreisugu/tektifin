@@ -1,6 +1,7 @@
 package jellyfin
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/andreisugu/tektifin/internal/metadata"
 	"github.com/andreisugu/tektifin/internal/store"
 )
 
@@ -83,7 +85,7 @@ func (h *Handler) handleGetItemImageByIndex(w http.ResponseWriter, r *http.Reque
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	filePath := h.fetcher.IndexedImageFilePathForExt(itemID, kind, idx, rec.FileExt)
+	filePath := h.fetcher.IndexedImageFilePathForRecord(itemID, kind, idx, rec.ImageTag, rec.FileExt)
 	if filePath == "" {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
@@ -132,6 +134,11 @@ func (h *Handler) handleSetItemImageByIndex(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	oldRec, lookupErr := h.store.GetIndexedImage(it.ID, kind, idx)
+	if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
 	tag, blurHash, ext, err := h.fetcher.CacheIndexedImageBytes(it.ID, kind, idx, data)
 	if err != nil {
 		writeWireException(w, wireExceptionArgument)
@@ -158,8 +165,14 @@ func (h *Handler) handleSetItemImageByIndex(w http.ResponseWriter, r *http.Reque
 		SizeBytes:  int64(len(data)),
 	}
 	if err := h.store.UpsertIndexedImage(rec); err != nil {
+		if idx > 0 {
+			h.cleanupIndexedImageFile(rec)
+		}
 		writeWireException(w, wireExceptionInternal)
 		return
+	}
+	if idx > 0 && oldRec != nil && (oldRec.ImageTag != tag || oldRec.FileExt != ext) {
+		h.cleanupIndexedImageFile(oldRec)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -190,38 +203,73 @@ func (h *Handler) handleDeleteItemImageByIndex(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	rec, lookupErr := h.store.GetIndexedImage(it.ID, kind, idx)
+	if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	if idx > 0 {
+		// Commit the row removal first. Content-addressed bytes are cleaned up
+		// only after their last reference disappears; a cleanup failure can leave
+		// an unreferenced file, but can never make a deleted image visible again.
+		if err := h.store.DeleteIndexedImage(it.ID, kind, idx); err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+		if lookupErr == nil {
+			h.cleanupIndexedImageFile(rec)
+		} else if h.fetcher != nil {
+			h.fetcher.DeleteIndexedImage(it.ID, kind, idx)
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	if h.fetcher != nil {
 		h.fetcher.DeleteIndexedImage(it.ID, kind, idx)
-		if idx == 0 {
-			// DeleteIndexedImage also covers the legacy path; DeleteImage makes
-			// the index-0 contract explicit for both legacy extensions.
-			h.fetcher.DeleteImage(it.ID, kind)
-		}
+		// DeleteImage makes the index-0 legacy contract explicit for both extensions.
+		h.fetcher.DeleteImage(it.ID, kind)
 	}
 	if err := h.store.DeleteIndexedImage(it.ID, kind, idx); err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
 
-	if idx == 0 {
-		// Clearing index 0 clears the legacy slot and sweeps higher indexes
-		// so no orphaned files or records remain for this type.
-		applyItemImageTag(it, kind, "", "")
-		if err := h.store.UpsertItem(it); err != nil {
-			writeWireException(w, wireExceptionInternal)
-			return
-		}
-		if h.fetcher != nil {
-			h.fetcher.DeleteAllIndexedImages(it.ID, kind)
-		}
-		_ = h.store.DeleteAllIndexedImages(it.ID, kind)
+	// Clearing index 0 clears the legacy slot and sweeps higher indexes
+	// so no orphaned files or records remain for this type.
+	applyItemImageTag(it, kind, "", "")
+	if err := h.store.UpsertItem(it); err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
 	}
+	if h.fetcher != nil {
+		h.fetcher.DeleteAllIndexedImages(it.ID, kind)
+	}
+	_ = h.store.DeleteAllIndexedImages(it.ID, kind)
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// cleanupIndexedImageFile removes bytes that are no longer referenced by any
+// row. Legacy index-based paths are unique to one row; content-addressed paths
+// may be shared by duplicate uploads and therefore require a reference count.
+func (h *Handler) cleanupIndexedImageFile(rec *store.IndexedImage) {
+	if h.fetcher == nil || rec == nil || rec.ImageIndex <= 0 {
+		return
+	}
+	if !metadata.ValidIndexedImageContentTag(rec.ImageTag) {
+		h.fetcher.DeleteIndexedImageFile(rec.ItemID, rec.ImageType, rec.ImageIndex, rec.ImageTag, rec.FileExt)
+		return
+	}
+	refs, err := h.store.CountIndexedImageTagRefs(rec.ItemID, rec.ImageType, rec.ImageTag)
+	if err == nil && refs == 0 {
+		h.fetcher.DeleteIndexedImageFile(rec.ItemID, rec.ImageType, rec.ImageIndex, rec.ImageTag, rec.FileExt)
+	}
+}
+
 // handleUpdateItemImageIndex handles POST /Items/{itemId}/Images/{imageType}/{imageIndex}/Index?newIndex=N.
-// Admin only. Reorders within the existing indexed sequence. Index-zero moves
-// are rejected until the legacy file and database update can be made atomic.
+// Admin only. Reorders content-addressed rows within the existing sequence.
+// Index-zero moves and old index-based rows are rejected rather than risking
+// a database/file divergence.
 func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Request, itemID, imgType, idxRaw string) {
 	u := currentUser(r)
 	if u == nil || !u.IsAdmin {
@@ -249,13 +297,37 @@ func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Requ
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	if fromIdx != toIdx && (fromIdx == 0 || toIdx == 0) {
-		if _, err := h.store.GetIndexedImage(itemID, kind, fromIdx); err != nil {
+	if fromIdx != toIdx {
+		if _, err := h.store.GetIndexedImage(itemID, kind, fromIdx); errors.Is(err, sql.ErrNoRows) {
 			writeWireException(w, wireExceptionResourceNotFound)
 			return
+		} else if err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
 		}
-		writeWireValidationProblem(w, "newIndex", "Reordering the legacy index-0 image requires an atomic file and store update.")
-		return
+		if fromIdx == 0 || toIdx == 0 {
+			writeWireValidationProblem(w, "newIndex", "Reordering the legacy index-0 image requires an atomic file and store update.")
+			return
+		}
+
+		// Only content-addressed rows can move without touching files. Records
+		// written by the old index-based layout must be re-uploaded first rather
+		// than risking a committed database reorder with stale file names.
+		lo, hi := fromIdx, toIdx
+		if lo > hi {
+			lo, hi = hi, lo
+		}
+		records, err := h.store.ListIndexedImages(itemID)
+		if err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+		for _, rec := range records {
+			if rec.ImageType == kind && rec.ImageIndex >= lo && rec.ImageIndex <= hi && !metadata.ValidIndexedImageContentTag(rec.ImageTag) {
+				writeWireValidationProblem(w, "newIndex", "Legacy index-based images must be re-uploaded before reordering.")
+				return
+			}
+		}
 	}
 
 	affected, err := h.store.ReorderIndexedImage(itemID, kind, fromIdx, toIdx)
@@ -268,99 +340,13 @@ func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if affected == 0 && fromIdx != toIdx {
-		// Source index did not exist: official behavior is 404.
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
 
-	// Reorder the on-disk files to match the new indexes. The store transaction
-	// has already committed; these best-effort renames are not crash-atomic with
-	// the DB. A shared file/store transaction design is still required for that
-	// guarantee (see the P1-5 review handoff).
-	if h.fetcher != nil && fromIdx != toIdx {
-		h.reorderIndexedImageFiles(itemID, kind, fromIdx, toIdx)
-	}
+	// Content-addressed filenames belong to the bytes, not the mutable index.
+	// The transaction above is therefore the complete reorder: no file renames.
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// reorderIndexedImageFiles renames on-disk files to match a committed DB reorder.
-// It uses a two-phase rename with temporary names so no file is ever overwritten
-// before its content is safely relocated. Best-effort: individual failures are
-// ignored (a missing file simply 404s on next read).
-//
-// The DB reorder parks the source at index -1, shifts neighbors, then moves the
-// source to the target. The file rename mirrors this: park source at a temp
-// name, shift neighbors from the far end toward the source, then move the temp
-// to the target.
-func (h *Handler) reorderIndexedImageFiles(itemID, kind string, fromIdx, toIdx int) {
-	f := h.fetcher
-	if f == nil {
-		return
-	}
-
-	// Phase 1: park the source file at a temporary name.
-	srcPath := f.IndexedImageFilePath(itemID, kind, fromIdx)
-	var tmpPath string
-	if srcPath != "" {
-		tmpPath = srcPath + ".p15tmp"
-		if err := os.Rename(srcPath, tmpPath); err != nil {
-			// If the park fails, abort the file reorder; DB is already consistent
-			// and the next read will serve from the DB record's file path.
-			return
-		}
-	}
-
-	// Phase 2: shift neighbors. Process in an order that never overwrites an
-	// occupied target: forward moves go ascending from fromIdx+1, backward
-	// moves go descending from fromIdx-1. Each target was freed by the previous
-	// rename (or by parking the source).
-	if fromIdx < toIdx {
-		// Forward: (fromIdx, toIdx] shift down by one. Ascending order.
-		for i := fromIdx + 1; i <= toIdx; i++ {
-			oldPath := f.IndexedImageFilePath(itemID, kind, i)
-			if oldPath == "" {
-				continue
-			}
-			newPath := replaceIndexInPath(oldPath, kind, i, i-1)
-			if newPath != oldPath {
-				_ = os.Rename(oldPath, newPath)
-			}
-		}
-	} else {
-		// Backward: [toIdx, fromIdx) shift up by one. Descending order.
-		for i := fromIdx - 1; i >= toIdx; i-- {
-			oldPath := f.IndexedImageFilePath(itemID, kind, i)
-			if oldPath == "" {
-				continue
-			}
-			newPath := replaceIndexInPath(oldPath, kind, i, i+1)
-			if newPath != oldPath {
-				_ = os.Rename(oldPath, newPath)
-			}
-		}
-	}
-
-	// Phase 3: move the parked source to its final index.
-	if tmpPath != "" {
-		finalPath := replaceIndexInPath(srcPath, kind, fromIdx, toIdx)
-		if finalPath != srcPath {
-			_ = os.Rename(tmpPath, finalPath)
-		} else {
-			_ = os.Remove(tmpPath)
-		}
-	}
-}
-
-// replaceIndexInPath rewrites the "_<oldIdx>." segment in an indexed image
-// filename to "_<newIdx>.". Returns the original path when no match is found.
-func replaceIndexInPath(path, kind string, oldIdx, newIdx int) string {
-	oldSeg := "_" + strconv.Itoa(oldIdx) + "."
-	newSeg := "_" + strconv.Itoa(newIdx) + "."
-	idx := strings.LastIndex(path, oldSeg)
-	if idx < 0 {
-		return path
-	}
-	return path[:idx] + newSeg + path[idx+len(oldSeg):]
 }
 
 // --- Official /UserImage routes ---

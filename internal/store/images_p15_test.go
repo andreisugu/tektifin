@@ -121,6 +121,29 @@ func TestImagesP15_Delete(t *testing.T) {
 	}
 }
 
+func TestImagesP15_ContentTagRefs(t *testing.T) {
+	st := newImagesP15Store(t)
+	itemID := seedImagesP15Item(t, st)
+	const tag = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	for _, idx := range []int{1, 2} {
+		img := &IndexedImage{ItemID: itemID, ImageType: "Primary", ImageIndex: idx, ImageTag: tag, FileExt: ".jpg"}
+		if err := st.UpsertIndexedImage(img); err != nil {
+			t.Fatalf("upsert %d: %v", idx, err)
+		}
+	}
+	refs, err := st.CountIndexedImageTagRefs(itemID, "Primary", tag)
+	if err != nil || refs != 2 {
+		t.Fatalf("refs = %d, err=%v; want 2", refs, err)
+	}
+	if err := st.DeleteIndexedImage(itemID, "Primary", 1); err != nil {
+		t.Fatalf("delete first ref: %v", err)
+	}
+	refs, err = st.CountIndexedImageTagRefs(itemID, "Primary", tag)
+	if err != nil || refs != 1 {
+		t.Fatalf("refs after delete = %d, err=%v; want 1", refs, err)
+	}
+}
+
 func TestImagesP15_List(t *testing.T) {
 	st := newImagesP15Store(t)
 	itemID := seedImagesP15Item(t, st)

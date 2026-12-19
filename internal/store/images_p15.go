@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS item_images_indexed (
 );
 CREATE INDEX IF NOT EXISTS idx_item_images_indexed_type
 	ON item_images_indexed(item_id, image_type, image_index);
+CREATE INDEX IF NOT EXISTS idx_item_images_indexed_tag
+	ON item_images_indexed(item_id, image_type, image_tag);
 `
 
 // MigrateImagesP15 creates the indexed-image table if it does not exist.
@@ -304,6 +306,22 @@ func (s *Store) CountIndexedImages(itemID, imageType string) (int, error) {
 	err := s.reader().QueryRow(
 		`SELECT COUNT(*) FROM item_images_indexed WHERE item_id = ? AND image_type = ?`,
 		itemID, imageType).Scan(&count)
+	return count, err
+}
+
+// CountIndexedImageTagRefs returns how many rows reference one content tag.
+// Content-addressed files are removed only when this count reaches zero, so
+// duplicate uploads at different indexes cannot delete each other's bytes.
+func (s *Store) CountIndexedImageTagRefs(itemID, imageType, imageTag string) (int, error) {
+	itemID = NormalizeID(itemID)
+	if !validImageType(imageType) || imageTag == "" {
+		return 0, nil
+	}
+	var count int
+	err := s.reader().QueryRow(
+		`SELECT COUNT(*) FROM item_images_indexed
+		 WHERE item_id = ? AND image_type = ? AND image_tag = ?`,
+		itemID, imageType, imageTag).Scan(&count)
 	return count, err
 }
 
