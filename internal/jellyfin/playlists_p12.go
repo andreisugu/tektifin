@@ -548,18 +548,15 @@ func (h *Handler) handleRemovePlaylistUser(w http.ResponseWriter, r *http.Reques
 		writeAuthorizationDenied(w)
 		return
 	}
-	switch err := h.store.RemovePlaylistShare(u.ID, pl.ID, targetID); {
-	case err == nil:
-		w.WriteHeader(http.StatusNoContent)
-	case errors.Is(err, store.ErrShareNotFound):
+	// Jellyfin 10.10.7's RemoveUserFromShares builds `share` from the
+	// controller lookup and removes it from a freshly loaded list by reference,
+	// so the removal never matches and the unchanged playlist is re-saved (a
+	// 204 no-op). Shares are replaced or cleared through update instead.
+	if _, exists := pl.ShareFor(targetID); !exists {
 		writePlaylistUserNotFound(w)
-	case errors.Is(err, store.ErrNotFound):
-		writePlaylistNotFound(w)
-	case errors.Is(err, store.ErrForbidden):
-		writeAuthorizationDenied(w)
-	default:
-		writeWireException(w, wireExceptionInternal)
+		return
 	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) playlistQueryUserID(r *http.Request, caller *store.User, requireAdminForOther bool) (string, bool) {

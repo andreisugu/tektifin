@@ -108,7 +108,7 @@ func TestPlaylistFullOptionsAndShares(t *testing.T) {
 	}
 }
 
-func TestPlaylistShareAddReplaceRemove(t *testing.T) {
+func TestPlaylistShareAddReplace(t *testing.T) {
 	st := openUserStore(t)
 	owner, _ := st.CreateUser("owner", "pw", false, "auto")
 	editor, _ := st.CreateUser("editor", "pw", false, "auto")
@@ -135,31 +135,6 @@ func TestPlaylistShareAddReplaceRemove(t *testing.T) {
 	got, _ := st.GetPlaylist(pl.ID)
 	if len(got.Shares) != 2 || got.Shares[0].UserID != target.ID || got.Shares[1].UserID != editor.ID || got.Shares[1].CanEdit {
 		t.Fatalf("share add/replace order = %+v", got.Shares)
-	}
-	// Editor share no longer CanEdit, so removal is forbidden for editor.
-	if err := st.RemovePlaylistShare(editor.ID, pl.ID, target.ID); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("read-only remove share = %v", err)
-	}
-	if err := st.RemovePlaylistShare(owner.ID, pl.ID, editor.ID); err != nil {
-		t.Fatalf("owner remove share: %v", err)
-	}
-	got, _ = st.GetPlaylist(pl.ID)
-	if len(got.Shares) != 1 || got.Shares[0].UserID != target.ID {
-		t.Fatalf("shares after remove = %+v", got.Shares)
-	}
-	if err := st.RemovePlaylistShare(owner.ID, pl.ID, editor.ID); !errors.Is(err, ErrShareNotFound) {
-		t.Fatalf("missing share remove = %v, want ErrShareNotFound", err)
-	}
-	// A CanEdit share can remove another share too.
-	if err := st.AddPlaylistShare(owner.ID, pl.ID, editor.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.RemovePlaylistShare(editor.ID, pl.ID, target.ID); err != nil {
-		t.Fatalf("editor remove share: %v", err)
-	}
-	got, _ = st.GetPlaylist(pl.ID)
-	if len(got.Shares) != 1 || got.Shares[0].UserID != editor.ID {
-		t.Fatalf("shares after editor remove = %+v", got.Shares)
 	}
 }
 

@@ -10,9 +10,6 @@ import (
 // ErrForbidden is returned when a caller tries to mutate another user's playlist.
 var ErrForbidden = errors.New("forbidden")
 
-// ErrShareNotFound is returned when a playlist has no explicit share for a user.
-var ErrShareNotFound = errors.New("user permissions not found")
-
 // Chapter represents an MKV embedded chapter marker (ticks in 100ns units).
 type Chapter struct {
 	StartTicks int64  `json:"start_ticks"`
@@ -549,31 +546,6 @@ func (s *Store) AddPlaylistShare(callerID, playlistID, targetUserID string, canE
 		return err
 	}
 	return tx.Commit()
-}
-
-// RemovePlaylistShare removes one explicit share when the caller is the owner
-// or has an edit share, matching the controller ACL.
-func (s *Store) RemovePlaylistShare(callerID, playlistID, targetUserID string) error {
-	pl, err := s.GetPlaylist(playlistID)
-	if err != nil {
-		return err
-	}
-	callerID = NormalizeID(callerID)
-	if !pl.VisibleTo(callerID) {
-		return ErrNotFound
-	}
-	if !pl.EditableBy(callerID) {
-		return ErrForbidden
-	}
-	targetUserID = NormalizeID(targetUserID)
-	if _, ok := pl.ShareFor(targetUserID); !ok {
-		return ErrShareNotFound
-	}
-	if _, err := s.db.Exec(`DELETE FROM playlist_shares WHERE playlist_id = ? AND user_id = ?`, pl.ID, targetUserID); err != nil {
-		return err
-	}
-	_, err = s.db.Exec(`UPDATE playlists SET updated_at = ? WHERE id = ?`, nowUnix(), pl.ID)
-	return err
 }
 
 // MovePlaylistItem reorders one entry to newIndex (clamped to the entry range),

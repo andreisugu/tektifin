@@ -133,10 +133,6 @@ func (h *Handler) handleCollectionItems(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		idsRaw := splitCSV(queryAny(r.URL.Query(), "ids", "Ids"))
-		if len(idsRaw) == 0 {
-			writeWireValidationProblem(w, "ids", "The ids field is required.")
-			return
-		}
 		ids := make([]string, 0, len(idsRaw))
 		for _, raw := range idsRaw {
 			id, ok := parseGUIDParam(raw)

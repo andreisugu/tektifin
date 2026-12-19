@@ -336,7 +336,8 @@ func TestP12PlaylistUpdateAndUserShares(t *testing.T) {
 		t.Fatalf("admin non-owner edit = %d body=%q", rec.Code, rec.Body.String())
 	}
 
-	// DELETE /Users/{id}: edit shares can remove; missing share is 404.
+	// DELETE /Users/{id}: Jellyfin 10.10.7 validates the share and edit ACL
+	// but its reference-equality removal leaves the share in place (204 no-op).
 	rec = e.request(http.MethodPost, "/Playlists/"+plID+"/Users/"+e.editor.ID, e.adminTok, `{"CanEdit":true}`, "")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("re-add editor = %d", rec.Code)
@@ -357,12 +358,16 @@ func TestP12PlaylistUpdateAndUserShares(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("editor remove share = %d body=%q", rec.Code, rec.Body.String())
 	}
+	rec = e.request(http.MethodDelete, "/Playlists/"+plID+"/Users/"+e.viewer.ID, e.adminTok, "", "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("repeat owner remove share = %d body=%q", rec.Code, rec.Body.String())
+	}
 	rec = e.request(http.MethodGet, "/Playlists/"+plID+"/Users", e.adminTok, "", "")
 	_ = json.Unmarshal(rec.Body.Bytes(), &users)
-	if len(users) != 1 || users[0].UserId != e.editor.ID {
-		t.Fatalf("shares after delete = %+v", users)
+	if len(users) != 2 || users[0].UserId != e.editor.ID || users[1].UserId != e.viewer.ID {
+		t.Fatalf("shares after delete no-op = %+v", users)
 	}
-	rec = e.request(http.MethodDelete, "/Playlists/"+plID+"/Users/"+e.viewer.ID, e.adminTok, "", "")
+	rec = e.request(http.MethodDelete, "/Playlists/"+plID+"/Users/"+e.outsider.ID, e.adminTok, "", "")
 	if rec.Code != http.StatusNotFound || strings.TrimSpace(rec.Body.String()) != `"User permissions not found"` {
 		t.Fatalf("missing share delete = %d body=%q", rec.Code, rec.Body.String())
 	}
@@ -482,9 +487,20 @@ func TestP12CollectionsPolicyAndFields(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError || tier1MediaType(rec.Header().Get("Content-Type")) != "text/plain" {
 		t.Fatalf("missing collection name = %d ct=%q", rec.Code, rec.Header().Get("Content-Type"))
 	}
+	// Missing ids is a 204 no-op when the collection exists (official
+	// CollectionManager loops over an empty query list); unknown collection is
+	// still the controller's 400 text/plain argument error above.
 	rec = e.request(http.MethodPost, "/Collections/"+viewerCol.Id+"/Items", e.viewerTo, "", "")
-	if rec.Code != http.StatusBadRequest || tier1MediaType(rec.Header().Get("Content-Type")) != "application/json" {
-		t.Fatalf("missing collection ids = %d ct=%q", rec.Code, rec.Header().Get("Content-Type"))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("missing collection ids = %d body=%q", rec.Code, rec.Body.String())
+	}
+	rec = e.request(http.MethodDelete, "/Collections/"+viewerCol.Id+"/Items", e.viewerTo, "", "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("missing collection remove ids = %d body=%q", rec.Code, rec.Body.String())
+	}
+	rec = e.request(http.MethodPost, "/Collections/ffffffffffffffffffffffffffffffff/Items", e.adminTok, "", "")
+	if rec.Code != http.StatusBadRequest || tier1MediaType(rec.Header().Get("Content-Type")) != "text/plain" {
+		t.Fatalf("missing unknown collection ids = %d ct=%q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 	rec = e.request(http.MethodPost, "/Collections?name=UnknownItem&ids=ffffffffffffffffffffffffffffffff", e.adminTok, "", "")
 	if rec.Code != http.StatusBadRequest || tier1MediaType(rec.Header().Get("Content-Type")) != "text/plain" {
