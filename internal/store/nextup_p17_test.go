@@ -148,3 +148,56 @@ func TestNextUpPagedP17ResumableScopeAndLegacyParity(t *testing.T) {
 	}
 	nextUpP17RequireIDs(t, items, total, 0)
 }
+
+func TestNextUpPagedP17TieOrdersBySeriesSortName(t *testing.T) {
+	st, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	user, err := st.CreateUser("nextup-p17-tie", "password", false, "auto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	libraryID := DeterministicID("library:NextUpTie")
+	if err := st.SyncLibraries([]Library{{ID: libraryID, Name: "NextUpTie", CollectionType: "tvshows", Prefix: "NextUpTie"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// ID order is Zulu then Alpha; official's equal-recency order is the reverse.
+	for _, seed := range []struct {
+		seriesID string
+		name     string
+	}{
+		{seriesID: "00000000000000000000000000000001", name: "Zulu"},
+		{seriesID: "ffffffffffffffffffffffffffffffff", name: "Alpha"},
+	} {
+		seasonID := DeterministicID("season:" + seed.seriesID)
+		episode1ID := DeterministicID("episode:" + seed.seriesID + ":1")
+		episode2ID := DeterministicID("episode:" + seed.seriesID + ":2")
+		for _, item := range []*Item{
+			{ID: seed.seriesID, LibraryID: libraryID, ParentID: libraryID, Kind: "Series", Name: seed.name},
+			{ID: seasonID, LibraryID: libraryID, ParentID: seed.seriesID, SeriesID: seed.seriesID, Kind: "Season", Name: "Season 1", SeasonNum: 1},
+			{ID: episode1ID, LibraryID: libraryID, ParentID: seasonID, SeriesID: seed.seriesID, SeasonID: seasonID, Kind: "Episode", Name: seed.name + " E1", SeasonNum: 1, EpisodeNum: 1},
+			{ID: episode2ID, LibraryID: libraryID, ParentID: seasonID, SeriesID: seed.seriesID, SeasonID: seasonID, Kind: "Episode", Name: seed.name + " E2", SeasonNum: 1, EpisodeNum: 2},
+		} {
+			if err := st.UpsertItem(item); err != nil {
+				t.Fatal(err)
+			}
+		}
+		position := int64(0)
+		played := true
+		lastPlayed := int64(0)
+		if _, err := st.UpdateUserData(user.ID, episode1ID, &position, &played, nil, nil, &lastPlayed); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	items, total, err := st.NextUpItemsPagedP17(user.ID, "", "", nil, 0, 0, 20, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 || len(items) != 2 || items[0].Name != "Alpha E2" || items[1].Name != "Zulu E2" {
+		t.Fatalf("equal-recency NextUp = total %d items %+v, want Alpha E2 then Zulu E2", total, nextUpP17IDs(items))
+	}
+}

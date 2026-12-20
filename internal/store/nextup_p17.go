@@ -107,8 +107,9 @@ func (s *Store) NextUpItemsPagedP17(userID, parentID, seriesID string, allowedLi
 
 	pageArgs := append(append([]any{}, queryArgs...), limit, offset)
 	rows, err := s.reader().Query(cte+selectItemCols+` FROM candidates i
+		JOIN items series ON series.id = i.series_id
 		WHERE i.candidate_rank = 1
-		ORDER BY i.last_played DESC, i.series_id ASC
+		ORDER BY i.last_played DESC, series.sort_name ASC, series.id ASC
 		LIMIT ? OFFSET ?`, pageArgs...)
 	if err != nil {
 		return nil, 0, err
