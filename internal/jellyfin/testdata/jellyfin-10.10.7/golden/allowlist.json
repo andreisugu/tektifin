@@ -39,58 +39,6 @@
    ]
   },
   {
-   "step": "p14_sessions_devices_tasks/p14-sessions-initial",
-   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
-   "allowMissingKeys": [
-    "[0].PlayState",
-    "[0].AdditionalUsers",
-    "[0].RemoteEndPoint",
-    "[0].LastPlaybackCheckIn",
-    "[0].NowPlayingQueue",
-    "[0].NowPlayingQueueFullItems",
-    "[0].HasCustomDeviceName"
-   ]
-  },
-  {
-   "step": "p14_sessions_devices_tasks/p14-sessions-full-result",
-   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
-   "allowMissingKeys": [
-    "[0].PlayState",
-    "[0].AdditionalUsers",
-    "[0].RemoteEndPoint",
-    "[0].LastPlaybackCheckIn",
-    "[0].NowPlayingQueue",
-    "[0].NowPlayingQueueFullItems",
-    "[0].HasCustomDeviceName"
-   ]
-  },
-  {
-   "step": "p14_sessions_devices_tasks/p14-sessions-repeated-result",
-   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
-   "allowMissingKeys": [
-    "[0].PlayState",
-    "[0].AdditionalUsers",
-    "[0].RemoteEndPoint",
-    "[0].LastPlaybackCheckIn",
-    "[0].NowPlayingQueue",
-    "[0].NowPlayingQueueFullItems",
-    "[0].HasCustomDeviceName"
-   ]
-  },
-  {
-   "step": "p14_sessions_devices_tasks/p14-sessions-viewing-result",
-   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
-   "allowMissingKeys": [
-    "[0].PlayState",
-    "[0].AdditionalUsers",
-    "[0].RemoteEndPoint",
-    "[0].LastPlaybackCheckIn",
-    "[0].NowPlayingQueue",
-    "[0].NowPlayingQueueFullItems",
-    "[0].HasCustomDeviceName"
-   ]
-  },
-  {
    "step": "p14_sessions_devices_tasks/p14-tasks-list",
    "reason": "REAL_TASKS_ONLY: official lists 19 built-in tasks; Tektifin exposes only its real library scan rather than fabricating 18 unused maintenance/transcode tasks (frugality anti-goal)",
    "allowBody": true

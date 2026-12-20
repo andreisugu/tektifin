@@ -35,6 +35,9 @@ func TestP1SessionDeviceAndTaskRoutes(t *testing.T) {
 	if len(sessions) != 1 || sessions[0].Capabilities == nil {
 		t.Fatalf("session capabilities missing: %+v", sessions)
 	}
+	if sessions[0].RemoteEndPoint != "192.0.2.1" {
+		t.Fatalf("session remote endpoint = %q, want request peer without port", sessions[0].RemoteEndPoint)
+	}
 	if len(sessions[0].SupportedCommands) != 2 || !sessions[0].SupportsMediaControl {
 		t.Fatalf("session commands = %+v", sessions[0])
 	}
@@ -72,6 +75,15 @@ func TestP1SessionDeviceAndTaskRoutes(t *testing.T) {
 	}
 	if options.CustomName != "Kids Tablet" {
 		t.Fatalf("device options = %+v", options)
+	}
+	sessions = nil
+	if rec := f.do(http.MethodGet, "/Sessions", f.kidTok, ""); rec.Code != http.StatusOK {
+		t.Fatalf("sessions after custom name = %d %s", rec.Code, rec.Body.String())
+	} else if err := json.Unmarshal(rec.Body.Bytes(), &sessions); err != nil {
+		t.Fatal(err)
+	}
+	if len(sessions) != 1 || sessions[0].DeviceName != "Kids Tablet" || !sessions[0].HasCustomDeviceName {
+		t.Fatalf("session custom device name = %+v", sessions)
 	}
 	if rec := f.do(http.MethodGet, "/Devices", f.kidTok, ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("non-admin devices = %d, want 403", rec.Code)

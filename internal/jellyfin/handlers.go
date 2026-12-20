@@ -886,7 +886,7 @@ func (h *Handler) handleAuthenticateWithQuickConnect(w http.ResponseWriter, r *h
 	}
 	writeJSON(w, http.StatusOK, AuthenticationResult{
 		User:        h.userDto(u),
-		SessionInfo: toSessionDto(sess, u, h.serverID),
+		SessionInfo: h.sessionDtoForRequest(sess, u, r),
 		AccessToken: sess.Token,
 		ServerId:    h.serverID,
 	})
@@ -1102,7 +1102,7 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 	}
 	writeJSON(w, http.StatusOK, AuthenticationResult{
 		User:        h.userDto(u),
-		SessionInfo: toSessionDto(sess, u, h.serverID),
+		SessionInfo: h.sessionDtoForRequest(sess, u, r),
 		AccessToken: sess.Token,
 		ServerId:    h.serverID,
 	})
@@ -1111,7 +1111,7 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 func (h *Handler) handleSessions(w http.ResponseWriter, r *http.Request) {
 	sess := currentSession(r)
 	u := currentUser(r)
-	out := []SessionInfoDto{h.sessionDtoWithState(sess, u)}
+	out := []SessionInfoDto{h.sessionDtoForRequest(sess, u, r)}
 	// Surface the caller's own stream first so remote-control clients see what is playing.
 	if as, ok := h.active.Get(sess.Token); ok {
 		h.attachNowPlaying(&out[0], as)
@@ -1122,16 +1122,20 @@ func (h *Handler) handleSessions(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			dto := SessionInfoDto{
-				Id:                 as.SessionKey[:minInt(32, len(as.SessionKey))],
-				UserId:             as.UserID,
-				UserName:           as.Username,
-				Client:             as.Client,
-				DeviceName:         as.Device,
-				LastActivityDate:   formatISO(as.UpdatedAt),
-				IsActive:           true,
-				PlayableMediaTypes: []string{"Video"},
-				SupportedCommands:  []string{},
-				ServerId:           h.serverID,
+				Id:                       as.SessionKey[:minInt(32, len(as.SessionKey))],
+				UserId:                   as.UserID,
+				UserName:                 as.Username,
+				AdditionalUsers:          []SessionUserInfo{},
+				Client:                   as.Client,
+				DeviceName:               as.Device,
+				LastActivityDate:         formatISO(as.UpdatedAt),
+				LastPlaybackCheckIn:      formatISO(as.UpdatedAt),
+				IsActive:                 true,
+				PlayableMediaTypes:       []string{"Video"},
+				SupportedCommands:        []string{},
+				ServerId:                 h.serverID,
+				NowPlayingQueue:          []QueueItem{},
+				NowPlayingQueueFullItems: []BaseItemDto{},
 			}
 			h.attachNowPlaying(&dto, as)
 			out = append(out, dto)
@@ -1160,6 +1164,8 @@ func (h *Handler) attachNowPlaying(dto *SessionInfoDto, as ActiveStream) {
 		IsPaused:            as.IsPaused,
 		IsMuted:             as.IsMuted,
 		PlayMethod:          playMethod,
+		PlaybackOrder:       "Default",
+		RepeatMode:          "RepeatNone",
 		MediaSourceId:       as.MediaSourceID,
 		AudioStreamIndex:    as.AudioStreamIndex,
 		SubtitleStreamIndex: as.SubtitleStreamIndex,

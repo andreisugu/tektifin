@@ -111,12 +111,9 @@
   {
    "goType": "UserDto",
    "schema": "UserDto",
-   "oursFields": 12,
+   "oursFields": 14,
    "officialFields": 14,
-   "missing": [
-    "PrimaryImageAspectRatio",
-    "ServerName"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },
@@ -141,35 +138,18 @@
   {
    "goType": "SessionInfoDto",
    "schema": "SessionInfoDto",
-   "oursFields": 18,
+   "oursFields": 29,
    "officialFields": 29,
-   "missing": [
-    "AdditionalUsers",
-    "DeviceType",
-    "HasCustomDeviceName",
-    "LastPausedDate",
-    "LastPlaybackCheckIn",
-    "NowPlayingQueue",
-    "NowPlayingQueueFullItems",
-    "PlaylistItemId",
-    "RemoteEndPoint",
-    "TranscodingInfo",
-    "UserPrimaryImageTag"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },
   {
    "goType": "PlayerStateInfo",
    "schema": "PlayerStateInfo",
-   "oursFields": 8,
+   "oursFields": 12,
    "officialFields": 12,
-   "missing": [
-    "LiveStreamId",
-    "PlaybackOrder",
-    "RepeatMode",
-    "VolumeLevel"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },
@@ -291,11 +271,9 @@
   {
    "goType": "PlaybackInfoResponse",
    "schema": "PlaybackInfoResponse",
-   "oursFields": 2,
+   "oursFields": 3,
    "officialFields": 3,
-   "missing": [
-    "ErrorCode"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },
