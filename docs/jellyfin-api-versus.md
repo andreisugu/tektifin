@@ -1083,7 +1083,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Users` | implemented | Q2 | bare UserDto array; non-admin receives only own DTO; admin applies isHidden/isDisabled tri-state filters; no startIndex/limit paging |
+| GET | `/Users` | implemented | Q2 | bare safe UserDto array for every authenticated caller including non-admin; strict isHidden/isDisabled equality filters with invalid boolean 400 ProblemDetails; credentials excluded through toUserDto; no startIndex/limit QueryResult paging |
 | POST | `/Users` | implemented | Q1 · B:UserDto | legacy UpdateUser renames Name and persists/merges full 16-field Configuration; admin/self/EnableUserPreferenceAccess ACL; lenient partial bodies accepted unlike official UserDto model validation |
 | POST | `/Users/AuthenticateByName` | implemented | B:AuthenticateUserByName | accepts Username and Pw (plus Password alias); returns AuthenticationResult |
 | POST | `/Users/AuthenticateWithQuickConnect` | implemented | B:QuickConnectDto | — |
@@ -1117,7 +1117,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/UserViews` | implemented | Q4 | uses caller; ignores userId/includeExternalContent/presetViews; honors includeHidden |
+| GET | `/UserViews` | implemented | Q4 | self/admin userId targeting with /Users/{userId}/Views alias and path precedence; non-admin cross-user 403 text/plain; applies target libraries/OrderedViews/MyMediaExcludes and includeHidden; ignores paging/includeExternalContent/presetViews including invalid presetViews; unknown-user shape PROBE-NEEDED; legacy /library/mediafolders stays caller-scoped |
 | GET | `/UserViews/GroupingOptions` | implemented | Q1 | returns the target user accessible library root views as SpecialViewOptionDto Id/Name; self/admin ACL; controller alias shares the implementation |
 
 ### VideoAttachments — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)

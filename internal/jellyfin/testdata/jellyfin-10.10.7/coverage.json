@@ -2592,7 +2592,7 @@
    "operationId": "GetUserViews",
    "tag": "UserViews",
    "status": "implemented",
-   "note": "uses caller; ignores userId/includeExternalContent/presetViews; honors includeHidden"
+   "note": "self/admin userId targeting with /Users/{userId}/Views alias and path precedence; non-admin cross-user 403 text/plain; applies target libraries/OrderedViews/MyMediaExcludes and includeHidden; ignores paging/includeExternalContent/presetViews including invalid presetViews; unknown-user shape PROBE-NEEDED; legacy /library/mediafolders stays caller-scoped"
   },
   {
    "method": "GET",
@@ -2608,7 +2608,7 @@
    "operationId": "GetUsers",
    "tag": "User",
    "status": "implemented",
-   "note": "bare UserDto array; non-admin receives only own DTO; admin applies isHidden/isDisabled tri-state filters; no startIndex/limit paging"
+   "note": "bare safe UserDto array for every authenticated caller including non-admin; strict isHidden/isDisabled equality filters with invalid boolean 400 ProblemDetails; credentials excluded through toUserDto; no startIndex/limit QueryResult paging"
   },
   {
    "method": "POST",

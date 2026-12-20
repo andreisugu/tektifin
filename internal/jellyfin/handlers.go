@@ -475,6 +475,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 	// Views, Libraries & Media/Updated Webhook
 	case (len(lowSegs) == 3 && lowSegs[0] == "users" && lowSegs[2] == "views") || lowerTrim == "/userviews":
+		if len(lowSegs) == 3 {
+			r = requestWithUserIDP17(r, segs[1])
+		}
 		h.handleViews(w, r)
 		return
 	case lowerTrim == "/library/mediafolders":
@@ -990,9 +993,13 @@ func queryTriBool(q map[string][]string, keys ...string) *bool {
 }
 
 func (h *Handler) handleListUsers(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	if !u.IsAdmin {
-		writeJSON(w, http.StatusOK, []UserDto{h.userDto(u)})
+	values := r.URL.Query()
+	isHidden, ok := p17BoolParamP17(w, values, "isHidden")
+	if !ok {
+		return
+	}
+	isDisabled, ok := p17BoolParamP17(w, values, "isDisabled")
+	if !ok {
 		return
 	}
 	users, err := h.store.ListUsers()
@@ -1000,9 +1007,8 @@ func (h *Handler) handleListUsers(w http.ResponseWriter, r *http.Request) {
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
-	values := r.URL.Query()
-	isHidden := queryTriBool(values, "isHidden", "IsHidden")
-	isDisabled := queryTriBool(values, "isDisabled", "IsDisabled")
+	// Official 10.10.7 allows every authenticated caller to list users. Use
+	// toUserDto rather than store.User so credential fields never enter the wire DTO.
 	out := make([]UserDto, 0, len(users))
 	hasCollections := h.hasCollections()
 	for i := range users {
@@ -1188,6 +1194,15 @@ func (h *Handler) handleDisplayPrefs(w http.ResponseWriter, r *http.Request, pre
 
 func (h *Handler) handleViews(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
+	if !strings.HasSuffix(strings.ToLower(r.URL.Path), "/mediafolders") {
+		// PROBE-NEEDED: Views' unknown-user wire shape is not captured; the
+		// shared resolver currently uses the proven UserData ProblemDetails shape.
+		var ok bool
+		u, ok = h.resolveUserDataTargetP17(w, r, "")
+		if !ok {
+			return
+		}
+	}
 	libs, err := h.store.ListLibraries()
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
