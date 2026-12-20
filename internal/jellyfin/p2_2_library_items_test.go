@@ -216,7 +216,8 @@ func TestP2_2OptionsAndPhysicalPaths(t *testing.T) {
 	if rec := f.do(t, http.MethodGet, "/Libraries/AvailableOptions?isNewLibrary=bad", f.admin); rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid isNewLibrary status = %d", rec.Code)
 	}
-	if rec := f.do(t, http.MethodGet, "/Libraries/AvailableOptions", f.viewer); rec.Code != http.StatusForbidden {
+	// Official Jellyfin allows any authenticated user to read AvailableOptions.
+	if rec := f.do(t, http.MethodGet, "/Libraries/AvailableOptions", f.viewer); rec.Code != http.StatusOK {
 		t.Fatalf("viewer options status = %d", rec.Code)
 	}
 
@@ -255,8 +256,10 @@ func TestP2_2CriticReviews(t *testing.T) {
 	if rec := f.do(t, http.MethodGet, "/Items/"+f.restricted+"/CriticReviews", f.viewer); rec.Code != http.StatusNotFound {
 		t.Fatalf("restricted reviews status = %d", rec.Code)
 	}
-	if rec := f.do(t, http.MethodGet, "/Items/"+store.DeterministicID("p22:missing")+"/CriticReviews", f.admin); rec.Code != http.StatusNotFound {
-		t.Fatalf("missing reviews status = %d", rec.Code)
+	// Official Jellyfin returns 200 with an empty QueryResult for unknown IDs.
+	missingResult := p22DecodeQuery(t, f.do(t, http.MethodGet, "/Items/"+store.DeterministicID("p22:missing")+"/CriticReviews", f.admin))
+	if len(missingResult.Items) != 0 || missingResult.TotalRecordCount != 0 || missingResult.StartIndex != 0 {
+		t.Fatalf("missing reviews = %+v", missingResult)
 	}
 	if rec := f.do(t, http.MethodGet, "/Items/"+f.movie+"/CriticReviews", nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous reviews status = %d", rec.Code)
@@ -294,11 +297,23 @@ func TestP2_2YearsRoutes(t *testing.T) {
 	if rec := f.do(t, http.MethodGet, "/Years/not-a-year", nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("anonymous invalid year status = %d", rec.Code)
 	}
-	if rec := f.do(t, http.MethodGet, "/Years/1999", f.admin); rec.Code != http.StatusNotFound {
-		t.Fatalf("missing year status = %d", rec.Code)
+	// Official Jellyfin returns 200 for any valid year integer, even when no
+	// items have that year.
+	rec = f.do(t, http.MethodGet, "/Years/1999", f.admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("missing year status = %d, want 200", rec.Code)
 	}
-	if rec := f.do(t, http.MethodGet, "/Years/2023", f.viewer); rec.Code != http.StatusNotFound {
-		t.Fatalf("restricted year status = %d", rec.Code)
+	var missingYear map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &missingYear); err != nil {
+		t.Fatal(err)
+	}
+	if missingYear["Type"] != "Year" || missingYear["Name"] != "1999" {
+		t.Fatalf("missing year DTO = %+v", missingYear)
+	}
+	// Restricted year for a viewer is also 200 (official behavior).
+	rec = f.do(t, http.MethodGet, "/Years/2023", f.viewer)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restricted year status = %d, want 200", rec.Code)
 	}
 	if rec := f.do(t, http.MethodGet, "/Years?userId="+f.admin.ID, f.viewer); rec.Code != http.StatusForbidden {
 		t.Fatalf("cross-user years status = %d", rec.Code)

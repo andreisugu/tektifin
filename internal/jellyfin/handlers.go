@@ -1446,11 +1446,19 @@ func (h *Handler) handleVirtualFolders(w http.ResponseWriter, r *http.Request) {
 		if u != nil && !u.CanAccessLibrary(l.ID) {
 			continue
 		}
+		locations := []string{}
+		if l.Prefix != "" {
+			locations = append(locations, "/"+strings.TrimPrefix(l.Prefix, "/"))
+		}
 		out = append(out, map[string]any{
 			"Name":           l.Name,
-			"Locations":      []string{"/" + l.Prefix},
+			"Locations":      locations,
 			"CollectionType": l.CollectionType,
-			"ItemId":         l.ID,
+			"LibraryOptions": map[string]any{
+				"PathInfos": []map[string]any{},
+			},
+			"ItemId":        l.ID,
+			"RefreshStatus": "Idle",
 		})
 	}
 	writeJSON(w, http.StatusOK, out)

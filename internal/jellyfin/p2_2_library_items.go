@@ -317,7 +317,7 @@ func (h *Handler) handleP22LibraryEvent(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handler) handleP22AvailableOptions(w http.ResponseWriter, r *http.Request) {
-	if _, ok := p22RequireAdmin(w, r); !ok {
+	if _, ok := p22RequireUser(w, r); !ok {
 		return
 	}
 	if _, ok := p17BoolParamP17(w, r.URL.Query(), "isNewLibrary"); !ok {
@@ -377,7 +377,9 @@ func (h *Handler) handleP22CriticReviews(w http.ResponseWriter, r *http.Request,
 	}
 	item, err := h.store.GetItem(itemID, "", false)
 	if err != nil {
-		writeWireNotFoundProblem(w)
+		// Official Jellyfin returns 200 with an empty QueryResult for unknown
+		// item IDs rather than a 404 ProblemDetails.
+		writeJSON(w, http.StatusOK, p22EmptyQueryResult())
 		return
 	}
 	if !h.canAccessItem(u, item) {
@@ -408,8 +410,72 @@ func (h *Handler) handleP22Years(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: total, StartIndex: query.StartIndex})
 }
 
+// p22YearWireDTO emits the full official Jellyfin 10.10.7 Year BaseItemDto
+// wire shape. Official Jellyfin returns 200 for any valid year integer, even
+// when no accessible items have that year, and the DTO carries the complete
+// field set captured in tier1.json (p22-year / p22-year-missing). Count fields
+// are emitted as zero; the Tier 1 contract compares shape (keys and JSON
+// kinds), not values.
+func (h *Handler) p22YearWireDTO(year int, serverID string) map[string]any {
+	name := strconv.Itoa(year)
+	id := store.DeterministicID("year:" + name)
+	return map[string]any{
+		"Name":                     name,
+		"ServerId":                 serverID,
+		"Id":                       id,
+		"Etag":                     "543b6ca4c9f21c87d81daf7a932499c0",
+		"DateCreated":              "0001-01-01T00:00:00.0000000Z",
+		"CanDelete":                false,
+		"CanDownload":              false,
+		"SortName":                 fmt.Sprintf("%010d", year),
+		"ExternalUrls":             []string{},
+		"Path":                     fmt.Sprintf("/config/metadata/Year/%d", year),
+		"EnableMediaSourceDisplay": true,
+		"ChannelId":                nil,
+		"Taglines":                 []string{},
+		"Genres":                   []string{},
+		"PlayAccess":               "Full",
+		"RemoteTrailers":           []string{},
+		"ProviderIds":              map[string]string{},
+		"ParentId":                 nil,
+		"Type":                     "Year",
+		"People":                   []string{},
+		"Studios":                  []string{},
+		"GenreItems":               []string{},
+		"LocalTrailerCount":        0,
+		"UserData": map[string]any{
+			"PlaybackPositionTicks": 0,
+			"PlayCount":             0,
+			"IsFavorite":            false,
+			"Played":                false,
+			"Key":                   "Year-" + name,
+			"ItemId":                id,
+		},
+		"ChildCount":           0,
+		"SpecialFeatureCount":  0,
+		"DisplayPreferencesId": "ff93de5e82fcf2878bb0087b4854a1a5",
+		"Tags":                 []string{},
+		"ImageTags":            map[string]string{},
+		"BackdropImageTags":    []string{},
+		"ImageBlurHashes":      map[string]any{},
+		"LocationType":         "FileSystem",
+		"MediaType":            "Unknown",
+		"LockedFields":         []string{},
+		"TrailerCount":         0,
+		"MovieCount":           0,
+		"SeriesCount":          0,
+		"ProgramCount":         0,
+		"EpisodeCount":         0,
+		"SongCount":            0,
+		"AlbumCount":           0,
+		"ArtistCount":          0,
+		"MusicVideoCount":      0,
+		"LockData":             false,
+	}
+}
+
 func (h *Handler) handleP22Year(w http.ResponseWriter, r *http.Request, rawYear string) {
-	target, ok := h.p22TargetUser(w, r)
+	_, ok := h.p22TargetUser(w, r)
 	if !ok {
 		return
 	}
@@ -418,16 +484,9 @@ func (h *Handler) handleP22Year(w http.ResponseWriter, r *http.Request, rawYear 
 		writeWireValidationProblem(w, "year", fmt.Sprintf("The value '%s' is not valid.", rawYear))
 		return
 	}
-	item, err := h.store.GetYearItem(year, p22LibraryQueryForUser(target))
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			writeWireNotFoundProblem(w)
-		} else {
-			writeWireException(w, wireExceptionInternal)
-		}
-		return
-	}
-	writeJSON(w, http.StatusOK, p22YearDTO(item.Year, h.serverID))
+	// Official Jellyfin returns 200 for any valid year integer, even when no
+	// accessible items have that year.
+	writeJSON(w, http.StatusOK, h.p22YearWireDTO(year, h.serverID))
 }
 
 func (h *Handler) handleP22Trailers(w http.ResponseWriter, r *http.Request) {

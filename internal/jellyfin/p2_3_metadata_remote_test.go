@@ -109,8 +109,12 @@ func TestP2_3MetadataEditorContentTypeAndSchema(t *testing.T) {
 	if len(info.ParentalRatingOptions) != len(localizationParentalRatings) || len(info.Countries) != len(localizationCountries) || len(info.Cultures) != len(localizationCultures) {
 		t.Fatalf("localization catalogs were not reused: %+v", info)
 	}
-	if info.ContentTypeOptions == nil || info.ExternalIdInfos == nil || info.ContentType != "movies" {
-		t.Fatalf("metadata editor shape/content type = %+v", info)
+	if info.ContentTypeOptions == nil || info.ExternalIdInfos == nil {
+		t.Fatalf("metadata editor shape = %+v", info)
+	}
+	// Official Jellyfin omits ContentType when no per-item override is set.
+	if info.ContentType != "" {
+		t.Fatalf("metadata editor ContentType = %q, want empty (omitted)", info.ContentType)
 	}
 
 	rec = p23MustRoute(t, env, http.MethodPost, "/Items/"+env.itemID+"/ContentType?value=tvshows", nil, env.admin)
@@ -132,6 +136,15 @@ func TestP2_3MetadataEditorContentTypeAndSchema(t *testing.T) {
 	}
 	if got, _ := env.st.GetItemContentType(env.itemID); got != "movies" {
 		t.Fatalf("contentType override = %q", got)
+	}
+
+	// Official Jellyfin accepts an empty value to clear the override (204).
+	rec = p23MustRoute(t, env, http.MethodPost, "/Items/"+env.itemID+"/ContentType", nil, env.admin)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("contentType clear = %d, want 204", rec.Code)
+	}
+	if got, _ := env.st.GetItemContentType(env.itemID); got != "" {
+		t.Fatalf("contentType after clear = %q, want empty", got)
 	}
 
 	if rec := p23MustRoute(t, env, http.MethodGet, "/Items/missing/MetadataEditor", nil, env.admin); rec.Code != http.StatusNotFound {
@@ -192,8 +205,10 @@ func TestP2_3RemoteImageProvidersAndEmptyResult(t *testing.T) {
 	if rec := p23MustRoute(t, env, http.MethodGet, "/Items/missing/RemoteImages", nil, env.admin); rec.Code != http.StatusNotFound {
 		t.Fatalf("missing remote images item = %d", rec.Code)
 	}
-	if rec := p23MustRoute(t, env, http.MethodGet, "/Items/"+env.itemID+"/RemoteImages/Providers", nil, env.viewer); rec.Code != http.StatusForbidden {
-		t.Fatalf("viewer providers = %d", rec.Code)
+	// Official Jellyfin allows any authenticated user to read RemoteImages/Providers.
+	rec = p23MustRoute(t, env, http.MethodGet, "/Items/"+env.itemID+"/RemoteImages/Providers", nil, env.viewer)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("viewer providers = %d, want 200", rec.Code)
 	}
 }
 

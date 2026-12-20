@@ -344,8 +344,20 @@ func TestP2_5BitrateTestSizesAndValidation(t *testing.T) {
 		t.Fatalf("one-byte bitrate = %d, %d bytes", rec.Code, rec.Body.Len())
 	}
 	for _, size := range []string{"0", "-1", "100000001", "not-a-number"} {
-		if rec = p25Do(t, h, http.MethodGet, "/Playback/BitrateTest?size="+size, p25Viewer(), nil); rec.Code != http.StatusBadRequest {
+		rec = p25Do(t, h, http.MethodGet, "/Playback/BitrateTest?size="+size, p25Viewer(), nil)
+		if rec.Code != http.StatusBadRequest {
 			t.Errorf("size %q status = %d, want 400", size, rec.Code)
+		}
+		// Official Jellyfin returns a JSON validation ProblemDetails.
+		ct := strings.ToLower(strings.TrimSpace(strings.Split(rec.Header().Get("Content-Type"), ";")[0]))
+		if ct != "application/json" {
+			t.Errorf("size %q content-type = %q, want application/json", size, ct)
+		}
+		var problem map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+			t.Errorf("size %q: body is not JSON: %v", size, err)
+		} else if problem["status"] != float64(400) {
+			t.Errorf("size %q: problem status = %v, want 400", size, problem["status"])
 		}
 	}
 	if rec = p25Do(t, h, http.MethodGet, "/Playback/BitrateTest", nil, nil); rec.Code != http.StatusUnauthorized {

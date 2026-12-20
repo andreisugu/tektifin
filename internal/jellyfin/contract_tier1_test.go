@@ -807,6 +807,19 @@ func tier1ExecuteStep(
 			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture %s: %v", variable, err)
 		}
 		variables[variable] = fmt.Sprint(value)
+		// Mirror scripts/jellyfin-harness.py execute_fixture_request: when the
+		// P2-1 movies path is captured, derive the disposable P2Extra sibling
+		// path variables used by later p21 steps.
+		if variable == "p21_movies_path" {
+			parent := filepath.Dir(fmt.Sprint(value))
+			if parent == "" || parent == "." {
+				variables["p21_extra_one"] = "P2Extra"
+				variables["p21_extra_two"] = "P2ExtraTwo"
+			} else {
+				variables["p21_extra_one"] = strings.TrimRight(parent, "/") + "/P2Extra"
+				variables["p21_extra_two"] = strings.TrimRight(parent, "/") + "/P2ExtraTwo"
+			}
+		}
 	}
 	for variable, itemName := range step.CaptureItems {
 		var items []any

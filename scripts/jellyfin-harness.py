@@ -270,9 +270,10 @@ def generate_media_fixture(media_root: Path) -> None:
 """
     (movie_dir / "movie.nfo").write_text(nfo)
     (movie_dir / f"{MEDIA_TITLE} ({MEDIA_YEAR}).nfo").write_text(nfo)
-    # Empty sibling paths used only by the P2-1 disposable-library scenario.
+    # Empty sibling paths at media_root (not nested inside Movies, which Jellyfin
+    # forbids) used only by the P2-1 disposable-library scenario.
     for directory in ("P2Extra", "P2ExtraTwo"):
-        (media_root / MEDIA_LIBRARY / directory).mkdir(parents=True, exist_ok=True)
+        (media_root / directory).mkdir(parents=True, exist_ok=True)
     generate_tv_fixture(media_root)
 
 
@@ -673,6 +674,14 @@ def execute_fixture_request(
         if not isinstance(value, (str, int, float)):
             raise HarnessError(f"step {step['id']} capture {capture_path!r} is not scalar: {type(value).__name__}")
         variables[variable] = str(value)
+        if variable == "p21_movies_path":
+            parent = str(Path(str(value)).parent)
+            if parent in ("", "."):
+                variables["p21_extra_one"] = "P2Extra"
+                variables["p21_extra_two"] = "P2ExtraTwo"
+            else:
+                variables["p21_extra_one"] = parent.rstrip("/") + "/P2Extra"
+                variables["p21_extra_two"] = parent.rstrip("/") + "/P2ExtraTwo"
     for variable, item_name in step.get("captureItems", {}).items():
         if isinstance(parsed, list):
             items = parsed
@@ -685,7 +694,7 @@ def execute_fixture_request(
         if not isinstance(identifier, (str, int, float)) and len(matches) == 1:
             identifier = matches[0].get("ItemId")
         if len(matches) != 1 or not isinstance(identifier, (str, int, float)):
-            raise HarnessError(f"step {step['id']} expected one item named {item_name!r} for {variable}")
+            raise HarnessError(f"step {step['id']} expected one item named {item_name!r} for {variable} (status={status}, matches={len(matches)}, body={response_body[:400]!r})")
         variables[variable] = str(identifier)
     return status, resp_headers, response_body, parsed
 
@@ -1381,8 +1390,8 @@ def p21_scenario() -> dict[str, Any]:
             "p21-add-library",
             "POST /Library/VirtualFolders creates a disposable library",
             "POST",
-            "/Library/VirtualFolders?name=P2Harness&collectionType=movies&paths={{p21_movies_path}}/P2Extra&refreshLibrary=false",
-            body=p2_json_body({"LibraryOptions": {"PathInfos": [{"Path": "{{p21_movies_path}}/P2Extra"}]}}),
+            "/Library/VirtualFolders?name=P2Harness&collectionType=movies&paths={{p21_extra_one}}&refreshLibrary=true",
+            body=p2_json_body({"LibraryOptions": {"PathInfos": [{"Path": "{{p21_extra_one}}"}]}}),
             shapeDepth=1,
         ),
         p1_step(
@@ -1398,7 +1407,7 @@ def p21_scenario() -> dict[str, Any]:
             "POST /Library/VirtualFolders/LibraryOptions updates the disposable library",
             "POST",
             "/Library/VirtualFolders/LibraryOptions",
-            body=p2_json_body({"Id": "{{p21_library_id}}", "LibraryOptions": {"PathInfos": [{"Path": "{{p21_movies_path}}/P2Extra"}]}}),
+            body=p2_json_body({"Id": "{{p21_library_id}}", "LibraryOptions": {"PathInfos": [{"Path": "{{p21_extra_one}}"}]}}),
             shapeDepth=1,
         ),
         p1_step(
@@ -1413,7 +1422,7 @@ def p21_scenario() -> dict[str, Any]:
             "POST /Library/VirtualFolders/Paths adds a second existing path",
             "POST",
             "/Library/VirtualFolders/Paths?refreshLibrary=false",
-            body=p2_json_body({"Name": "P2HarnessRenamed", "PathInfo": {"Path": "{{p21_movies_path}}/P2ExtraTwo"}}),
+            body=p2_json_body({"Name": "P2HarnessRenamed", "PathInfo": {"Path": "{{p21_extra_two}}"}}),
             shapeDepth=1,
         ),
         p1_step(
@@ -1421,21 +1430,21 @@ def p21_scenario() -> dict[str, Any]:
             "POST /Library/VirtualFolders/Paths/Update updates the media path",
             "POST",
             "/Library/VirtualFolders/Paths/Update",
-            body=p2_json_body({"Name": "P2HarnessRenamed", "PathInfo": {"Path": "{{p21_movies_path}}/P2ExtraTwo"}}),
+            body=p2_json_body({"Name": "P2HarnessRenamed", "PathInfo": {"Path": "{{p21_extra_two}}"}}),
             shapeDepth=1,
         ),
         p1_step(
             "p21-remove-first-path",
             "DELETE /Library/VirtualFolders/Paths removes the first path",
             "DELETE",
-            "/Library/VirtualFolders/Paths?name=P2HarnessRenamed&path={{p21_movies_path}}/P2Extra&refreshLibrary=false",
+            "/Library/VirtualFolders/Paths?name=P2HarnessRenamed&path={{p21_extra_one}}&refreshLibrary=false",
             shapeDepth=1,
         ),
         p1_step(
             "p21-remove-second-path",
             "DELETE /Library/VirtualFolders/Paths removes the second path",
             "DELETE",
-            "/Library/VirtualFolders/Paths?name=P2HarnessRenamed&path={{p21_movies_path}}/P2ExtraTwo&refreshLibrary=false",
+            "/Library/VirtualFolders/Paths?name=P2HarnessRenamed&path={{p21_extra_two}}&refreshLibrary=false",
             shapeDepth=1,
         ),
         p1_step(

@@ -1,2910 +1,2910 @@
 {
- "spec": {
-  "version": "10.10.7",
-  "sha256": "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
- },
- "statuses": [
-  "implemented",
-  "partial",
-  "stub",
-  "missing"
- ],
- "operations": [
-  {
-   "method": "GET",
-   "path": "/Albums/{itemId}/InstantMix",
-   "operationId": "GetInstantMixFromAlbum",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Albums/{itemId}/Similar",
-   "operationId": "GetSimilarAlbums",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Artists",
-   "operationId": "GetArtists",
-   "tag": "Artists",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Artists/AlbumArtists",
-   "operationId": "GetAlbumArtists",
-   "tag": "Artists",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Artists/InstantMix",
-   "operationId": "GetInstantMixFromArtists2",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Artists/{itemId}/InstantMix",
-   "operationId": "GetInstantMixFromArtists",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Artists/{itemId}/Similar",
-   "operationId": "GetSimilarArtists",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Artists/{name}",
-   "operationId": "GetArtistByName",
-   "tag": "Artists",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Artists/{name}/Images/{imageType}/{imageIndex}",
-   "operationId": "GetArtistImage",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/Lyrics",
-   "operationId": "GetLyrics",
-   "tag": "Lyrics",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Audio/{itemId}/Lyrics",
-   "operationId": "UploadLyrics",
-   "tag": "Lyrics",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Audio/{itemId}/Lyrics",
-   "operationId": "DeleteLyrics",
-   "tag": "Lyrics",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/RemoteSearch/Lyrics",
-   "operationId": "SearchRemoteLyrics",
-   "tag": "Lyrics",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Audio/{itemId}/RemoteSearch/Lyrics/{lyricId}",
-   "operationId": "DownloadRemoteLyrics",
-   "tag": "Lyrics",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/hls/{segmentId}/stream.aac",
-   "operationId": "GetHlsAudioSegmentLegacyAac",
-   "tag": "HlsSegment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/hls/{segmentId}/stream.mp3",
-   "operationId": "GetHlsAudioSegmentLegacyMp3",
-   "tag": "HlsSegment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/hls1/{playlistId}/{segmentId}.{container}",
-   "operationId": "GetHlsAudioSegment",
-   "tag": "DynamicHls",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/main.m3u8",
-   "operationId": "GetVariantHlsAudioPlaylist",
-   "tag": "DynamicHls",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/master.m3u8",
-   "operationId": "GetMasterHlsAudioPlaylist",
-   "tag": "DynamicHls",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/stream",
-   "operationId": "GetAudioStream",
-   "tag": "Audio",
-   "status": "implemented",
-   "note": "direct-play only; honors mediaSourceId; ignores transcoding query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/stream.{container}",
-   "operationId": "GetAudioStreamByContainer",
-   "tag": "Audio",
-   "status": "implemented",
-   "note": "direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Audio/{itemId}/universal",
-   "operationId": "GetUniversalAudioStream",
-   "tag": "UniversalAudio",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Auth/Keys",
-   "operationId": "GetKeys",
-   "tag": "ApiKey",
-   "status": "implemented",
-   "note": "admin-only list with stable positive SQLite rowid and joined user/app metadata; raw AccessToken is never listed (official raw-token/Id=0 divergence is allowlisted)"
-  },
-  {
-   "method": "POST",
-   "path": "/Auth/Keys",
-   "operationId": "CreateKey",
-   "tag": "ApiKey",
-   "status": "implemented",
-   "note": "admin-only bounded app/label validation; creates a session-backed API key and returns the raw secret once with stable rowid (official 204-empty divergence is allowlisted)"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Auth/Keys/{key}",
-   "operationId": "RevokeKey",
-   "tag": "ApiKey",
-   "status": "implemented",
-   "note": "admin-only revoke by published stable positive rowid with TokenID/raw-token fallback; 204; official numeric-0 no-op/raw-token semantics divergence is allowlisted"
-  },
-  {
-   "method": "GET",
-   "path": "/Auth/PasswordResetProviders",
-   "operationId": "GetPasswordResetProviders",
-   "tag": "Session",
-   "status": "implemented",
-   "note": "returns Default Password Reset Provider with the official provider ID; no outbound calls"
-  },
-  {
-   "method": "GET",
-   "path": "/Auth/Providers",
-   "operationId": "GetAuthProviders",
-   "tag": "Session",
-   "status": "implemented",
-   "note": "returns the configured default authentication provider NameIdPair (Default and official provider ID); no outbound calls"
-  },
-  {
-   "method": "GET",
-   "path": "/Branding/Configuration",
-   "operationId": "GetBrandingOptions",
-   "tag": "Branding",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Branding/Css",
-   "operationId": "GetBrandingCss",
-   "tag": "Branding",
-   "status": "stub",
-   "note": "always 200 empty text/css body"
-  },
-  {
-   "method": "GET",
-   "path": "/Branding/Css.css",
-   "operationId": "GetBrandingCss_2",
-   "tag": "Branding",
-   "status": "stub",
-   "note": "always 200 empty text/css body"
-  },
-  {
-   "method": "GET",
-   "path": "/Branding/Splashscreen",
-   "operationId": "GetSplashscreen",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Branding/Splashscreen",
-   "operationId": "UploadCustomSplashscreen",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Branding/Splashscreen",
-   "operationId": "DeleteCustomSplashscreen",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Channels",
-   "operationId": "GetChannels",
-   "tag": "Channels",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Channels/Features",
-   "operationId": "GetAllChannelFeatures",
-   "tag": "Channels",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Channels/Items/Latest",
-   "operationId": "GetLatestChannelItems",
-   "tag": "Channels",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Channels/{channelId}/Features",
-   "operationId": "GetChannelFeatures",
-   "tag": "Channels",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Channels/{channelId}/Items",
-   "operationId": "GetChannelItems",
-   "tag": "Channels",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/ClientLog/Document",
-   "operationId": "LogFile",
-   "tag": "ClientLog",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Collections",
-   "operationId": "CreateCollection",
-   "tag": "Collection",
-   "status": "implemented",
-   "note": "official query Name/Ids/parentId/isLocked with admin/EnableCollectionManagement ACL; lenient JSON fallback; persists isLocked; parentId validated while collections still live under Collections; missing Name or malformed ids 500 text/plain, Guid.Empty/unknown item 400 text/plain; returns {Id}"
-  },
-  {
-   "method": "POST",
-   "path": "/Collections/{collectionId}/Items",
-   "operationId": "AddToCollection",
-   "tag": "Collection",
-   "status": "implemented",
-   "note": "ids query with admin/EnableCollectionManagement ACL; missing ids is 204 no-op on existing collection; unknown collection, Guid.Empty or unknown item 400 text/plain; unparseable ids ignored"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Collections/{collectionId}/Items",
-   "operationId": "RemoveFromCollection",
-   "tag": "Collection",
-   "status": "implemented",
-   "note": "ids query with admin/EnableCollectionManagement ACL; missing ids or unknown non-empty item 204 no-op; Guid.Empty 400 text/plain; unknown collection 400 text/plain; unparseable ids ignored"
-  },
-  {
-   "method": "GET",
-   "path": "/Devices",
-   "operationId": "GetDevices",
-   "tag": "Devices",
-   "status": "implemented",
-   "note": "admin-only; ignores admin userId like official; groups sessions by (user,device), includes custom names/capabilities and never exposes AccessToken; non-admin 403 empty"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Devices",
-   "operationId": "DeleteDevice",
-   "tag": "Devices",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Devices/Info",
-   "operationId": "GetDeviceInfo",
-   "tag": "Devices",
-   "status": "implemented",
-   "note": "admin-only lookup by device ID with user/device aggregation, custom name and capabilities; unknown ID 404; AccessToken never exposed"
-  },
-  {
-   "method": "GET",
-   "path": "/Devices/Options",
-   "operationId": "GetDeviceOptions",
-   "tag": "Devices",
-   "status": "implemented",
-   "note": "admin-only per-device options; missing row returns official ProblemDetails 404; returns numeric Id/DeviceId/CustomName"
-  },
-  {
-   "method": "POST",
-   "path": "/Devices/Options",
-   "operationId": "UpdateDeviceOptions",
-   "tag": "Devices",
-   "status": "implemented",
-   "note": "admin-only bounded 16 KiB CustomName persistence for an existing device; 204; unknown device 404"
-  },
-  {
-   "method": "GET",
-   "path": "/DisplayPreferences/{displayPreferencesId}",
-   "operationId": "GetDisplayPreferences",
-   "tag": "DisplayPreferences",
-   "status": "implemented",
-   "note": "default map omits ViewType/IndexBy/ScrollDirection/ShowBackdrop/ShowSidebar; saved prefs echoed raw"
-  },
-  {
-   "method": "POST",
-   "path": "/DisplayPreferences/{displayPreferencesId}",
-   "operationId": "UpdateDisplayPreferences",
-   "tag": "DisplayPreferences",
-   "status": "implemented",
-   "note": "stores raw JSON keyed by client query"
-  },
-  {
-   "method": "GET",
-   "path": "/Environment/DefaultDirectoryBrowser",
-   "operationId": "GetDefaultDirectoryBrowser",
-   "tag": "Environment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Environment/DirectoryContents",
-   "operationId": "GetDirectoryContents",
-   "tag": "Environment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Environment/Drives",
-   "operationId": "GetDrives",
-   "tag": "Environment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Environment/NetworkShares",
-   "operationId": "GetNetworkShares",
-   "tag": "Environment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Environment/ParentPath",
-   "operationId": "GetParentPath",
-   "tag": "Environment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Environment/ValidatePath",
-   "operationId": "ValidatePath",
-   "tag": "Environment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/FallbackFont/Fonts",
-   "operationId": "GetFallbackFontList",
-   "tag": "Subtitle",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/FallbackFont/Fonts/{name}",
-   "operationId": "GetFallbackFont",
-   "tag": "Subtitle",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Genres",
-   "operationId": "GetGenres",
-   "tag": "Genres",
-   "status": "implemented",
-   "note": "QueryResult of synthetic Genre DTOs with effective-user library/parental scope and self/admin userId ACL (unknown 404, Guid.Empty 400); supports startIndex/limit/searchTerm/parentId/name filters/sortOrder/enableTotalRecordCount; sortBy is name-only, fields/item-type/favorite/image flags ignored; facet page cap 500"
-  },
-  {
-   "method": "GET",
-   "path": "/Genres/{genreName}",
-   "operationId": "GetGenre",
-   "tag": "Genres",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Genres/{name}/Images/{imageType}",
-   "operationId": "GetGenreImage",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Genres/{name}/Images/{imageType}/{imageIndex}",
-   "operationId": "GetGenreImageByIndex",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/GetUtcTime",
-   "operationId": "GetUtcTime",
-   "tag": "TimeSync",
-   "status": "implemented",
-   "note": "returns RequestReceptionTime/ResponseTransmissionTime as ISO-8601 UTC timestamps; no timer or goroutine"
-  },
-  {
-   "method": "GET",
-   "path": "/Items",
-   "operationId": "GetItems",
-   "tag": "Items",
-   "status": "implemented",
-   "note": "accepts 32 of 86 query params; skips COUNT when EnableTotalRecordCount=false"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Items",
-   "operationId": "DeleteItems",
-   "tag": "Library",
-   "status": "missing",
-   "note": "GET query branch ignores method; DELETE returns item list"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/Counts",
-   "operationId": "GetItemCounts",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "ignores userId and isFavorite queries; Artist/Song/Album/MusicVideo/Trailer/Book/Program counts hard-coded 0"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/Filters",
-   "operationId": "GetQueryFiltersLegacy",
-   "tag": "Filter",
-   "status": "implemented",
-   "note": "QueryFiltersLegacy shape; reads only parentId (ignores userId/includeItemTypes/mediaTypes)"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/Filters2",
-   "operationId": "GetQueryFilters",
-   "tag": "Filter",
-   "status": "implemented",
-   "note": "QueryFilters Genres NameGuidPair[]/Tags string[] with user/library/parentId/includeItemTypes scoping and indexed facet SQL; boolean params without local semantics ignored; official NFO Tags=[] versus local [fixture] divergence is allowlisted"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/Latest",
-   "operationId": "GetLatestMedia",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": "bare array; startIndex is parsed but ignored; zero limit returns empty while negative/oversized values use the existing default 16; strict Int32/booleans; self/admin path/query userId target ACL with target UserData and library scope; DTO omissions and real store-error mapping; official deep >100 and unknown-user shapes PROBE-NEEDED"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/Apply/{itemId}",
-   "operationId": "ApplySearchCriteria",
-   "tag": "ItemLookup",
-   "status": "implemented",
-   "note": "accepts Name/ProductionYear/Overview/ImageUrl/ProviderIds; background refresh; 204"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/Book",
-   "operationId": "GetBookRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/BoxSet",
-   "operationId": "GetBoxSetRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/Movie",
-   "operationId": "GetMovieRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "implemented",
-   "note": "returns 6-field RemoteSearchCandidate not 12-field RemoteSearchResult; reads SearchInfo.Name/Year and ItemId"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/MusicAlbum",
-   "operationId": "GetMusicAlbumRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/MusicArtist",
-   "operationId": "GetMusicArtistRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/MusicVideo",
-   "operationId": "GetMusicVideoRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/Person",
-   "operationId": "GetPersonRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/Series",
-   "operationId": "GetSeriesRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "implemented",
-   "note": "returns 6-field RemoteSearchCandidate not 12-field RemoteSearchResult; reads SearchInfo.Name/Year and ItemId"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/RemoteSearch/Trailer",
-   "operationId": "GetTrailerRemoteSearchResults",
-   "tag": "ItemLookup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/Root",
-   "operationId": "GetRootFolder",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/Suggestions",
-   "operationId": "GetSuggestions",
-   "tag": "Suggestions",
-   "status": "implemented",
-   "note": "reads limit/type subset of 6 query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}",
-   "operationId": "GetItem",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": "detail mapping; BaseItemDto covers 55/153 official fields"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}",
-   "operationId": "UpdateItem",
-   "tag": "ItemUpdate",
-   "status": "implemented",
-   "note": "strict bounded metadata subset (Name/OriginalTitle/SortName/Overview/Taglines/ProductionYear/CommunityRating/OfficialRating/Genres/Tags/ProviderIds); empty/malformed/null/wrong types 400 ProblemDetails; {} returns safe 400 text without official subsequent-GET corruption; valid update 204"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Items/{itemId}",
-   "operationId": "DeleteItem",
-   "tag": "Library",
-   "status": "partial",
-   "note": "playlist/collection delete only; media items return 403"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Ancestors",
-   "operationId": "GetAncestors",
-   "tag": "Library",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/ContentType",
-   "operationId": "UpdateItemContentType",
-   "tag": "ItemUpdate",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/CriticReviews",
-   "operationId": "GetCriticReviews",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Download",
-   "operationId": "GetDownload",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "shared attachment download; redirect mode 302 unless attachment=1"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/ExternalIdInfos",
-   "operationId": "GetExternalIdInfos",
-   "tag": "ItemLookup",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/File",
-   "operationId": "GetFile",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "shared attachment download; redirect mode 302 unless attachment=1"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Images",
-   "operationId": "GetItemImageInfos",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "ImageInfoDto omits Height/Width"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Images/{imageType}",
-   "operationId": "GetItemImage",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "serves original bytes; ignores imageIndex and resize/format/quality query params"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/Images/{imageType}",
-   "operationId": "SetItemImage",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "admin upload; ignores imageIndex query"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Items/{itemId}/Images/{imageType}",
-   "operationId": "DeleteItemImage",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "admin delete; drops whole image type; ignores imageIndex query"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
-   "operationId": "GetItemImageByIndex",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "serves indexed original bytes with ETag/304/Range and detected JPEG/PNG type; Primary/Logo/Thumb use one slot and Backdrop is indexed; missing images use official JSON string/ProblemDetails shapes"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
-   "operationId": "SetItemImageByIndex",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "admin raw/base64 upload capped at 4 MiB with bounded decode and disk metadata; Primary/Logo/Thumb nonzero maps to index 0 like official; Backdrop indexes preserved; legacy index 0 synchronized"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
-   "operationId": "DeleteItemImageByIndex",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "admin delete with official single-slot nonzero no-op and transactional Backdrop compaction; index 0 clears the legacy slot/files; 204"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}/Index",
-   "operationId": "UpdateItemImageIndex",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "admin Backdrop reorder with contiguous-index validation, transactional row shift and content-addressed files; Primary/Logo/Thumb reorder returns official 400 text; 204 on success"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}/{tag}/{format}/{maxWidth}/{maxHeight}/{percentPlayed}/{unplayedCount}",
-   "operationId": "GetItemImage2",
-   "tag": "Image",
-   "status": "partial",
-   "note": "returns original bytes; ignores imageIndex/tag/format/resize/percent"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/InstantMix",
-   "operationId": "GetInstantMixFromItem",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Intros",
-   "operationId": "GetIntros",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": "returns local Item.Segments of type Intro as virtual BaseItemDto entries and an empty QueryResult when none; separate intro media files are not synthesized and non-empty official wire shape remains unprobed"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/LocalTrailers",
-   "operationId": "GetLocalTrailers",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": "bare BaseItemDto[]; Trailer rows only; limit 50"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/MetadataEditor",
-   "operationId": "GetMetadataEditorInfo",
-   "tag": "ItemUpdate",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/PlaybackInfo",
-   "operationId": "GetPlaybackInfo",
-   "tag": "MediaInfo",
-   "status": "implemented",
-   "note": "optional ErrorCode; self/admin query userId target with target library/parental ACL; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex query overrides"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/PlaybackInfo",
-   "operationId": "GetPostedPlaybackInfo",
-   "tag": "MediaInfo",
-   "status": "implemented",
-   "note": "strict bounded PlaybackInfoDto decoding; empty/null 200, malformed/trailing/wrong types 400; body UserId ignored while query userId uses self/admin target ACL; honors source overrides and optional ErrorCode"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/Refresh",
-   "operationId": "RefreshItem",
-   "tag": "ItemRefresh",
-   "status": "implemented",
-   "note": "admin-only; background forced metadata+image refresh; ignores refresh mode query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/RemoteImages",
-   "operationId": "GetRemoteImages",
-   "tag": "RemoteImage",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/RemoteImages/Download",
-   "operationId": "DownloadRemoteImage",
-   "tag": "RemoteImage",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/RemoteImages/Providers",
-   "operationId": "GetRemoteImageProviders",
-   "tag": "RemoteImage",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/RemoteSearch/Subtitles/{language}",
-   "operationId": "SearchRemoteSubtitles",
-   "tag": "Subtitle",
-   "status": "implemented",
-   "note": "returns 6/16 RemoteSubtitleInfo fields"
-  },
-  {
-   "method": "POST",
-   "path": "/Items/{itemId}/RemoteSearch/Subtitles/{subtitleId}",
-   "operationId": "DownloadRemoteSubtitles",
-   "tag": "Subtitle",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/Similar",
-   "operationId": "GetSimilarItems",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "reads limit only of 4 query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/SpecialFeatures",
-   "operationId": "GetSpecialFeatures",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": "bare BaseItemDto[]; Extra rows only; limit 100"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/ThemeMedia",
-   "operationId": "GetThemeMedia",
-   "tag": "Library",
-   "status": "partial",
-   "note": "only ThemeSong rows queried; ThemeVideosResult/SoundtrackSongsResult empty; missing OwnerId; ignores userId/inherit/sort params"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/ThemeSongs",
-   "operationId": "GetThemeSongs",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "QueryResult lacks ThemeMediaResult.OwnerId; ignores userId/inheritFromParent/sortBy/sortOrder"
-  },
-  {
-   "method": "GET",
-   "path": "/Items/{itemId}/ThemeVideos",
-   "operationId": "GetThemeVideos",
-   "tag": "Library",
-   "status": "stub",
-   "note": "always empty QueryResult; no theme-video query"
-  },
-  {
-   "method": "GET",
-   "path": "/Libraries/AvailableOptions",
-   "operationId": "GetLibraryOptionsInfo",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/Media/Updated",
-   "operationId": "PostUpdatedMedia",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "admin-only; reads Updates[].Path, ignores UpdateType; targeted scan or full-scan fallback; 204"
-  },
-  {
-   "method": "GET",
-   "path": "/Library/MediaFolders",
-   "operationId": "GetMediaFolders",
-   "tag": "Library",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/Movies/Added",
-   "operationId": "PostAddedMovies",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/Movies/Updated",
-   "operationId": "PostUpdatedMovies",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Library/PhysicalPaths",
-   "operationId": "GetPhysicalPaths",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/Refresh",
-   "operationId": "RefreshLibrary",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "admin+scanner guard for trigger; always 204"
-  },
-  {
-   "method": "POST",
-   "path": "/Library/Series/Added",
-   "operationId": "PostAddedSeries",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/Series/Updated",
-   "operationId": "PostUpdatedSeries",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Library/VirtualFolders",
-   "operationId": "GetVirtualFolders",
-   "tag": "LibraryStructure",
-   "status": "implemented",
-   "note": "VirtualFolderInfo maps 4/8 fields (missing LibraryOptions/PrimaryImageItemId/RefreshProgress/RefreshStatus)"
-  },
-  {
-   "method": "POST",
-   "path": "/Library/VirtualFolders",
-   "operationId": "AddVirtualFolder",
-   "tag": "LibraryStructure",
-   "status": "missing",
-   "note": "GET branch ignores method; returns folder list, does not add"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Library/VirtualFolders",
-   "operationId": "RemoveVirtualFolder",
-   "tag": "LibraryStructure",
-   "status": "missing",
-   "note": "GET branch ignores method; returns folder list, does not remove"
-  },
-  {
-   "method": "POST",
-   "path": "/Library/VirtualFolders/LibraryOptions",
-   "operationId": "UpdateLibraryOptions",
-   "tag": "LibraryStructure",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/VirtualFolders/Name",
-   "operationId": "RenameVirtualFolder",
-   "tag": "LibraryStructure",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/VirtualFolders/Paths",
-   "operationId": "AddMediaPath",
-   "tag": "LibraryStructure",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Library/VirtualFolders/Paths",
-   "operationId": "RemoveMediaPath",
-   "tag": "LibraryStructure",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Library/VirtualFolders/Paths/Update",
-   "operationId": "UpdateMediaPath",
-   "tag": "LibraryStructure",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveStreams/Close",
-   "operationId": "CloseLiveStream",
-   "tag": "MediaInfo",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveStreams/Open",
-   "operationId": "OpenLiveStream",
-   "tag": "MediaInfo",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/ChannelMappingOptions",
-   "operationId": "GetChannelMappingOptions",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/ChannelMappings",
-   "operationId": "SetChannelMapping",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Channels",
-   "operationId": "GetLiveTvChannels",
-   "tag": "LiveTv",
-   "status": "stub",
-   "note": "always empty QueryResult"
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Channels/{channelId}",
-   "operationId": "GetChannel",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/GuideInfo",
-   "operationId": "GetGuideInfo",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Info",
-   "operationId": "GetLiveTvInfo",
-   "tag": "LiveTv",
-   "status": "stub",
-   "note": "always IsEnabled=false"
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/ListingProviders",
-   "operationId": "AddListingProvider",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/LiveTv/ListingProviders",
-   "operationId": "DeleteListingProvider",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/ListingProviders/Default",
-   "operationId": "GetDefaultListingProvider",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/ListingProviders/Lineups",
-   "operationId": "GetLineups",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/ListingProviders/SchedulesDirect/Countries",
-   "operationId": "GetSchedulesDirectCountries",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/LiveRecordings/{recordingId}/stream",
-   "operationId": "GetLiveRecordingFile",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/LiveStreamFiles/{streamId}/stream.{container}",
-   "operationId": "GetLiveStreamFile",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Programs",
-   "operationId": "GetLiveTvPrograms",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/Programs",
-   "operationId": "GetPrograms",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Programs/Recommended",
-   "operationId": "GetRecommendedPrograms",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Programs/{programId}",
-   "operationId": "GetProgram",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Recordings",
-   "operationId": "GetRecordings",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Recordings/Folders",
-   "operationId": "GetRecordingFolders",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Recordings/Groups",
-   "operationId": "GetRecordingGroups",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Recordings/Groups/{groupId}",
-   "operationId": "GetRecordingGroup",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Recordings/Series",
-   "operationId": "GetRecordingsSeries",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Recordings/{recordingId}",
-   "operationId": "GetRecording",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/LiveTv/Recordings/{recordingId}",
-   "operationId": "DeleteRecording",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/SeriesTimers",
-   "operationId": "GetSeriesTimers",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/SeriesTimers",
-   "operationId": "CreateSeriesTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/SeriesTimers/{timerId}",
-   "operationId": "GetSeriesTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/SeriesTimers/{timerId}",
-   "operationId": "UpdateSeriesTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/LiveTv/SeriesTimers/{timerId}",
-   "operationId": "CancelSeriesTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Timers",
-   "operationId": "GetTimers",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/Timers",
-   "operationId": "CreateTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Timers/Defaults",
-   "operationId": "GetDefaultTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Timers/{timerId}",
-   "operationId": "GetTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/Timers/{timerId}",
-   "operationId": "UpdateTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/LiveTv/Timers/{timerId}",
-   "operationId": "CancelTimer",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/TunerHosts",
-   "operationId": "AddTunerHost",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/LiveTv/TunerHosts",
-   "operationId": "DeleteTunerHost",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/TunerHosts/Types",
-   "operationId": "GetTunerHostTypes",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Tuners/Discover",
-   "operationId": "DiscoverTuners",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/LiveTv/Tuners/Discvover",
-   "operationId": "DiscvoverTuners",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/LiveTv/Tuners/{tunerId}/Reset",
-   "operationId": "ResetTuner",
-   "tag": "LiveTv",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Localization/Countries",
-   "operationId": "GetCountries",
-   "tag": "Localization",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Localization/Cultures",
-   "operationId": "GetCultures",
-   "tag": "Localization",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Localization/Options",
-   "operationId": "GetLocalizationOptions",
-   "tag": "Localization",
-   "status": "implemented",
-   "note": "static single LocalizationOption"
-  },
-  {
-   "method": "GET",
-   "path": "/Localization/ParentalRatings",
-   "operationId": "GetParentalRatings",
-   "tag": "Localization",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/MediaSegments/{itemId}",
-   "operationId": "GetItemSegments",
-   "tag": "MediaSegments",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Movies/Recommendations",
-   "operationId": "GetMovieRecommendations",
-   "tag": "Movies",
-   "status": "implemented",
-   "note": "reads parentId/limit only; one SimilarToRecentlyPlayed recommendation when history exists; otherwise []"
-  },
-  {
-   "method": "GET",
-   "path": "/Movies/{itemId}/Similar",
-   "operationId": "GetSimilarMovies",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "reads limit only of 4 query params"
-  },
-  {
-   "method": "GET",
-   "path": "/MusicGenres",
-   "operationId": "GetMusicGenres",
-   "tag": "MusicGenres",
-   "status": "stub",
-   "note": "always empty QueryResult"
-  },
-  {
-   "method": "GET",
-   "path": "/MusicGenres/InstantMix",
-   "operationId": "GetInstantMixFromMusicGenreById",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/MusicGenres/{genreName}",
-   "operationId": "GetMusicGenre",
-   "tag": "MusicGenres",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/MusicGenres/{name}/Images/{imageType}",
-   "operationId": "GetMusicGenreImage",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/MusicGenres/{name}/Images/{imageType}/{imageIndex}",
-   "operationId": "GetMusicGenreImageByIndex",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/MusicGenres/{name}/InstantMix",
-   "operationId": "GetInstantMixFromMusicGenreByName",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Packages",
-   "operationId": "GetPackages",
-   "tag": "Package",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Packages/Installed/{name}",
-   "operationId": "InstallPackage",
-   "tag": "Package",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Packages/Installing/{packageId}",
-   "operationId": "CancelPackageInstallation",
-   "tag": "Package",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Packages/{name}",
-   "operationId": "GetPackageInfo",
-   "tag": "Package",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Persons",
-   "operationId": "GetPersons",
-   "tag": "Persons",
-   "status": "implemented",
-   "note": "QueryResult of synthetic Person DTOs with effective-user library/parental scope and self/admin userId ACL; supports searchTerm/limit/personTypes/excludePersonTypes/appearsInItemId plus non-official startIndex/sortOrder; sortBy ignored; fields/filters/favorite/userdata/image flags ignored; limit over 200 currently falls back to 50"
-  },
-  {
-   "method": "GET",
-   "path": "/Persons/{name}",
-   "operationId": "GetPerson",
-   "tag": "Persons",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Persons/{name}/Images/{imageType}",
-   "operationId": "GetPersonImage",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Persons/{name}/Images/{imageType}/{imageIndex}",
-   "operationId": "GetPersonImageByIndex",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Playback/BitrateTest",
-   "operationId": "GetBitrateTestBytes",
-   "tag": "MediaInfo",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/PlayingItems/{itemId}",
-   "operationId": "OnPlaybackStart",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": "start alias through the P1-7 lifecycle; increments PlayCount and sets LastPlayedDate; maps playSessionId/mediaSourceId/positionTicks/playMethod/canSeek/isPaused/isMuted/stream-index query fields; 204"
-  },
-  {
-   "method": "DELETE",
-   "path": "/PlayingItems/{itemId}",
-   "operationId": "OnPlaybackStopped",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": "stop alias through the P1-7 lifecycle; applies official position thresholds, nil-position completion and Failed no-op; exact repeated stop is deduped so play count/history/scrobble/UserDataChanged are not duplicated; 204"
-  },
-  {
-   "method": "POST",
-   "path": "/PlayingItems/{itemId}/Progress",
-   "operationId": "OnPlaybackProgress",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": "progress alias through the P1-7 lifecycle; applies official 5/90/300 resume thresholds without incrementing PlayCount; maps position/pause/mute/seek/stream-index query fields; 204"
-  },
-  {
-   "method": "POST",
-   "path": "/Playlists",
-   "operationId": "CreatePlaylist",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "supports Name/Ids/UserId/MediaType/Users/IsPublic via query or JSON; JSON body-only defaults IsPublic true while query-only creates private; owner/admin ACL; lenient superset merges partial bodies; missing Name 400 ProblemDetails, neither body nor query Name 500 text/plain, unknown items 400 text/plain"
-  },
-  {
-   "method": "GET",
-   "path": "/Playlists/{itemId}/InstantMix",
-   "operationId": "GetInstantMixFromPlaylist",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Playlists/{playlistId}",
-   "operationId": "GetPlaylist",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "PlaylistDto OpenAccess/Shares/ItemIds; visible to owner, shares, or OpenAccess; invisible private playlist 404 Playlist not found; malformed GUID 400 ProblemDetails"
-  },
-  {
-   "method": "POST",
-   "path": "/Playlists/{playlistId}",
-   "operationId": "UpdatePlaylist",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "owner or CanEdit share ACL; updates Name/Ids/Users/IsPublic and ignores Overview like official; empty JSON object 204 no-op; malformed or empty body 400 ProblemDetails; invisible private playlist 404 Playlist not found"
-  },
-  {
-   "method": "GET",
-   "path": "/Playlists/{playlistId}/Items",
-   "operationId": "GetPlaylistItems",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "adds PlaylistItemId; honors userId query; paging/fields/images ignored; invisible private playlists 404 Playlist not found"
-  },
-  {
-   "method": "POST",
-   "path": "/Playlists/{playlistId}/Items",
-   "operationId": "AddItemToPlaylist",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "ids query with owner/CanEdit share ACL; Guid.Empty item id 400 text/plain, unknown non-empty items 204 no-op; honors userId query with admin restriction"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Playlists/{playlistId}/Items",
-   "operationId": "RemoveItemFromPlaylist",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "entryIds query with owner/CanEdit share ACL; unknown entries 204 no-op"
-  },
-  {
-   "method": "POST",
-   "path": "/Playlists/{playlistId}/Items/{itemId}/Move/{newIndex}",
-   "operationId": "MoveItem",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Playlists/{playlistId}/Users",
-   "operationId": "GetPlaylistUsers",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "owner-only list of PlaylistUserPermissions; shared/non-owner 403 empty; invisible private playlist 404 Playlist not found"
-  },
-  {
-   "method": "GET",
-   "path": "/Playlists/{playlistId}/Users/{userId}",
-   "operationId": "GetPlaylistUser",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "owner branch returns caller owner permissions; CanEdit shares inspect any share; read-only shares only self; missing share 404 User permissions not found"
-  },
-  {
-   "method": "POST",
-   "path": "/Playlists/{playlistId}/Users/{userId}",
-   "operationId": "UpdatePlaylistUser",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "owner-only share add/update honoring CanEdit (default false); Tektifin leniently allows owner-add on private playlists where official 10.10.7 returns 500"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Playlists/{playlistId}/Users/{userId}",
-   "operationId": "RemoveUserFromPlaylist",
-   "tag": "Playlists",
-   "status": "implemented",
-   "note": "validates visibility, editability, and target share; official 10.10.7 reference-equality bug makes it a 204 no-op leaving share intact; missing share 404 User permissions not found"
-  },
-  {
-   "method": "GET",
-   "path": "/Plugins",
-   "operationId": "GetPlugins",
-   "tag": "Plugins",
-   "status": "stub",
-   "note": "always []"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Plugins/{pluginId}",
-   "operationId": "UninstallPlugin",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Plugins/{pluginId}/Configuration",
-   "operationId": "GetPluginConfiguration",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Plugins/{pluginId}/Configuration",
-   "operationId": "UpdatePluginConfiguration",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Plugins/{pluginId}/Manifest",
-   "operationId": "GetPluginManifest",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Plugins/{pluginId}/{version}",
-   "operationId": "UninstallPluginByVersion",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Plugins/{pluginId}/{version}/Disable",
-   "operationId": "DisablePlugin",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Plugins/{pluginId}/{version}/Enable",
-   "operationId": "EnablePlugin",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Plugins/{pluginId}/{version}/Image",
-   "operationId": "GetPluginImage",
-   "tag": "Plugins",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Providers/Lyrics/{lyricId}",
-   "operationId": "GetRemoteLyrics",
-   "tag": "Lyrics",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Providers/Subtitles/Subtitles/{subtitleId}",
-   "operationId": "GetRemoteSubtitles",
-   "tag": "Subtitle",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/QuickConnect/Authorize",
-   "operationId": "AuthorizeQuickConnect",
-   "tag": "QuickConnect",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/QuickConnect/Connect",
-   "operationId": "GetQuickConnectState",
-   "tag": "QuickConnect",
-   "status": "implemented",
-   "note": "returns 4/8 QuickConnectResult fields (Authenticated, Secret, Code, DateAdded)"
-  },
-  {
-   "method": "GET",
-   "path": "/QuickConnect/Enabled",
-   "operationId": "GetQuickConnectEnabled",
-   "tag": "QuickConnect",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/QuickConnect/Initiate",
-   "operationId": "InitiateQuickConnect",
-   "tag": "QuickConnect",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Repositories",
-   "operationId": "GetRepositories",
-   "tag": "Package",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Repositories",
-   "operationId": "SetRepositories",
-   "tag": "Package",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/ScheduledTasks",
-   "operationId": "GetTasks",
-   "tag": "ScheduledTasks",
-   "status": "implemented",
-   "note": "real RefreshLibrary scan task only (official lists 19; no fabricated maintenance/transcode tasks); isHidden/isEnabled filters; TaskInfo state/triggers and in-process LastExecutionResult when available"
-  },
-  {
-   "method": "POST",
-   "path": "/ScheduledTasks/Running/{taskId}",
-   "operationId": "StartTask",
-   "tag": "ScheduledTasks",
-   "status": "implemented",
-   "note": "admin-only official RefreshLibrary ID; triggers the existing asynchronous library scanner; 204; unknown task 404"
-  },
-  {
-   "method": "DELETE",
-   "path": "/ScheduledTasks/Running/{taskId}",
-   "operationId": "StopTask",
-   "tag": "ScheduledTasks",
-   "status": "implemented",
-   "note": "admin-only official RefreshLibrary ID; cancels the active asynchronous scanner when supported and idle stop is idempotent 204; unknown task 404"
-  },
-  {
-   "method": "GET",
-   "path": "/ScheduledTasks/{taskId}",
-   "operationId": "GetTask",
-   "tag": "ScheduledTasks",
-   "status": "implemented",
-   "note": "admin-only real RefreshLibrary task by stable official ID; state/triggers/description and in-process LastExecutionResult when available; unknown task 404"
-  },
-  {
-   "method": "POST",
-   "path": "/ScheduledTasks/{taskId}/Triggers",
-   "operationId": "UpdateTask",
-   "tag": "ScheduledTasks",
-   "status": "implemented",
-   "note": "admin-only bounded 16 KiB Interval/Daily/Weekly trigger validation and persistence for the real scan task; 204; unknown task 404"
-  },
-  {
-   "method": "GET",
-   "path": "/Search/Hints",
-   "operationId": "GetSearchHints",
-   "tag": "Search",
-   "status": "implemented",
-   "note": "effective-user library/parental scope and self/admin userId ACL; supports searchTerm/startIndex/limit/includeItemTypes/excludeItemTypes/parentId/isMovie/isSeries; mediaTypes parsed but ignored; isNews/isKids/isSports and includePeople/Media/Genres/Studios/Artists unsupported; SearchHint maps 13/29 fields and adds SeriesId"
-  },
-  {
-   "method": "GET",
-   "path": "/Sessions",
-   "operationId": "GetSessions",
-   "tag": "Session",
-   "status": "implemented",
-   "note": "SessionInfoDto 29/29 and PlayerStateInfo 12/12; idle top-level Tier 1 shape matches without a session allowlist; persists capabilities/viewing/custom name and own HTTP RemoteEndPoint; admin active streams included; active queue/FullItems/repeat/volume/pause projection is shared by HTTP/WebSocket; session query filters, other-session endpoint mapping and transcoding remain"
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Capabilities",
-   "operationId": "PostCapabilities",
-   "tag": "Session",
-   "status": "implemented",
-   "note": "persists bounded 4 KiB per-session PlayableMediaTypes/SupportedCommands/SupportsMediaControl/SupportsPersistentIdentifier from repeated/CSV query or JSON and reflects them in Sessions; cross-session id rejected; DeviceProfile/transcode not enabled"
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Capabilities/Full",
-   "operationId": "PostFullCapabilities",
-   "tag": "Session",
-   "status": "implemented",
-   "note": "accepts full JSON capabilities with official GeneralCommandType enum validation and the 4 KiB store bound; reflects them in Sessions; cross-session id rejected; DeviceProfile/transcode not enabled"
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Logout",
-   "operationId": "ReportSessionEnded",
-   "tag": "Session",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Playing",
-   "operationId": "ReportPlaybackStart",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": "strict bounded PlaybackStartInfo decoding; start increments PlayCount and sets LastPlayedDate; projects active PlayState/queue state; empty/malformed bodies 400 and empty object returns idle 204"
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Playing/Ping",
-   "operationId": "PingPlaybackSession",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Playing/Progress",
-   "operationId": "ReportPlaybackProgress",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": "strict bounded PlaybackProgressInfo decoding; applies official resume thresholds; projects nullable PositionTicks and full PlayState; nonempty queues update queue/FullItems while empty queues preserve them; empty object returns idle 204"
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Playing/Stopped",
-   "operationId": "ReportPlaybackStopped",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": "strict bounded PlaybackStopInfo decoding; handles Failed and negative positions, applies official stop thresholds, assigns non-nil queues while retaining FullItems, and dedupes exact repeated stops; 204"
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/Viewing",
-   "operationId": "ReportViewing",
-   "tag": "Session",
-   "status": "implemented",
-   "note": "persists the current session NowViewingItem after item ACL and reflects it in Sessions/WebSocket snapshots; mismatched sessionId rejected; admin cross-session target not implemented"
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/Command",
-   "operationId": "SendFullGeneralCommand",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/Command/{command}",
-   "operationId": "SendGeneralCommand",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/Message",
-   "operationId": "SendMessageCommand",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/Playing",
-   "operationId": "Play",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/Playing/{command}",
-   "operationId": "SendPlaystateCommand",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/System/{command}",
-   "operationId": "SendSystemCommand",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/User/{userId}",
-   "operationId": "AddUserToSession",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Sessions/{sessionId}/User/{userId}",
-   "operationId": "RemoveUserFromSession",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Sessions/{sessionId}/Viewing",
-   "operationId": "DisplayContent",
-   "tag": "Session",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Shows/NextUp",
-   "operationId": "GetNextUp",
-   "tag": "TvShows",
-   "status": "implemented",
-   "note": "self/admin userId target ACL; strict Int32/boolean parsing and UserData/image omission; set-based SQL startIndex/limit paging without the legacy 100-series window; independent eligible-candidate total survives empty/deep/nonpositive-limit pages while disabled count is 0; seriesId/parentId/enableResumable and pinned-series ACL preserved; nextUpDateCutoff (zero officially 400), disableFirstEpisode, enableRewatching, fields/imageTypeLimit/enableImageTypes, unknown-user shape, and no-remaining-episode total semantics PROBE-NEEDED"
-  },
-  {
-   "method": "GET",
-   "path": "/Shows/Upcoming",
-   "operationId": "GetUpcomingEpisodes",
-   "tag": "TvShows",
-   "status": "implemented",
-   "note": "SQL startIndex/limit paging with page-length totals enabled/disabled; zero limit empty, negative limit defaults 30, negative start uses zero offset and echoes; self/admin userId target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED)"
-  },
-  {
-   "method": "GET",
-   "path": "/Shows/{itemId}/Similar",
-   "operationId": "GetSimilarShows",
-   "tag": "Library",
-   "status": "implemented",
-   "note": "reads limit only of 4 query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Shows/{seriesId}/Episodes",
-   "operationId": "GetEpisodes",
-   "tag": "TvShows",
-   "status": "implemented",
-   "note": "honors season/startIndex/limit/sortBy subset; BaseItemDto field omissions apply"
-  },
-  {
-   "method": "GET",
-   "path": "/Shows/{seriesId}/Seasons",
-   "operationId": "GetSeasons",
-   "tag": "TvShows",
-   "status": "implemented",
-   "note": "BaseItemDto field omissions apply; ignores image/userdata query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Songs/{itemId}/InstantMix",
-   "operationId": "GetInstantMixFromSong",
-   "tag": "InstantMix",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Startup/Complete",
-   "operationId": "CompleteWizard",
-   "tag": "Startup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Startup/Configuration",
-   "operationId": "GetStartupConfiguration",
-   "tag": "Startup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Startup/Configuration",
-   "operationId": "UpdateInitialConfiguration",
-   "tag": "Startup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Startup/FirstUser",
-   "operationId": "GetFirstUser_2",
-   "tag": "Startup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Startup/RemoteAccess",
-   "operationId": "SetRemoteAccess",
-   "tag": "Startup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Startup/User",
-   "operationId": "GetFirstUser",
-   "tag": "Startup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Startup/User",
-   "operationId": "UpdateStartupUser",
-   "tag": "Startup",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Studios",
-   "operationId": "GetStudios",
-   "tag": "Studios",
-   "status": "implemented",
-   "note": "QueryResult of synthetic Studio DTOs with effective-user library/parental scope and self/admin userId ACL; supports startIndex/limit/searchTerm/parentId/name filters/enableTotalRecordCount plus non-official sortOrder; sortBy ignored; fields/item-type/favorite/userdata/image flags ignored; facet page cap 500"
-  },
-  {
-   "method": "GET",
-   "path": "/Studios/{name}",
-   "operationId": "GetStudio",
-   "tag": "Studios",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Studios/{name}/Images/{imageType}",
-   "operationId": "GetStudioImage",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Studios/{name}/Images/{imageType}/{imageIndex}",
-   "operationId": "GetStudioImageByIndex",
-   "tag": "Image",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Buffering",
-   "operationId": "SyncPlayBuffering",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Join",
-   "operationId": "SyncPlayJoinGroup",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Leave",
-   "operationId": "SyncPlayLeaveGroup",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/SyncPlay/List",
-   "operationId": "SyncPlayGetGroups",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/MovePlaylistItem",
-   "operationId": "SyncPlayMovePlaylistItem",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/New",
-   "operationId": "SyncPlayCreateGroup",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/NextItem",
-   "operationId": "SyncPlayNextItem",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Pause",
-   "operationId": "SyncPlayPause",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Ping",
-   "operationId": "SyncPlayPing",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/PreviousItem",
-   "operationId": "SyncPlayPreviousItem",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Queue",
-   "operationId": "SyncPlayQueue",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Ready",
-   "operationId": "SyncPlayReady",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/RemoveFromPlaylist",
-   "operationId": "SyncPlayRemoveFromPlaylist",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Seek",
-   "operationId": "SyncPlaySeek",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/SetIgnoreWait",
-   "operationId": "SyncPlaySetIgnoreWait",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/SetNewQueue",
-   "operationId": "SyncPlaySetNewQueue",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/SetPlaylistItem",
-   "operationId": "SyncPlaySetPlaylistItem",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/SetRepeatMode",
-   "operationId": "SyncPlaySetRepeatMode",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/SetShuffleMode",
-   "operationId": "SyncPlaySetShuffleMode",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Stop",
-   "operationId": "SyncPlayStop",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/SyncPlay/Unpause",
-   "operationId": "SyncPlayUnpause",
-   "tag": "SyncPlay",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/ActivityLog/Entries",
-   "operationId": "GetLogEntries",
-   "tag": "ActivityLog",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/Configuration",
-   "operationId": "GetConfiguration",
-   "tag": "Configuration",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/System/Configuration",
-   "operationId": "UpdateConfiguration",
-   "tag": "Configuration",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/Configuration/MetadataOptions/Default",
-   "operationId": "GetDefaultMetadataOptions",
-   "tag": "Configuration",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/Configuration/{key}",
-   "operationId": "GetNamedConfiguration",
-   "tag": "Configuration",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/System/Configuration/{key}",
-   "operationId": "UpdateNamedConfiguration",
-   "tag": "Configuration",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/Endpoint",
-   "operationId": "GetEndpointInfo",
-   "tag": "System",
-   "status": "implemented",
-   "note": "derives IsLocal/IsInNetwork from trusted-proxy client IP and configured LAN CIDRs instead of a static response"
-  },
-  {
-   "method": "GET",
-   "path": "/System/Info",
-   "operationId": "GetSystemInfo",
-   "tag": "System",
-   "status": "implemented",
-   "note": "missing PackageName; adds ServerType"
-  },
-  {
-   "method": "GET",
-   "path": "/System/Info/Public",
-   "operationId": "GetPublicSystemInfo",
-   "tag": "System",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/Logs",
-   "operationId": "GetServerLogs",
-   "tag": "System",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/Logs/Log",
-   "operationId": "GetLogFile",
-   "tag": "System",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/Ping",
-   "operationId": "GetPingSystem",
-   "tag": "System",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/System/Ping",
-   "operationId": "PostPingSystem",
-   "tag": "System",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/System/Restart",
-   "operationId": "RestartApplication",
-   "tag": "System",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/System/Shutdown",
-   "operationId": "ShutdownApplication",
-   "tag": "System",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/System/WakeOnLanInfo",
-   "operationId": "GetWakeOnLanInfo",
-   "tag": "System",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Tmdb/ClientConfiguration",
-   "operationId": "TmdbClientConfiguration",
-   "tag": "Tmdb",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Trailers",
-   "operationId": "GetTrailers",
-   "tag": "Trailers",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Trailers/{itemId}/Similar",
-   "operationId": "GetSimilarTrailers",
-   "tag": "Library",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/UserFavoriteItems/{itemId}",
-   "operationId": "MarkFavoriteItem",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/UserFavoriteItems/{itemId}",
-   "operationId": "UnmarkFavoriteItem",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/UserImage",
-   "operationId": "GetUserImage",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "official /UserImage route serves the selected avatar bytes with detected content type and official ProblemDetails 404 when absent"
-  },
-  {
-   "method": "POST",
-   "path": "/UserImage",
-   "operationId": "PostUserImage",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "official /UserImage raw/base64 avatar upload capped at 4 MiB; persists the same avatar store as legacy user-image routes; 204"
-  },
-  {
-   "method": "DELETE",
-   "path": "/UserImage",
-   "operationId": "DeleteUserImage",
-   "tag": "Image",
-   "status": "implemented",
-   "note": "official /UserImage deletion from the shared user-image store; 204; subsequent GET returns ProblemDetails 404"
-  },
-  {
-   "method": "GET",
-   "path": "/UserItems/Resume",
-   "operationId": "GetResumeItems",
-   "tag": "Items",
-   "status": "implemented",
-   "note": "SQL startIndex/limit paging with independent totals; nonpositive limits return empty items while preserving total, negative start uses zero offset and echoes; disabled count is page length; self/admin userId path/query target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED)"
-  },
-  {
-   "method": "POST",
-   "path": "/UserItems/{itemId}/Rating",
-   "operationId": "UpdateUserItemRating",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": "self/admin userId ACL; likes=true maps to Likes=true/Rating=10, false to Likes=false/Rating=1, omitted clears both; invalid likes 400 ProblemDetails; returns UserItemDataDto"
-  },
-  {
-   "method": "DELETE",
-   "path": "/UserItems/{itemId}/Rating",
-   "operationId": "DeleteUserItemRating",
-   "tag": "UserLibrary",
-   "status": "implemented",
-   "note": "self/admin userId ACL; clears Likes/Rating while preserving other user data; returns UserItemDataDto"
-  },
-  {
-   "method": "GET",
-   "path": "/UserItems/{itemId}/UserData",
-   "operationId": "GetItemUserData",
-   "tag": "Items",
-   "status": "implemented",
-   "note": "reads caller state; ignores userId query; UserItemDataDto missing Likes/Rating"
-  },
-  {
-   "method": "POST",
-   "path": "/UserItems/{itemId}/UserData",
-   "operationId": "UpdateItemUserData",
-   "tag": "Items",
-   "status": "implemented",
-   "note": "writes caller state; ignores userId query; accepts PlaybackPositionTicks/Played/IsFavorite/PlayCount/LastPlayedDate; UserItemDataDto missing Likes/Rating"
-  },
-  {
-   "method": "POST",
-   "path": "/UserPlayedItems/{itemId}",
-   "operationId": "MarkPlayedItem",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/UserPlayedItems/{itemId}",
-   "operationId": "MarkUnplayedItem",
-   "tag": "Playstate",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/UserViews",
-   "operationId": "GetUserViews",
-   "tag": "UserViews",
-   "status": "implemented",
-   "note": "self/admin userId targeting with /Users/{userId}/Views alias and path precedence; non-admin cross-user 403 text/plain; applies target libraries/OrderedViews/MyMediaExcludes and includeHidden; ignores paging/includeExternalContent/presetViews including invalid presetViews; unknown-user shape PROBE-NEEDED; legacy /library/mediafolders stays caller-scoped"
-  },
-  {
-   "method": "GET",
-   "path": "/UserViews/GroupingOptions",
-   "operationId": "GetGroupingOptions",
-   "tag": "UserViews",
-   "status": "implemented",
-   "note": "returns the target user accessible library root views as SpecialViewOptionDto Id/Name; self/admin ACL; controller alias shares the implementation"
-  },
-  {
-   "method": "GET",
-   "path": "/Users",
-   "operationId": "GetUsers",
-   "tag": "User",
-   "status": "implemented",
-   "note": "bare safe UserDto array for every authenticated caller including non-admin; strict isHidden/isDisabled equality filters with invalid boolean 400 ProblemDetails; credentials excluded through toUserDto; no startIndex/limit QueryResult paging"
-  },
-  {
-   "method": "POST",
-   "path": "/Users",
-   "operationId": "UpdateUser",
-   "tag": "User",
-   "status": "implemented",
-   "note": "legacy UpdateUser renames Name and persists/merges full 16-field Configuration; admin/self/EnableUserPreferenceAccess ACL; lenient partial bodies accepted unlike official UserDto model validation"
-  },
-  {
-   "method": "POST",
-   "path": "/Users/AuthenticateByName",
-   "operationId": "AuthenticateUserByName",
-   "tag": "User",
-   "status": "implemented",
-   "note": "accepts Username and Pw (plus Password alias); returns AuthenticationResult"
-  },
-  {
-   "method": "POST",
-   "path": "/Users/AuthenticateWithQuickConnect",
-   "operationId": "AuthenticateWithQuickConnect",
-   "tag": "User",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Users/Configuration",
-   "operationId": "UpdateUserConfiguration",
-   "tag": "User",
-   "status": "implemented",
-   "note": "full 16-field UserConfiguration persisted (incl CastReceiverId); query userId and admin/self/preference ACL; omitted fields merge with current values as a lenient superset; invalid CastReceiverId keeps prior valid receiver"
-  },
-  {
-   "method": "POST",
-   "path": "/Users/ForgotPassword",
-   "operationId": "ForgotPassword",
-   "tag": "User",
-   "status": "implemented",
-   "note": "local existing user writes mode-0600 passwordreset<id>.json with 30-minute PIN and returns PinCode; unknown/remote returns InNetworkRequired; default provider fallback matches official"
-  },
-  {
-   "method": "POST",
-   "path": "/Users/ForgotPassword/Pin",
-   "operationId": "ForgotPasswordPin",
-   "tag": "User",
-   "status": "implemented",
-   "note": "redeems matching reset files (hyphen-insensitive PIN match), stores submitted PIN as password, deletes files; expired files pruned on redemption; unmatched returns 404 production text"
-  },
-  {
-   "method": "GET",
-   "path": "/Users/Me",
-   "operationId": "GetCurrentUser",
-   "tag": "User",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Users/New",
-   "operationId": "CreateUserByName",
-   "tag": "User",
-   "status": "implemented",
-   "note": "optional/empty/short passwords accepted; 10.10.7 defaults (IsHidden=true, HidePlayedInLatest=true, CastReceiverId=F007D354); admin elevation only; username regex validation"
-  },
-  {
-   "method": "POST",
-   "path": "/Users/Password",
-   "operationId": "UpdateUserPassword",
-   "tag": "User",
-   "status": "implemented",
-   "note": "honors userId query and legacy route; CurrentPw/NewPw/ResetPassword; ignores legacy CurrentPassword like official; admin changing another skips current check; password changes revoke other non-API-key sessions; ResetPassword clears non-admin password without revoking"
-  },
-  {
-   "method": "GET",
-   "path": "/Users/Public",
-   "operationId": "GetPublicUsers",
-   "tag": "User",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Users/{userId}",
-   "operationId": "GetUserById",
-   "tag": "User",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Users/{userId}",
-   "operationId": "DeleteUser",
-   "tag": "User",
-   "status": "implemented",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Users/{userId}/Policy",
-   "operationId": "UpdateUserPolicy",
-   "tag": "User",
-   "status": "implemented",
-   "note": "persists full 43-field UserPolicy incl extras/schedules (transcode flags inert); last-admin/admin-disable/last-enabled guards; disabling revokes other non-API-key sessions; partial payloads merge leniently vs official required provider IDs; EnableLyricManagement round-trips true while official 10.10.7 DTO hardcodes false"
-  },
-  {
-   "method": "DELETE",
-   "path": "/Videos/ActiveEncodings",
-   "operationId": "StopEncodingProcess",
-   "tag": "HlsSegment",
-   "status": "stub",
-   "note": "no-op 204; ignores query/body"
-  },
-  {
-   "method": "POST",
-   "path": "/Videos/MergeVersions",
-   "operationId": "MergeVersions",
-   "tag": "Videos",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/AdditionalParts",
-   "operationId": "GetAdditionalPart",
-   "tag": "Videos",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Videos/{itemId}/AlternateSources",
-   "operationId": "DeleteAlternateSources",
-   "tag": "Videos",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "POST",
-   "path": "/Videos/{itemId}/Subtitles",
-   "operationId": "UploadSubtitle",
-   "tag": "Subtitle",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "DELETE",
-   "path": "/Videos/{itemId}/Subtitles/{index}",
-   "operationId": "DeleteSubtitle",
-   "tag": "Subtitle",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/Trickplay/{width}/tiles.m3u8",
-   "operationId": "GetTrickplayHlsPlaylist",
-   "tag": "Trickplay",
-   "status": "implemented",
-   "note": "serves pre-generated trickplay playlists only; never generates tiles"
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/Trickplay/{width}/{index}.jpg",
-   "operationId": "GetTrickplayTileImage",
-   "tag": "Trickplay",
-   "status": "implemented",
-   "note": "serves pre-generated tiles only; never generates tiles"
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/hls/{playlistId}/stream.m3u8",
-   "operationId": "GetHlsPlaylistLegacy",
-   "tag": "HlsSegment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/hls/{playlistId}/{segmentId}.{segmentContainer}",
-   "operationId": "GetHlsVideoSegmentLegacy",
-   "tag": "HlsSegment",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/hls1/{playlistId}/{segmentId}.{container}",
-   "operationId": "GetHlsVideoSegment",
-   "tag": "DynamicHls",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/live.m3u8",
-   "operationId": "GetLiveHlsStream",
-   "tag": "DynamicHls",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/main.m3u8",
-   "operationId": "GetVariantHlsVideoPlaylist",
-   "tag": "DynamicHls",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/master.m3u8",
-   "operationId": "GetMasterHlsVideoPlaylist",
-   "tag": "DynamicHls",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/stream",
-   "operationId": "GetVideoStream",
-   "tag": "Videos",
-   "status": "implemented",
-   "note": "direct-play only; honors mediaSourceId; ignores transcoding/startTicks query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/stream.{container}",
-   "operationId": "GetVideoStreamByContainer",
-   "tag": "Videos",
-   "status": "implemented",
-   "note": "direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8",
-   "operationId": "GetSubtitlePlaylist",
-   "tag": "Subtitle",
-   "status": "missing",
-   "note": "6-segment subtitle branch reaches text handler with m3u8 ext; no HLS playlist"
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}",
-   "operationId": "GetSubtitle",
-   "tag": "Subtitle",
-   "status": "partial",
-   "note": "external sidecar subtitles only; serves/converts text to WebVTT; ignores 8 query params incl. start/end position"
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/{routeStartPositionTicks}/Stream.{routeFormat}",
-   "operationId": "GetSubtitleWithTicks",
-   "tag": "Subtitle",
-   "status": "partial",
-   "note": "startTicks path accepted but not used for cue trimming; external sidecars only; ignores 8 query params"
-  },
-  {
-   "method": "GET",
-   "path": "/Videos/{videoId}/{mediaSourceId}/Attachments/{index}",
-   "operationId": "GetAttachment",
-   "tag": "VideoAttachments",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Years",
-   "operationId": "GetYears",
-   "tag": "Years",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/Years/{year}",
-   "operationId": "GetYear",
-   "tag": "Years",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/web/ConfigurationPage",
-   "operationId": "GetDashboardConfigurationPage",
-   "tag": "Dashboard",
-   "status": "missing",
-   "note": ""
-  },
-  {
-   "method": "GET",
-   "path": "/web/ConfigurationPages",
-   "operationId": "GetConfigurationPages",
-   "tag": "Dashboard",
-   "status": "missing",
-   "note": ""
-  }
- ]
+  "spec": {
+    "version": "10.10.7",
+    "sha256": "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
+  },
+  "statuses": [
+    "implemented",
+    "partial",
+    "stub",
+    "missing"
+  ],
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/Albums/{itemId}/InstantMix",
+      "operationId": "GetInstantMixFromAlbum",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Albums/{itemId}/Similar",
+      "operationId": "GetSimilarAlbums",
+      "tag": "Library",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Artists",
+      "operationId": "GetArtists",
+      "tag": "Artists",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Artists/AlbumArtists",
+      "operationId": "GetAlbumArtists",
+      "tag": "Artists",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Artists/InstantMix",
+      "operationId": "GetInstantMixFromArtists2",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Artists/{itemId}/InstantMix",
+      "operationId": "GetInstantMixFromArtists",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Artists/{itemId}/Similar",
+      "operationId": "GetSimilarArtists",
+      "tag": "Library",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Artists/{name}",
+      "operationId": "GetArtistByName",
+      "tag": "Artists",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Artists/{name}/Images/{imageType}/{imageIndex}",
+      "operationId": "GetArtistImage",
+      "tag": "Image",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/Lyrics",
+      "operationId": "GetLyrics",
+      "tag": "Lyrics",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Audio/{itemId}/Lyrics",
+      "operationId": "UploadLyrics",
+      "tag": "Lyrics",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/Audio/{itemId}/Lyrics",
+      "operationId": "DeleteLyrics",
+      "tag": "Lyrics",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/RemoteSearch/Lyrics",
+      "operationId": "SearchRemoteLyrics",
+      "tag": "Lyrics",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Audio/{itemId}/RemoteSearch/Lyrics/{lyricId}",
+      "operationId": "DownloadRemoteLyrics",
+      "tag": "Lyrics",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/hls/{segmentId}/stream.aac",
+      "operationId": "GetHlsAudioSegmentLegacyAac",
+      "tag": "HlsSegment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/hls/{segmentId}/stream.mp3",
+      "operationId": "GetHlsAudioSegmentLegacyMp3",
+      "tag": "HlsSegment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/hls1/{playlistId}/{segmentId}.{container}",
+      "operationId": "GetHlsAudioSegment",
+      "tag": "DynamicHls",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/main.m3u8",
+      "operationId": "GetVariantHlsAudioPlaylist",
+      "tag": "DynamicHls",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/master.m3u8",
+      "operationId": "GetMasterHlsAudioPlaylist",
+      "tag": "DynamicHls",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/stream",
+      "operationId": "GetAudioStream",
+      "tag": "Audio",
+      "status": "implemented",
+      "note": "direct-play only; honors mediaSourceId; ignores transcoding query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/stream.{container}",
+      "operationId": "GetAudioStreamByContainer",
+      "tag": "Audio",
+      "status": "implemented",
+      "note": "direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Audio/{itemId}/universal",
+      "operationId": "GetUniversalAudioStream",
+      "tag": "UniversalAudio",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Auth/Keys",
+      "operationId": "GetKeys",
+      "tag": "ApiKey",
+      "status": "implemented",
+      "note": "admin-only list with stable positive SQLite rowid and joined user/app metadata; raw AccessToken is never listed (official raw-token/Id=0 divergence is allowlisted)"
+    },
+    {
+      "method": "POST",
+      "path": "/Auth/Keys",
+      "operationId": "CreateKey",
+      "tag": "ApiKey",
+      "status": "implemented",
+      "note": "admin-only bounded app/label validation; creates a session-backed API key and returns the raw secret once with stable rowid (official 204-empty divergence is allowlisted)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Auth/Keys/{key}",
+      "operationId": "RevokeKey",
+      "tag": "ApiKey",
+      "status": "implemented",
+      "note": "admin-only revoke by published stable positive rowid with TokenID/raw-token fallback; 204; official numeric-0 no-op/raw-token semantics divergence is allowlisted"
+    },
+    {
+      "method": "GET",
+      "path": "/Auth/PasswordResetProviders",
+      "operationId": "GetPasswordResetProviders",
+      "tag": "Session",
+      "status": "implemented",
+      "note": "returns Default Password Reset Provider with the official provider ID; no outbound calls"
+    },
+    {
+      "method": "GET",
+      "path": "/Auth/Providers",
+      "operationId": "GetAuthProviders",
+      "tag": "Session",
+      "status": "implemented",
+      "note": "returns the configured default authentication provider NameIdPair (Default and official provider ID); no outbound calls"
+    },
+    {
+      "method": "GET",
+      "path": "/Branding/Configuration",
+      "operationId": "GetBrandingOptions",
+      "tag": "Branding",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Branding/Css",
+      "operationId": "GetBrandingCss",
+      "tag": "Branding",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Branding/Css.css",
+      "operationId": "GetBrandingCss_2",
+      "tag": "Branding",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Branding/Splashscreen",
+      "operationId": "GetSplashscreen",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Branding/Splashscreen",
+      "operationId": "UploadCustomSplashscreen",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Branding/Splashscreen",
+      "operationId": "DeleteCustomSplashscreen",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Channels",
+      "operationId": "GetChannels",
+      "tag": "Channels",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Channels/Features",
+      "operationId": "GetAllChannelFeatures",
+      "tag": "Channels",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Channels/Items/Latest",
+      "operationId": "GetLatestChannelItems",
+      "tag": "Channels",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Channels/{channelId}/Features",
+      "operationId": "GetChannelFeatures",
+      "tag": "Channels",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Channels/{channelId}/Items",
+      "operationId": "GetChannelItems",
+      "tag": "Channels",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/ClientLog/Document",
+      "operationId": "LogFile",
+      "tag": "ClientLog",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Collections",
+      "operationId": "CreateCollection",
+      "tag": "Collection",
+      "status": "implemented",
+      "note": "official query Name/Ids/parentId/isLocked with admin/EnableCollectionManagement ACL; lenient JSON fallback; persists isLocked; parentId validated while collections still live under Collections; missing Name or malformed ids 500 text/plain, Guid.Empty/unknown item 400 text/plain; returns {Id}"
+    },
+    {
+      "method": "POST",
+      "path": "/Collections/{collectionId}/Items",
+      "operationId": "AddToCollection",
+      "tag": "Collection",
+      "status": "implemented",
+      "note": "ids query with admin/EnableCollectionManagement ACL; missing ids is 204 no-op on existing collection; unknown collection, Guid.Empty or unknown item 400 text/plain; unparseable ids ignored"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Collections/{collectionId}/Items",
+      "operationId": "RemoveFromCollection",
+      "tag": "Collection",
+      "status": "implemented",
+      "note": "ids query with admin/EnableCollectionManagement ACL; missing ids or unknown non-empty item 204 no-op; Guid.Empty 400 text/plain; unknown collection 400 text/plain; unparseable ids ignored"
+    },
+    {
+      "method": "GET",
+      "path": "/Devices",
+      "operationId": "GetDevices",
+      "tag": "Devices",
+      "status": "implemented",
+      "note": "admin-only; ignores admin userId like official; groups sessions by (user,device), includes custom names/capabilities and never exposes AccessToken; non-admin 403 empty"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Devices",
+      "operationId": "DeleteDevice",
+      "tag": "Devices",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Devices/Info",
+      "operationId": "GetDeviceInfo",
+      "tag": "Devices",
+      "status": "implemented",
+      "note": "admin-only lookup by device ID with user/device aggregation, custom name and capabilities; unknown ID 404; AccessToken never exposed"
+    },
+    {
+      "method": "GET",
+      "path": "/Devices/Options",
+      "operationId": "GetDeviceOptions",
+      "tag": "Devices",
+      "status": "implemented",
+      "note": "admin-only per-device options; missing row returns official ProblemDetails 404; returns numeric Id/DeviceId/CustomName"
+    },
+    {
+      "method": "POST",
+      "path": "/Devices/Options",
+      "operationId": "UpdateDeviceOptions",
+      "tag": "Devices",
+      "status": "implemented",
+      "note": "admin-only bounded 16 KiB CustomName persistence for an existing device; 204; unknown device 404"
+    },
+    {
+      "method": "GET",
+      "path": "/DisplayPreferences/{displayPreferencesId}",
+      "operationId": "GetDisplayPreferences",
+      "tag": "DisplayPreferences",
+      "status": "implemented",
+      "note": "default map omits ViewType/IndexBy/ScrollDirection/ShowBackdrop/ShowSidebar; saved prefs echoed raw"
+    },
+    {
+      "method": "POST",
+      "path": "/DisplayPreferences/{displayPreferencesId}",
+      "operationId": "UpdateDisplayPreferences",
+      "tag": "DisplayPreferences",
+      "status": "implemented",
+      "note": "stores raw JSON keyed by client query"
+    },
+    {
+      "method": "GET",
+      "path": "/Environment/DefaultDirectoryBrowser",
+      "operationId": "GetDefaultDirectoryBrowser",
+      "tag": "Environment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Environment/DirectoryContents",
+      "operationId": "GetDirectoryContents",
+      "tag": "Environment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Environment/Drives",
+      "operationId": "GetDrives",
+      "tag": "Environment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Environment/NetworkShares",
+      "operationId": "GetNetworkShares",
+      "tag": "Environment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Environment/ParentPath",
+      "operationId": "GetParentPath",
+      "tag": "Environment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Environment/ValidatePath",
+      "operationId": "ValidatePath",
+      "tag": "Environment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/FallbackFont/Fonts",
+      "operationId": "GetFallbackFontList",
+      "tag": "Subtitle",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/FallbackFont/Fonts/{name}",
+      "operationId": "GetFallbackFont",
+      "tag": "Subtitle",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Genres",
+      "operationId": "GetGenres",
+      "tag": "Genres",
+      "status": "implemented",
+      "note": "QueryResult of synthetic Genre DTOs with effective-user library/parental scope and self/admin userId ACL (unknown 404, Guid.Empty 400); supports startIndex/limit/searchTerm/parentId/name filters/sortOrder/enableTotalRecordCount; sortBy is name-only, fields/item-type/favorite/image flags ignored; facet page cap 500"
+    },
+    {
+      "method": "GET",
+      "path": "/Genres/{genreName}",
+      "operationId": "GetGenre",
+      "tag": "Genres",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Genres/{name}/Images/{imageType}",
+      "operationId": "GetGenreImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Genres/{name}/Images/{imageType}/{imageIndex}",
+      "operationId": "GetGenreImageByIndex",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/GetUtcTime",
+      "operationId": "GetUtcTime",
+      "tag": "TimeSync",
+      "status": "implemented",
+      "note": "returns RequestReceptionTime/ResponseTransmissionTime as ISO-8601 UTC timestamps; no timer or goroutine"
+    },
+    {
+      "method": "GET",
+      "path": "/Items",
+      "operationId": "GetItems",
+      "tag": "Items",
+      "status": "implemented",
+      "note": "accepts 32 of 86 query params; skips COUNT when EnableTotalRecordCount=false"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Items",
+      "operationId": "DeleteItems",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/Counts",
+      "operationId": "GetItemCounts",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "ignores userId and isFavorite queries; Artist/Song/Album/MusicVideo/Trailer/Book/Program counts hard-coded 0"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/Filters",
+      "operationId": "GetQueryFiltersLegacy",
+      "tag": "Filter",
+      "status": "implemented",
+      "note": "QueryFiltersLegacy shape; reads only parentId (ignores userId/includeItemTypes/mediaTypes)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/Filters2",
+      "operationId": "GetQueryFilters",
+      "tag": "Filter",
+      "status": "implemented",
+      "note": "QueryFilters Genres NameGuidPair[]/Tags string[] with user/library/parentId/includeItemTypes scoping and indexed facet SQL; boolean params without local semantics ignored; official NFO Tags=[] versus local [fixture] divergence is allowlisted"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/Latest",
+      "operationId": "GetLatestMedia",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": "bare array; startIndex is parsed but ignored; zero limit returns empty while negative/oversized values use the existing default 16; strict Int32/booleans; self/admin path/query userId target ACL with target UserData and library scope; DTO omissions and real store-error mapping; official deep >100 and unknown-user shapes PROBE-NEEDED"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/Apply/{itemId}",
+      "operationId": "ApplySearchCriteria",
+      "tag": "ItemLookup",
+      "status": "implemented",
+      "note": "accepts Name/ProductionYear/Overview/ImageUrl/ProviderIds; background refresh; 204"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/Book",
+      "operationId": "GetBookRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/BoxSet",
+      "operationId": "GetBoxSetRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/Movie",
+      "operationId": "GetMovieRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "implemented",
+      "note": "returns 6-field RemoteSearchCandidate not 12-field RemoteSearchResult; reads SearchInfo.Name/Year and ItemId"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/MusicAlbum",
+      "operationId": "GetMusicAlbumRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/MusicArtist",
+      "operationId": "GetMusicArtistRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/MusicVideo",
+      "operationId": "GetMusicVideoRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/Person",
+      "operationId": "GetPersonRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/Series",
+      "operationId": "GetSeriesRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "implemented",
+      "note": "returns 6-field RemoteSearchCandidate not 12-field RemoteSearchResult; reads SearchInfo.Name/Year and ItemId"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/RemoteSearch/Trailer",
+      "operationId": "GetTrailerRemoteSearchResults",
+      "tag": "ItemLookup",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/Root",
+      "operationId": "GetRootFolder",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Items/Suggestions",
+      "operationId": "GetSuggestions",
+      "tag": "Suggestions",
+      "status": "implemented",
+      "note": "reads limit/type subset of 6 query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}",
+      "operationId": "GetItem",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": "detail mapping; BaseItemDto covers 55/153 official fields"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}",
+      "operationId": "UpdateItem",
+      "tag": "ItemUpdate",
+      "status": "implemented",
+      "note": "strict bounded metadata subset (Name/OriginalTitle/SortName/Overview/Taglines/ProductionYear/CommunityRating/OfficialRating/Genres/Tags/ProviderIds); empty/malformed/null/wrong types 400 ProblemDetails; {} returns safe 400 text without official subsequent-GET corruption; valid update 204"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Items/{itemId}",
+      "operationId": "DeleteItem",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Ancestors",
+      "operationId": "GetAncestors",
+      "tag": "Library",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/ContentType",
+      "operationId": "UpdateItemContentType",
+      "tag": "ItemUpdate",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/CriticReviews",
+      "operationId": "GetCriticReviews",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Download",
+      "operationId": "GetDownload",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "shared attachment download; redirect mode 302 unless attachment=1"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/ExternalIdInfos",
+      "operationId": "GetExternalIdInfos",
+      "tag": "ItemLookup",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/File",
+      "operationId": "GetFile",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "shared attachment download; redirect mode 302 unless attachment=1"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Images",
+      "operationId": "GetItemImageInfos",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "ImageInfoDto omits Height/Width"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Images/{imageType}",
+      "operationId": "GetItemImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "serves original bytes; ignores imageIndex and resize/format/quality query params"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/Images/{imageType}",
+      "operationId": "SetItemImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "admin upload; ignores imageIndex query"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Items/{itemId}/Images/{imageType}",
+      "operationId": "DeleteItemImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "admin delete; drops whole image type; ignores imageIndex query"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
+      "operationId": "GetItemImageByIndex",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "serves indexed original bytes with ETag/304/Range and detected JPEG/PNG type; Primary/Logo/Thumb use one slot and Backdrop is indexed; missing images use official JSON string/ProblemDetails shapes"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
+      "operationId": "SetItemImageByIndex",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "admin raw/base64 upload capped at 4 MiB with bounded decode and disk metadata; Primary/Logo/Thumb nonzero maps to index 0 like official; Backdrop indexes preserved; legacy index 0 synchronized"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
+      "operationId": "DeleteItemImageByIndex",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "admin delete with official single-slot nonzero no-op and transactional Backdrop compaction; index 0 clears the legacy slot/files; 204"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}/Index",
+      "operationId": "UpdateItemImageIndex",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "admin Backdrop reorder with contiguous-index validation, transactional row shift and content-addressed files; Primary/Logo/Thumb reorder returns official 400 text; 204 on success"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}/{tag}/{format}/{maxWidth}/{maxHeight}/{percentPlayed}/{unplayedCount}",
+      "operationId": "GetItemImage2",
+      "tag": "Image",
+      "status": "partial",
+      "note": "returns original bytes; ignores imageIndex/tag/format/resize/percent"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/InstantMix",
+      "operationId": "GetInstantMixFromItem",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Intros",
+      "operationId": "GetIntros",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": "returns local Item.Segments of type Intro as virtual BaseItemDto entries and an empty QueryResult when none; separate intro media files are not synthesized and non-empty official wire shape remains unprobed"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/LocalTrailers",
+      "operationId": "GetLocalTrailers",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": "bare BaseItemDto[]; Trailer rows only; limit 50"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/MetadataEditor",
+      "operationId": "GetMetadataEditorInfo",
+      "tag": "ItemUpdate",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/PlaybackInfo",
+      "operationId": "GetPlaybackInfo",
+      "tag": "MediaInfo",
+      "status": "implemented",
+      "note": "optional ErrorCode; self/admin query userId target with target library/parental ACL; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex query overrides"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/PlaybackInfo",
+      "operationId": "GetPostedPlaybackInfo",
+      "tag": "MediaInfo",
+      "status": "implemented",
+      "note": "strict bounded PlaybackInfoDto decoding; empty/null 200, malformed/trailing/wrong types 400; body UserId ignored while query userId uses self/admin target ACL; honors source overrides and optional ErrorCode"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/Refresh",
+      "operationId": "RefreshItem",
+      "tag": "ItemRefresh",
+      "status": "implemented",
+      "note": "admin-only; background forced metadata+image refresh; ignores refresh mode query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/RemoteImages",
+      "operationId": "GetRemoteImages",
+      "tag": "RemoteImage",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/RemoteImages/Download",
+      "operationId": "DownloadRemoteImage",
+      "tag": "RemoteImage",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/RemoteImages/Providers",
+      "operationId": "GetRemoteImageProviders",
+      "tag": "RemoteImage",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/RemoteSearch/Subtitles/{language}",
+      "operationId": "SearchRemoteSubtitles",
+      "tag": "Subtitle",
+      "status": "implemented",
+      "note": "returns 6/16 RemoteSubtitleInfo fields"
+    },
+    {
+      "method": "POST",
+      "path": "/Items/{itemId}/RemoteSearch/Subtitles/{subtitleId}",
+      "operationId": "DownloadRemoteSubtitles",
+      "tag": "Subtitle",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/Similar",
+      "operationId": "GetSimilarItems",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "reads limit only of 4 query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/SpecialFeatures",
+      "operationId": "GetSpecialFeatures",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": "bare BaseItemDto[]; Extra rows only; limit 100"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/ThemeMedia",
+      "operationId": "GetThemeMedia",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/ThemeSongs",
+      "operationId": "GetThemeSongs",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "QueryResult lacks ThemeMediaResult.OwnerId; ignores userId/inheritFromParent/sortBy/sortOrder"
+    },
+    {
+      "method": "GET",
+      "path": "/Items/{itemId}/ThemeVideos",
+      "operationId": "GetThemeVideos",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Libraries/AvailableOptions",
+      "operationId": "GetLibraryOptionsInfo",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/Media/Updated",
+      "operationId": "PostUpdatedMedia",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "admin-only; reads Updates[].Path, ignores UpdateType; targeted scan or full-scan fallback; 204"
+    },
+    {
+      "method": "GET",
+      "path": "/Library/MediaFolders",
+      "operationId": "GetMediaFolders",
+      "tag": "Library",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Library/Movies/Added",
+      "operationId": "PostAddedMovies",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/Movies/Updated",
+      "operationId": "PostUpdatedMovies",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Library/PhysicalPaths",
+      "operationId": "GetPhysicalPaths",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/Refresh",
+      "operationId": "RefreshLibrary",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "admin+scanner guard for trigger; always 204"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/Series/Added",
+      "operationId": "PostAddedSeries",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/Series/Updated",
+      "operationId": "PostUpdatedSeries",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Library/VirtualFolders",
+      "operationId": "GetVirtualFolders",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "VirtualFolderInfo maps 4/8 fields (missing LibraryOptions/PrimaryImageItemId/RefreshProgress/RefreshStatus)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/VirtualFolders",
+      "operationId": "AddVirtualFolder",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Library/VirtualFolders",
+      "operationId": "RemoveVirtualFolder",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/VirtualFolders/LibraryOptions",
+      "operationId": "UpdateLibraryOptions",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/VirtualFolders/Name",
+      "operationId": "RenameVirtualFolder",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/VirtualFolders/Paths",
+      "operationId": "AddMediaPath",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Library/VirtualFolders/Paths",
+      "operationId": "RemoveMediaPath",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Library/VirtualFolders/Paths/Update",
+      "operationId": "UpdateMediaPath",
+      "tag": "LibraryStructure",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/LiveStreams/Close",
+      "operationId": "CloseLiveStream",
+      "tag": "MediaInfo",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveStreams/Open",
+      "operationId": "OpenLiveStream",
+      "tag": "MediaInfo",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/ChannelMappingOptions",
+      "operationId": "GetChannelMappingOptions",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/ChannelMappings",
+      "operationId": "SetChannelMapping",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Channels",
+      "operationId": "GetLiveTvChannels",
+      "tag": "LiveTv",
+      "status": "stub",
+      "note": "always empty QueryResult"
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Channels/{channelId}",
+      "operationId": "GetChannel",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/GuideInfo",
+      "operationId": "GetGuideInfo",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Info",
+      "operationId": "GetLiveTvInfo",
+      "tag": "LiveTv",
+      "status": "stub",
+      "note": "always IsEnabled=false"
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/ListingProviders",
+      "operationId": "AddListingProvider",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/LiveTv/ListingProviders",
+      "operationId": "DeleteListingProvider",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/ListingProviders/Default",
+      "operationId": "GetDefaultListingProvider",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/ListingProviders/Lineups",
+      "operationId": "GetLineups",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/ListingProviders/SchedulesDirect/Countries",
+      "operationId": "GetSchedulesDirectCountries",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/LiveRecordings/{recordingId}/stream",
+      "operationId": "GetLiveRecordingFile",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/LiveStreamFiles/{streamId}/stream.{container}",
+      "operationId": "GetLiveStreamFile",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Programs",
+      "operationId": "GetLiveTvPrograms",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/Programs",
+      "operationId": "GetPrograms",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Programs/Recommended",
+      "operationId": "GetRecommendedPrograms",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Programs/{programId}",
+      "operationId": "GetProgram",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Recordings",
+      "operationId": "GetRecordings",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Recordings/Folders",
+      "operationId": "GetRecordingFolders",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Recordings/Groups",
+      "operationId": "GetRecordingGroups",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Recordings/Groups/{groupId}",
+      "operationId": "GetRecordingGroup",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Recordings/Series",
+      "operationId": "GetRecordingsSeries",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Recordings/{recordingId}",
+      "operationId": "GetRecording",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/LiveTv/Recordings/{recordingId}",
+      "operationId": "DeleteRecording",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/SeriesTimers",
+      "operationId": "GetSeriesTimers",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/SeriesTimers",
+      "operationId": "CreateSeriesTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/SeriesTimers/{timerId}",
+      "operationId": "GetSeriesTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/SeriesTimers/{timerId}",
+      "operationId": "UpdateSeriesTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/LiveTv/SeriesTimers/{timerId}",
+      "operationId": "CancelSeriesTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Timers",
+      "operationId": "GetTimers",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/Timers",
+      "operationId": "CreateTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Timers/Defaults",
+      "operationId": "GetDefaultTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Timers/{timerId}",
+      "operationId": "GetTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/Timers/{timerId}",
+      "operationId": "UpdateTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/LiveTv/Timers/{timerId}",
+      "operationId": "CancelTimer",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/TunerHosts",
+      "operationId": "AddTunerHost",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/LiveTv/TunerHosts",
+      "operationId": "DeleteTunerHost",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/TunerHosts/Types",
+      "operationId": "GetTunerHostTypes",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Tuners/Discover",
+      "operationId": "DiscoverTuners",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/LiveTv/Tuners/Discvover",
+      "operationId": "DiscvoverTuners",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/LiveTv/Tuners/{tunerId}/Reset",
+      "operationId": "ResetTuner",
+      "tag": "LiveTv",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Localization/Countries",
+      "operationId": "GetCountries",
+      "tag": "Localization",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Localization/Cultures",
+      "operationId": "GetCultures",
+      "tag": "Localization",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Localization/Options",
+      "operationId": "GetLocalizationOptions",
+      "tag": "Localization",
+      "status": "implemented",
+      "note": "static single LocalizationOption"
+    },
+    {
+      "method": "GET",
+      "path": "/Localization/ParentalRatings",
+      "operationId": "GetParentalRatings",
+      "tag": "Localization",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/MediaSegments/{itemId}",
+      "operationId": "GetItemSegments",
+      "tag": "MediaSegments",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Movies/Recommendations",
+      "operationId": "GetMovieRecommendations",
+      "tag": "Movies",
+      "status": "implemented",
+      "note": "reads parentId/limit only; one SimilarToRecentlyPlayed recommendation when history exists; otherwise []"
+    },
+    {
+      "method": "GET",
+      "path": "/Movies/{itemId}/Similar",
+      "operationId": "GetSimilarMovies",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "reads limit only of 4 query params"
+    },
+    {
+      "method": "GET",
+      "path": "/MusicGenres",
+      "operationId": "GetMusicGenres",
+      "tag": "MusicGenres",
+      "status": "stub",
+      "note": "always empty QueryResult"
+    },
+    {
+      "method": "GET",
+      "path": "/MusicGenres/InstantMix",
+      "operationId": "GetInstantMixFromMusicGenreById",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/MusicGenres/{genreName}",
+      "operationId": "GetMusicGenre",
+      "tag": "MusicGenres",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/MusicGenres/{name}/Images/{imageType}",
+      "operationId": "GetMusicGenreImage",
+      "tag": "Image",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/MusicGenres/{name}/Images/{imageType}/{imageIndex}",
+      "operationId": "GetMusicGenreImageByIndex",
+      "tag": "Image",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/MusicGenres/{name}/InstantMix",
+      "operationId": "GetInstantMixFromMusicGenreByName",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Packages",
+      "operationId": "GetPackages",
+      "tag": "Package",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Packages/Installed/{name}",
+      "operationId": "InstallPackage",
+      "tag": "Package",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/Packages/Installing/{packageId}",
+      "operationId": "CancelPackageInstallation",
+      "tag": "Package",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Packages/{name}",
+      "operationId": "GetPackageInfo",
+      "tag": "Package",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Persons",
+      "operationId": "GetPersons",
+      "tag": "Persons",
+      "status": "implemented",
+      "note": "QueryResult of synthetic Person DTOs with effective-user library/parental scope and self/admin userId ACL; supports searchTerm/limit/personTypes/excludePersonTypes/appearsInItemId plus non-official startIndex/sortOrder; sortBy ignored; fields/filters/favorite/userdata/image flags ignored; limit over 200 currently falls back to 50"
+    },
+    {
+      "method": "GET",
+      "path": "/Persons/{name}",
+      "operationId": "GetPerson",
+      "tag": "Persons",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Persons/{name}/Images/{imageType}",
+      "operationId": "GetPersonImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Persons/{name}/Images/{imageType}/{imageIndex}",
+      "operationId": "GetPersonImageByIndex",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Playback/BitrateTest",
+      "operationId": "GetBitrateTestBytes",
+      "tag": "MediaInfo",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/PlayingItems/{itemId}",
+      "operationId": "OnPlaybackStart",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": "start alias through the P1-7 lifecycle; increments PlayCount and sets LastPlayedDate; maps playSessionId/mediaSourceId/positionTicks/playMethod/canSeek/isPaused/isMuted/stream-index query fields; 204"
+    },
+    {
+      "method": "DELETE",
+      "path": "/PlayingItems/{itemId}",
+      "operationId": "OnPlaybackStopped",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": "stop alias through the P1-7 lifecycle; applies official position thresholds, nil-position completion and Failed no-op; exact repeated stop is deduped so play count/history/scrobble/UserDataChanged are not duplicated; 204"
+    },
+    {
+      "method": "POST",
+      "path": "/PlayingItems/{itemId}/Progress",
+      "operationId": "OnPlaybackProgress",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": "progress alias through the P1-7 lifecycle; applies official 5/90/300 resume thresholds without incrementing PlayCount; maps position/pause/mute/seek/stream-index query fields; 204"
+    },
+    {
+      "method": "POST",
+      "path": "/Playlists",
+      "operationId": "CreatePlaylist",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "supports Name/Ids/UserId/MediaType/Users/IsPublic via query or JSON; JSON body-only defaults IsPublic true while query-only creates private; owner/admin ACL; lenient superset merges partial bodies; missing Name 400 ProblemDetails, neither body nor query Name 500 text/plain, unknown items 400 text/plain"
+    },
+    {
+      "method": "GET",
+      "path": "/Playlists/{itemId}/InstantMix",
+      "operationId": "GetInstantMixFromPlaylist",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Playlists/{playlistId}",
+      "operationId": "GetPlaylist",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "PlaylistDto OpenAccess/Shares/ItemIds; visible to owner, shares, or OpenAccess; invisible private playlist 404 Playlist not found; malformed GUID 400 ProblemDetails"
+    },
+    {
+      "method": "POST",
+      "path": "/Playlists/{playlistId}",
+      "operationId": "UpdatePlaylist",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "owner or CanEdit share ACL; updates Name/Ids/Users/IsPublic and ignores Overview like official; empty JSON object 204 no-op; malformed or empty body 400 ProblemDetails; invisible private playlist 404 Playlist not found"
+    },
+    {
+      "method": "GET",
+      "path": "/Playlists/{playlistId}/Items",
+      "operationId": "GetPlaylistItems",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "adds PlaylistItemId; honors userId query; paging/fields/images ignored; invisible private playlists 404 Playlist not found"
+    },
+    {
+      "method": "POST",
+      "path": "/Playlists/{playlistId}/Items",
+      "operationId": "AddItemToPlaylist",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "ids query with owner/CanEdit share ACL; Guid.Empty item id 400 text/plain, unknown non-empty items 204 no-op; honors userId query with admin restriction"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Playlists/{playlistId}/Items",
+      "operationId": "RemoveItemFromPlaylist",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "entryIds query with owner/CanEdit share ACL; unknown entries 204 no-op"
+    },
+    {
+      "method": "POST",
+      "path": "/Playlists/{playlistId}/Items/{itemId}/Move/{newIndex}",
+      "operationId": "MoveItem",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Playlists/{playlistId}/Users",
+      "operationId": "GetPlaylistUsers",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "owner-only list of PlaylistUserPermissions; shared/non-owner 403 empty; invisible private playlist 404 Playlist not found"
+    },
+    {
+      "method": "GET",
+      "path": "/Playlists/{playlistId}/Users/{userId}",
+      "operationId": "GetPlaylistUser",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "owner branch returns caller owner permissions; CanEdit shares inspect any share; read-only shares only self; missing share 404 User permissions not found"
+    },
+    {
+      "method": "POST",
+      "path": "/Playlists/{playlistId}/Users/{userId}",
+      "operationId": "UpdatePlaylistUser",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "owner-only share add/update honoring CanEdit (default false); Tektifin leniently allows owner-add on private playlists where official 10.10.7 returns 500"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Playlists/{playlistId}/Users/{userId}",
+      "operationId": "RemoveUserFromPlaylist",
+      "tag": "Playlists",
+      "status": "implemented",
+      "note": "validates visibility, editability, and target share; official 10.10.7 reference-equality bug makes it a 204 no-op leaving share intact; missing share 404 User permissions not found"
+    },
+    {
+      "method": "GET",
+      "path": "/Plugins",
+      "operationId": "GetPlugins",
+      "tag": "Plugins",
+      "status": "stub",
+      "note": "always []"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Plugins/{pluginId}",
+      "operationId": "UninstallPlugin",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Plugins/{pluginId}/Configuration",
+      "operationId": "GetPluginConfiguration",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Plugins/{pluginId}/Configuration",
+      "operationId": "UpdatePluginConfiguration",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Plugins/{pluginId}/Manifest",
+      "operationId": "GetPluginManifest",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/Plugins/{pluginId}/{version}",
+      "operationId": "UninstallPluginByVersion",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Plugins/{pluginId}/{version}/Disable",
+      "operationId": "DisablePlugin",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Plugins/{pluginId}/{version}/Enable",
+      "operationId": "EnablePlugin",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Plugins/{pluginId}/{version}/Image",
+      "operationId": "GetPluginImage",
+      "tag": "Plugins",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Providers/Lyrics/{lyricId}",
+      "operationId": "GetRemoteLyrics",
+      "tag": "Lyrics",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Providers/Subtitles/Subtitles/{subtitleId}",
+      "operationId": "GetRemoteSubtitles",
+      "tag": "Subtitle",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/QuickConnect/Authorize",
+      "operationId": "AuthorizeQuickConnect",
+      "tag": "QuickConnect",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/QuickConnect/Connect",
+      "operationId": "GetQuickConnectState",
+      "tag": "QuickConnect",
+      "status": "implemented",
+      "note": "returns 4/8 QuickConnectResult fields (Authenticated, Secret, Code, DateAdded)"
+    },
+    {
+      "method": "GET",
+      "path": "/QuickConnect/Enabled",
+      "operationId": "GetQuickConnectEnabled",
+      "tag": "QuickConnect",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/QuickConnect/Initiate",
+      "operationId": "InitiateQuickConnect",
+      "tag": "QuickConnect",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Repositories",
+      "operationId": "GetRepositories",
+      "tag": "Package",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Repositories",
+      "operationId": "SetRepositories",
+      "tag": "Package",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/ScheduledTasks",
+      "operationId": "GetTasks",
+      "tag": "ScheduledTasks",
+      "status": "implemented",
+      "note": "real RefreshLibrary scan task only (official lists 19; no fabricated maintenance/transcode tasks); isHidden/isEnabled filters; TaskInfo state/triggers and in-process LastExecutionResult when available"
+    },
+    {
+      "method": "POST",
+      "path": "/ScheduledTasks/Running/{taskId}",
+      "operationId": "StartTask",
+      "tag": "ScheduledTasks",
+      "status": "implemented",
+      "note": "admin-only official RefreshLibrary ID; triggers the existing asynchronous library scanner; 204; unknown task 404"
+    },
+    {
+      "method": "DELETE",
+      "path": "/ScheduledTasks/Running/{taskId}",
+      "operationId": "StopTask",
+      "tag": "ScheduledTasks",
+      "status": "implemented",
+      "note": "admin-only official RefreshLibrary ID; cancels the active asynchronous scanner when supported and idle stop is idempotent 204; unknown task 404"
+    },
+    {
+      "method": "GET",
+      "path": "/ScheduledTasks/{taskId}",
+      "operationId": "GetTask",
+      "tag": "ScheduledTasks",
+      "status": "implemented",
+      "note": "admin-only real RefreshLibrary task by stable official ID; state/triggers/description and in-process LastExecutionResult when available; unknown task 404"
+    },
+    {
+      "method": "POST",
+      "path": "/ScheduledTasks/{taskId}/Triggers",
+      "operationId": "UpdateTask",
+      "tag": "ScheduledTasks",
+      "status": "implemented",
+      "note": "admin-only bounded 16 KiB Interval/Daily/Weekly trigger validation and persistence for the real scan task; 204; unknown task 404"
+    },
+    {
+      "method": "GET",
+      "path": "/Search/Hints",
+      "operationId": "GetSearchHints",
+      "tag": "Search",
+      "status": "implemented",
+      "note": "effective-user library/parental scope and self/admin userId ACL; supports searchTerm/startIndex/limit/includeItemTypes/excludeItemTypes/parentId/isMovie/isSeries; mediaTypes parsed but ignored; isNews/isKids/isSports and includePeople/Media/Genres/Studios/Artists unsupported; SearchHint maps 13/29 fields and adds SeriesId"
+    },
+    {
+      "method": "GET",
+      "path": "/Sessions",
+      "operationId": "GetSessions",
+      "tag": "Session",
+      "status": "implemented",
+      "note": "SessionInfoDto 29/29 and PlayerStateInfo 12/12; idle top-level Tier 1 shape matches without a session allowlist; persists capabilities/viewing/custom name and own HTTP RemoteEndPoint; admin active streams included; active queue/FullItems/repeat/volume/pause projection is shared by HTTP/WebSocket; session query filters, other-session endpoint mapping and transcoding remain"
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Capabilities",
+      "operationId": "PostCapabilities",
+      "tag": "Session",
+      "status": "implemented",
+      "note": "persists bounded 4 KiB per-session PlayableMediaTypes/SupportedCommands/SupportsMediaControl/SupportsPersistentIdentifier from repeated/CSV query or JSON and reflects them in Sessions; cross-session id rejected; DeviceProfile/transcode not enabled"
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Capabilities/Full",
+      "operationId": "PostFullCapabilities",
+      "tag": "Session",
+      "status": "implemented",
+      "note": "accepts full JSON capabilities with official GeneralCommandType enum validation and the 4 KiB store bound; reflects them in Sessions; cross-session id rejected; DeviceProfile/transcode not enabled"
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Logout",
+      "operationId": "ReportSessionEnded",
+      "tag": "Session",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Playing",
+      "operationId": "ReportPlaybackStart",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": "strict bounded PlaybackStartInfo decoding; start increments PlayCount and sets LastPlayedDate; projects active PlayState/queue state; empty/malformed bodies 400 and empty object returns idle 204"
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Playing/Ping",
+      "operationId": "PingPlaybackSession",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Playing/Progress",
+      "operationId": "ReportPlaybackProgress",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": "strict bounded PlaybackProgressInfo decoding; applies official resume thresholds; projects nullable PositionTicks and full PlayState; nonempty queues update queue/FullItems while empty queues preserve them; empty object returns idle 204"
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Playing/Stopped",
+      "operationId": "ReportPlaybackStopped",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": "strict bounded PlaybackStopInfo decoding; handles Failed and negative positions, applies official stop thresholds, assigns non-nil queues while retaining FullItems, and dedupes exact repeated stops; 204"
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/Viewing",
+      "operationId": "ReportViewing",
+      "tag": "Session",
+      "status": "implemented",
+      "note": "persists the current session NowViewingItem after item ACL and reflects it in Sessions/WebSocket snapshots; mismatched sessionId rejected; admin cross-session target not implemented"
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/Command",
+      "operationId": "SendFullGeneralCommand",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/Command/{command}",
+      "operationId": "SendGeneralCommand",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/Message",
+      "operationId": "SendMessageCommand",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/Playing",
+      "operationId": "Play",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/Playing/{command}",
+      "operationId": "SendPlaystateCommand",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/System/{command}",
+      "operationId": "SendSystemCommand",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/User/{userId}",
+      "operationId": "AddUserToSession",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/Sessions/{sessionId}/User/{userId}",
+      "operationId": "RemoveUserFromSession",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Sessions/{sessionId}/Viewing",
+      "operationId": "DisplayContent",
+      "tag": "Session",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Shows/NextUp",
+      "operationId": "GetNextUp",
+      "tag": "TvShows",
+      "status": "implemented",
+      "note": "self/admin userId target ACL; strict Int32/boolean parsing and UserData/image omission; set-based SQL startIndex/limit paging without the legacy 100-series window; independent eligible-candidate total survives empty/deep/nonpositive-limit pages while disabled count is 0; seriesId/parentId/enableResumable and pinned-series ACL preserved; nextUpDateCutoff (zero officially 400), disableFirstEpisode, enableRewatching, fields/imageTypeLimit/enableImageTypes, unknown-user shape, and no-remaining-episode total semantics PROBE-NEEDED"
+    },
+    {
+      "method": "GET",
+      "path": "/Shows/Upcoming",
+      "operationId": "GetUpcomingEpisodes",
+      "tag": "TvShows",
+      "status": "implemented",
+      "note": "SQL startIndex/limit paging with page-length totals enabled/disabled; zero limit empty, negative limit defaults 30, negative start uses zero offset and echoes; self/admin userId target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED)"
+    },
+    {
+      "method": "GET",
+      "path": "/Shows/{itemId}/Similar",
+      "operationId": "GetSimilarShows",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "reads limit only of 4 query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Shows/{seriesId}/Episodes",
+      "operationId": "GetEpisodes",
+      "tag": "TvShows",
+      "status": "implemented",
+      "note": "honors season/startIndex/limit/sortBy subset; BaseItemDto field omissions apply"
+    },
+    {
+      "method": "GET",
+      "path": "/Shows/{seriesId}/Seasons",
+      "operationId": "GetSeasons",
+      "tag": "TvShows",
+      "status": "implemented",
+      "note": "BaseItemDto field omissions apply; ignores image/userdata query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Songs/{itemId}/InstantMix",
+      "operationId": "GetInstantMixFromSong",
+      "tag": "InstantMix",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Startup/Complete",
+      "operationId": "CompleteWizard",
+      "tag": "Startup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Startup/Configuration",
+      "operationId": "GetStartupConfiguration",
+      "tag": "Startup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Startup/Configuration",
+      "operationId": "UpdateInitialConfiguration",
+      "tag": "Startup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Startup/FirstUser",
+      "operationId": "GetFirstUser_2",
+      "tag": "Startup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Startup/RemoteAccess",
+      "operationId": "SetRemoteAccess",
+      "tag": "Startup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Startup/User",
+      "operationId": "GetFirstUser",
+      "tag": "Startup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Startup/User",
+      "operationId": "UpdateStartupUser",
+      "tag": "Startup",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Studios",
+      "operationId": "GetStudios",
+      "tag": "Studios",
+      "status": "implemented",
+      "note": "QueryResult of synthetic Studio DTOs with effective-user library/parental scope and self/admin userId ACL; supports startIndex/limit/searchTerm/parentId/name filters/enableTotalRecordCount plus non-official sortOrder; sortBy ignored; fields/item-type/favorite/userdata/image flags ignored; facet page cap 500"
+    },
+    {
+      "method": "GET",
+      "path": "/Studios/{name}",
+      "operationId": "GetStudio",
+      "tag": "Studios",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Studios/{name}/Images/{imageType}",
+      "operationId": "GetStudioImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Studios/{name}/Images/{imageType}/{imageIndex}",
+      "operationId": "GetStudioImageByIndex",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Buffering",
+      "operationId": "SyncPlayBuffering",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Join",
+      "operationId": "SyncPlayJoinGroup",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Leave",
+      "operationId": "SyncPlayLeaveGroup",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/SyncPlay/List",
+      "operationId": "SyncPlayGetGroups",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/MovePlaylistItem",
+      "operationId": "SyncPlayMovePlaylistItem",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/New",
+      "operationId": "SyncPlayCreateGroup",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/NextItem",
+      "operationId": "SyncPlayNextItem",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Pause",
+      "operationId": "SyncPlayPause",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Ping",
+      "operationId": "SyncPlayPing",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/PreviousItem",
+      "operationId": "SyncPlayPreviousItem",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Queue",
+      "operationId": "SyncPlayQueue",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Ready",
+      "operationId": "SyncPlayReady",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/RemoveFromPlaylist",
+      "operationId": "SyncPlayRemoveFromPlaylist",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Seek",
+      "operationId": "SyncPlaySeek",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/SetIgnoreWait",
+      "operationId": "SyncPlaySetIgnoreWait",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/SetNewQueue",
+      "operationId": "SyncPlaySetNewQueue",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/SetPlaylistItem",
+      "operationId": "SyncPlaySetPlaylistItem",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/SetRepeatMode",
+      "operationId": "SyncPlaySetRepeatMode",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/SetShuffleMode",
+      "operationId": "SyncPlaySetShuffleMode",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Stop",
+      "operationId": "SyncPlayStop",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/SyncPlay/Unpause",
+      "operationId": "SyncPlayUnpause",
+      "tag": "SyncPlay",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/System/ActivityLog/Entries",
+      "operationId": "GetLogEntries",
+      "tag": "ActivityLog",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/System/Configuration",
+      "operationId": "GetConfiguration",
+      "tag": "Configuration",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/System/Configuration",
+      "operationId": "UpdateConfiguration",
+      "tag": "Configuration",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/System/Configuration/MetadataOptions/Default",
+      "operationId": "GetDefaultMetadataOptions",
+      "tag": "Configuration",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/System/Configuration/{key}",
+      "operationId": "GetNamedConfiguration",
+      "tag": "Configuration",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/System/Configuration/{key}",
+      "operationId": "UpdateNamedConfiguration",
+      "tag": "Configuration",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/System/Endpoint",
+      "operationId": "GetEndpointInfo",
+      "tag": "System",
+      "status": "implemented",
+      "note": "derives IsLocal/IsInNetwork from trusted-proxy client IP and configured LAN CIDRs instead of a static response"
+    },
+    {
+      "method": "GET",
+      "path": "/System/Info",
+      "operationId": "GetSystemInfo",
+      "tag": "System",
+      "status": "implemented",
+      "note": "missing PackageName; adds ServerType"
+    },
+    {
+      "method": "GET",
+      "path": "/System/Info/Public",
+      "operationId": "GetPublicSystemInfo",
+      "tag": "System",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/System/Logs",
+      "operationId": "GetServerLogs",
+      "tag": "System",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/System/Logs/Log",
+      "operationId": "GetLogFile",
+      "tag": "System",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/System/Ping",
+      "operationId": "GetPingSystem",
+      "tag": "System",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/System/Ping",
+      "operationId": "PostPingSystem",
+      "tag": "System",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/System/Restart",
+      "operationId": "RestartApplication",
+      "tag": "System",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/System/Shutdown",
+      "operationId": "ShutdownApplication",
+      "tag": "System",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/System/WakeOnLanInfo",
+      "operationId": "GetWakeOnLanInfo",
+      "tag": "System",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Tmdb/ClientConfiguration",
+      "operationId": "TmdbClientConfiguration",
+      "tag": "Tmdb",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Trailers",
+      "operationId": "GetTrailers",
+      "tag": "Trailers",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Trailers/{itemId}/Similar",
+      "operationId": "GetSimilarTrailers",
+      "tag": "Library",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/UserFavoriteItems/{itemId}",
+      "operationId": "MarkFavoriteItem",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/UserFavoriteItems/{itemId}",
+      "operationId": "UnmarkFavoriteItem",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/UserImage",
+      "operationId": "GetUserImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "official /UserImage route serves the selected avatar bytes with detected content type and official ProblemDetails 404 when absent"
+    },
+    {
+      "method": "POST",
+      "path": "/UserImage",
+      "operationId": "PostUserImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "official /UserImage raw/base64 avatar upload capped at 4 MiB; persists the same avatar store as legacy user-image routes; 204"
+    },
+    {
+      "method": "DELETE",
+      "path": "/UserImage",
+      "operationId": "DeleteUserImage",
+      "tag": "Image",
+      "status": "implemented",
+      "note": "official /UserImage deletion from the shared user-image store; 204; subsequent GET returns ProblemDetails 404"
+    },
+    {
+      "method": "GET",
+      "path": "/UserItems/Resume",
+      "operationId": "GetResumeItems",
+      "tag": "Items",
+      "status": "implemented",
+      "note": "SQL startIndex/limit paging with independent totals; nonpositive limits return empty items while preserving total, negative start uses zero offset and echoes; disabled count is page length; self/admin userId path/query target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED)"
+    },
+    {
+      "method": "POST",
+      "path": "/UserItems/{itemId}/Rating",
+      "operationId": "UpdateUserItemRating",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": "self/admin userId ACL; likes=true maps to Likes=true/Rating=10, false to Likes=false/Rating=1, omitted clears both; invalid likes 400 ProblemDetails; returns UserItemDataDto"
+    },
+    {
+      "method": "DELETE",
+      "path": "/UserItems/{itemId}/Rating",
+      "operationId": "DeleteUserItemRating",
+      "tag": "UserLibrary",
+      "status": "implemented",
+      "note": "self/admin userId ACL; clears Likes/Rating while preserving other user data; returns UserItemDataDto"
+    },
+    {
+      "method": "GET",
+      "path": "/UserItems/{itemId}/UserData",
+      "operationId": "GetItemUserData",
+      "tag": "Items",
+      "status": "implemented",
+      "note": "reads caller state; ignores userId query; UserItemDataDto missing Likes/Rating"
+    },
+    {
+      "method": "POST",
+      "path": "/UserItems/{itemId}/UserData",
+      "operationId": "UpdateItemUserData",
+      "tag": "Items",
+      "status": "implemented",
+      "note": "writes caller state; ignores userId query; accepts PlaybackPositionTicks/Played/IsFavorite/PlayCount/LastPlayedDate; UserItemDataDto missing Likes/Rating"
+    },
+    {
+      "method": "POST",
+      "path": "/UserPlayedItems/{itemId}",
+      "operationId": "MarkPlayedItem",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/UserPlayedItems/{itemId}",
+      "operationId": "MarkUnplayedItem",
+      "tag": "Playstate",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/UserViews",
+      "operationId": "GetUserViews",
+      "tag": "UserViews",
+      "status": "implemented",
+      "note": "self/admin userId targeting with /Users/{userId}/Views alias and path precedence; non-admin cross-user 403 text/plain; applies target libraries/OrderedViews/MyMediaExcludes and includeHidden; ignores paging/includeExternalContent/presetViews including invalid presetViews; unknown-user shape PROBE-NEEDED; legacy /library/mediafolders stays caller-scoped"
+    },
+    {
+      "method": "GET",
+      "path": "/UserViews/GroupingOptions",
+      "operationId": "GetGroupingOptions",
+      "tag": "UserViews",
+      "status": "implemented",
+      "note": "returns the target user accessible library root views as SpecialViewOptionDto Id/Name; self/admin ACL; controller alias shares the implementation"
+    },
+    {
+      "method": "GET",
+      "path": "/Users",
+      "operationId": "GetUsers",
+      "tag": "User",
+      "status": "implemented",
+      "note": "bare safe UserDto array for every authenticated caller including non-admin; strict isHidden/isDisabled equality filters with invalid boolean 400 ProblemDetails; credentials excluded through toUserDto; no startIndex/limit QueryResult paging"
+    },
+    {
+      "method": "POST",
+      "path": "/Users",
+      "operationId": "UpdateUser",
+      "tag": "User",
+      "status": "implemented",
+      "note": "legacy UpdateUser renames Name and persists/merges full 16-field Configuration; admin/self/EnableUserPreferenceAccess ACL; lenient partial bodies accepted unlike official UserDto model validation"
+    },
+    {
+      "method": "POST",
+      "path": "/Users/AuthenticateByName",
+      "operationId": "AuthenticateUserByName",
+      "tag": "User",
+      "status": "implemented",
+      "note": "accepts Username and Pw (plus Password alias); returns AuthenticationResult"
+    },
+    {
+      "method": "POST",
+      "path": "/Users/AuthenticateWithQuickConnect",
+      "operationId": "AuthenticateWithQuickConnect",
+      "tag": "User",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Users/Configuration",
+      "operationId": "UpdateUserConfiguration",
+      "tag": "User",
+      "status": "implemented",
+      "note": "full 16-field UserConfiguration persisted (incl CastReceiverId); query userId and admin/self/preference ACL; omitted fields merge with current values as a lenient superset; invalid CastReceiverId keeps prior valid receiver"
+    },
+    {
+      "method": "POST",
+      "path": "/Users/ForgotPassword",
+      "operationId": "ForgotPassword",
+      "tag": "User",
+      "status": "implemented",
+      "note": "local existing user writes mode-0600 passwordreset<id>.json with 30-minute PIN and returns PinCode; unknown/remote returns InNetworkRequired; default provider fallback matches official"
+    },
+    {
+      "method": "POST",
+      "path": "/Users/ForgotPassword/Pin",
+      "operationId": "ForgotPasswordPin",
+      "tag": "User",
+      "status": "implemented",
+      "note": "redeems matching reset files (hyphen-insensitive PIN match), stores submitted PIN as password, deletes files; expired files pruned on redemption; unmatched returns 404 production text"
+    },
+    {
+      "method": "GET",
+      "path": "/Users/Me",
+      "operationId": "GetCurrentUser",
+      "tag": "User",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Users/New",
+      "operationId": "CreateUserByName",
+      "tag": "User",
+      "status": "implemented",
+      "note": "optional/empty/short passwords accepted; 10.10.7 defaults (IsHidden=true, HidePlayedInLatest=true, CastReceiverId=F007D354); admin elevation only; username regex validation"
+    },
+    {
+      "method": "POST",
+      "path": "/Users/Password",
+      "operationId": "UpdateUserPassword",
+      "tag": "User",
+      "status": "implemented",
+      "note": "honors userId query and legacy route; CurrentPw/NewPw/ResetPassword; ignores legacy CurrentPassword like official; admin changing another skips current check; password changes revoke other non-API-key sessions; ResetPassword clears non-admin password without revoking"
+    },
+    {
+      "method": "GET",
+      "path": "/Users/Public",
+      "operationId": "GetPublicUsers",
+      "tag": "User",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Users/{userId}",
+      "operationId": "GetUserById",
+      "tag": "User",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "DELETE",
+      "path": "/Users/{userId}",
+      "operationId": "DeleteUser",
+      "tag": "User",
+      "status": "implemented",
+      "note": ""
+    },
+    {
+      "method": "POST",
+      "path": "/Users/{userId}/Policy",
+      "operationId": "UpdateUserPolicy",
+      "tag": "User",
+      "status": "implemented",
+      "note": "persists full 43-field UserPolicy incl extras/schedules (transcode flags inert); last-admin/admin-disable/last-enabled guards; disabling revokes other non-API-key sessions; partial payloads merge leniently vs official required provider IDs; EnableLyricManagement round-trips true while official 10.10.7 DTO hardcodes false"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Videos/ActiveEncodings",
+      "operationId": "StopEncodingProcess",
+      "tag": "HlsSegment",
+      "status": "stub",
+      "note": "no-op 204; ignores query/body"
+    },
+    {
+      "method": "POST",
+      "path": "/Videos/MergeVersions",
+      "operationId": "MergeVersions",
+      "tag": "Videos",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/AdditionalParts",
+      "operationId": "GetAdditionalPart",
+      "tag": "Videos",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Videos/{itemId}/AlternateSources",
+      "operationId": "DeleteAlternateSources",
+      "tag": "Videos",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "POST",
+      "path": "/Videos/{itemId}/Subtitles",
+      "operationId": "UploadSubtitle",
+      "tag": "Subtitle",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/Videos/{itemId}/Subtitles/{index}",
+      "operationId": "DeleteSubtitle",
+      "tag": "Subtitle",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/Trickplay/{width}/tiles.m3u8",
+      "operationId": "GetTrickplayHlsPlaylist",
+      "tag": "Trickplay",
+      "status": "implemented",
+      "note": "serves pre-generated trickplay playlists only; never generates tiles"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/Trickplay/{width}/{index}.jpg",
+      "operationId": "GetTrickplayTileImage",
+      "tag": "Trickplay",
+      "status": "implemented",
+      "note": "serves pre-generated tiles only; never generates tiles"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/hls/{playlistId}/stream.m3u8",
+      "operationId": "GetHlsPlaylistLegacy",
+      "tag": "HlsSegment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/hls/{playlistId}/{segmentId}.{segmentContainer}",
+      "operationId": "GetHlsVideoSegmentLegacy",
+      "tag": "HlsSegment",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/hls1/{playlistId}/{segmentId}.{container}",
+      "operationId": "GetHlsVideoSegment",
+      "tag": "DynamicHls",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/live.m3u8",
+      "operationId": "GetLiveHlsStream",
+      "tag": "DynamicHls",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/main.m3u8",
+      "operationId": "GetVariantHlsVideoPlaylist",
+      "tag": "DynamicHls",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/master.m3u8",
+      "operationId": "GetMasterHlsVideoPlaylist",
+      "tag": "DynamicHls",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/stream",
+      "operationId": "GetVideoStream",
+      "tag": "Videos",
+      "status": "implemented",
+      "note": "direct-play only; honors mediaSourceId; ignores transcoding/startTicks query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/stream.{container}",
+      "operationId": "GetVideoStreamByContainer",
+      "tag": "Videos",
+      "status": "implemented",
+      "note": "direct-play only; honors mediaSourceId; container suffix ignored; ignores transcoding query params"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8",
+      "operationId": "GetSubtitlePlaylist",
+      "tag": "Subtitle",
+      "status": "missing",
+      "note": "6-segment subtitle branch reaches text handler with m3u8 ext; no HLS playlist"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/Stream.{routeFormat}",
+      "operationId": "GetSubtitle",
+      "tag": "Subtitle",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{routeItemId}/{routeMediaSourceId}/Subtitles/{routeIndex}/{routeStartPositionTicks}/Stream.{routeFormat}",
+      "operationId": "GetSubtitleWithTicks",
+      "tag": "Subtitle",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Videos/{videoId}/{mediaSourceId}/Attachments/{index}",
+      "operationId": "GetAttachment",
+      "tag": "VideoAttachments",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/Years",
+      "operationId": "GetYears",
+      "tag": "Years",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/Years/{year}",
+      "operationId": "GetYear",
+      "tag": "Years",
+      "status": "implemented",
+      "note": "Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness)"
+    },
+    {
+      "method": "GET",
+      "path": "/web/ConfigurationPage",
+      "operationId": "GetDashboardConfigurationPage",
+      "tag": "Dashboard",
+      "status": "missing",
+      "note": ""
+    },
+    {
+      "method": "GET",
+      "path": "/web/ConfigurationPages",
+      "operationId": "GetConfigurationPages",
+      "tag": "Dashboard",
+      "status": "missing",
+      "note": ""
+    }
+  ]
 }

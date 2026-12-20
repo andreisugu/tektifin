@@ -40,7 +40,7 @@ type MetadataEditorInfo struct {
 	Countries             []CountryInfo    `json:"Countries"`
 	Cultures              []CultureDto     `json:"Cultures"`
 	ExternalIdInfos       []ExternalIdInfo `json:"ExternalIdInfos"`
-	ContentType           string           `json:"ContentType"`
+	ContentType           string           `json:"ContentType,omitempty"`
 	ContentTypeOptions    []NameValuePair  `json:"ContentTypeOptions"`
 }
 
@@ -528,13 +528,12 @@ func (h *Handler) handleGetMetadataEditorInfo(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
+	// Official Jellyfin omits ContentType entirely when no per-item override
+	// is set; it does not fall back to the library collection type.
 	contentType, err := h.store.GetItemContentType(it.ID)
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
-	}
-	if contentType == "" {
-		contentType = h.p2ItemCollectionType(it)
 	}
 	info := MetadataEditorInfo{
 		ParentalRatingOptions: append([]ParentalRating{}, localizationParentalRatings...),
@@ -553,10 +552,9 @@ func (h *Handler) handleUpdateItemContentType(w http.ResponseWriter, r *http.Req
 		return
 	}
 	value := strings.TrimSpace(queryAny(r.URL.Query(), "value", "Value", "contentType", "ContentType"))
-	if value == "" {
-		writeWireValidationProblem(w, "value", "The content type value is required.")
-		return
-	}
+	// Official Jellyfin accepts an empty value to clear the content-type
+	// override and returns 204 No Content. SetItemContentType with an empty
+	// string already removes the stored override.
 	if err := h.store.SetItemContentType(it.ID, value); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeWireNotFoundProblem(w)
@@ -621,8 +619,18 @@ func (h *Handler) p2RemoteImageProviderNames(it *store.Item) []string {
 }
 
 func (h *Handler) handleGetRemoteImageProviders(w http.ResponseWriter, r *http.Request, itemID string) {
-	it, ok := h.p2AdminItem(w, r, itemID)
-	if !ok {
+	u := currentUser(r)
+	if u == nil {
+		writeAuthChallenge(w)
+		return
+	}
+	if h.store == nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	it, err := h.store.GetItem(store.NormalizeID(itemID), "", false)
+	if err != nil {
+		writeWireNotFoundProblem(w)
 		return
 	}
 	writeJSON(w, http.StatusOK, h.p2RemoteImageProviders(it))

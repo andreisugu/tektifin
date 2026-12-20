@@ -672,7 +672,9 @@ func (h *Handler) handleP2BitrateTest(w http.ResponseWriter, r *http.Request) {
 	if raw := queryAny(r.URL.Query(), "size", "Size"); raw != "" {
 		value, err := strconv.Atoi(raw)
 		if err != nil || value <= 0 || value > p25MaxBitrateSize {
-			writeWireException(w, wireExceptionArgument)
+			// Official Jellyfin returns a JSON validation ProblemDetails for an
+			// invalid size parameter, matching ASP.NET model validation.
+			writeWireValidationProblem(w, "size", "The requested size must be greater than or equal to 1 and less than or equal to 100000000")
 			return
 		}
 		size = value

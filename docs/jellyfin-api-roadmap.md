@@ -7,12 +7,12 @@
 ## 1. Planning baseline
 
 <!-- BEGIN GENERATED:roadmap-baseline -->
-The audit finds **145 implemented / 5 partial / 8 stub / 204 missing** across 362 official OpenAPI operations (**158 touched, 43.6%**). Of the **217 open operations** (partial + stub + missing), this roadmap schedules **88** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
+The audit finds **199 implemented / 1 partial / 5 stub / 157 missing** across 362 official OpenAPI operations (**205 touched, 56.6%**). Of the **163 open operations** (partial + stub + missing), this roadmap schedules **34** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
 
 | Bucket | Open operations | Missing | Partial | Stub |
 |---|---|---|---|---|
 | Phase 1 — Core client parity | 0 | 0 | 0 | 0 |
-| Phase 2 — Library/admin completeness | 54 | 47 | 4 | 3 |
+| Phase 2 — Library/admin completeness | 0 | 0 | 0 | 0 |
 | Phase 3 — Remote control & long-tail | 13 | 13 | 0 | 0 |
 | Phase 4 — SyncPlay | 21 | 21 | 0 | 0 |
 | Anti-goal | 101 | 96 | 1 | 4 |
@@ -131,7 +131,7 @@ The P1-1 through P1-6 rows below retain their original scope and acceptance crit
 | **P1-6** | Filter, views & API keys (5): `/Items/Filters2` partial, `/UserViews/GroupingOptions` missing, `/Auth/Keys` GET/POST + `/Auth/Keys/{key}` DELETE missing | Add `QueryFilters` response (`Genres NameGuidPair[]`, `Tags string[]`) and full filtering params; expose real grouping options; implement API key list/create/revoke with admin auth and safe secret handling consistent with existing admin console (show secret only on create); golden tests for self/admin | +≤0.25 MiB; secrets/token rows bounded/existing sessions table; no new crypto deps (use existing stdlib) |
 | **P1-7** | Query/DTO/body sweep on implemented routes | Expand `BaseItemDto` to 153 official keys and `MediaStream`/`MediaSourceInfo`/`SessionInfoDto`/`PlayerStateInfo`/`UserPolicy`/`UserConfiguration`/`UserDto` keys to schema sets, populating known values and null/zero placeholders for inert transcode fields; complete query handling for `/Items` (all non-anti-goal params), `/Search/Hints`, `/Genres`, `/Persons`, `/Studios`, `/Items/Latest`, `/UserItems/Resume`, `/UserViews`, `/Users`, `/Shows/NextUp`/Episodes/Seasons/Upcoming, theme routes; add `userId` target semantics where allowed; align missed body subsets for `/Items/{id}`, `/PlaybackInfo`, `/Sessions/Playing*`, `/UserItems/{id}/UserData`; verify with Tier 1 schema tests | +≤0.75 MiB steady; SQL query plans/indexes verified for new filters; no N+1; response payload gzip already bounded; stay under hard 128M |
 
-### Phase 2 — Library/admin/media completeness (54 scheduled open operations)
+### Phase 2 — Library/admin/media completeness (0 scheduled open operations)
 
 **Goal:** close remaining core library management, metadata/images, subtitles, diagnostics, years/trailers and topology routes. Target after phase: **≥199 / 362 implemented**.
 
@@ -196,17 +196,17 @@ These operations remain missing/stub/partial by design. For client compatibility
 <!-- BEGIN GENERATED:roadmap-ledger -->
 ## 6. Full disposition ledger by official tag (all 60 tags, 362 operations)
 
-Every operation is accounted for: implemented (145), Phase 1 (0), Phase 2 (54), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
+Every operation is accounted for: implemented (199), Phase 1 (0), Phase 2 (0), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
 
 | Tag | Total | Implemented | Open | Disposition of open operations |
 |---|---|---|---|---|
-| ActivityLog | 1 | 0 | 1 | Phase 2 1 |
+| ActivityLog | 1 | 1 | 0 | complete / no route gaps |
 | ApiKey | 3 | 3 | 0 | complete / no route gaps |
 | Artists | 3 | 0 | 3 | Deferred music/books 3 |
 | Audio | 2 | 2 | 0 | complete / no route gaps |
-| Branding | 3 | 1 | 2 | Phase 2 2 |
+| Branding | 3 | 3 | 0 | complete / no route gaps |
 | Channels | 5 | 0 | 5 | Anti-goal 5 |
-| ClientLog | 1 | 0 | 1 | Phase 2 1 |
+| ClientLog | 1 | 1 | 0 | complete / no route gaps |
 | Collection | 3 | 3 | 0 | complete / no route gaps |
 | Configuration | 5 | 0 | 5 | Anti-goal 5 |
 | Dashboard | 2 | 0 | 2 | Anti-goal 2 |
@@ -217,18 +217,18 @@ Every operation is accounted for: implemented (145), Phase 1 (0), Phase 2 (54), 
 | Filter | 2 | 2 | 0 | complete / no route gaps |
 | Genres | 2 | 2 | 0 | complete / no route gaps |
 | HlsSegment | 5 | 0 | 5 | Anti-goal 5 |
-| Image | 24 | 11 | 13 | Phase 2 9, Anti-goal 1, Deferred music/books 3 |
+| Image | 24 | 20 | 4 | Anti-goal 1, Deferred music/books 3 |
 | InstantMix | 8 | 0 | 8 | Deferred music/books 8 |
-| ItemLookup | 11 | 4 | 7 | Phase 2 3, Deferred music/books 4 |
+| ItemLookup | 11 | 7 | 4 | Deferred music/books 4 |
 | ItemRefresh | 1 | 1 | 0 | complete / no route gaps |
-| ItemUpdate | 3 | 1 | 2 | Phase 2 2 |
+| ItemUpdate | 3 | 3 | 0 | complete / no route gaps |
 | Items | 4 | 4 | 0 | complete / no route gaps |
-| Library | 25 | 11 | 14 | Phase 2 12, Deferred music/books 2 |
-| LibraryStructure | 8 | 1 | 7 | Phase 2 7 |
+| Library | 25 | 23 | 2 | Deferred music/books 2 |
+| LibraryStructure | 8 | 8 | 0 | complete / no route gaps |
 | LiveTv | 41 | 0 | 41 | Anti-goal 41 |
 | Localization | 4 | 4 | 0 | complete / no route gaps |
 | Lyrics | 6 | 0 | 6 | Deferred music/books 6 |
-| MediaInfo | 5 | 2 | 3 | Phase 2 1, Anti-goal 2 |
+| MediaInfo | 5 | 3 | 2 | Anti-goal 2 |
 | MediaSegments | 1 | 1 | 0 | complete / no route gaps |
 | Movies | 1 | 1 | 0 | complete / no route gaps |
 | MusicGenres | 2 | 0 | 2 | Deferred music/books 2 |
@@ -238,19 +238,19 @@ Every operation is accounted for: implemented (145), Phase 1 (0), Phase 2 (54), 
 | Playstate | 9 | 9 | 0 | complete / no route gaps |
 | Plugins | 9 | 0 | 9 | Anti-goal 9 |
 | QuickConnect | 4 | 4 | 0 | complete / no route gaps |
-| RemoteImage | 3 | 0 | 3 | Phase 2 3 |
+| RemoteImage | 3 | 3 | 0 | complete / no route gaps |
 | ScheduledTasks | 5 | 5 | 0 | complete / no route gaps |
 | Search | 1 | 1 | 0 | complete / no route gaps |
 | Session | 16 | 7 | 9 | Phase 3 9 |
 | Startup | 7 | 0 | 7 | Anti-goal 7 |
 | Studios | 2 | 2 | 0 | complete / no route gaps |
-| Subtitle | 10 | 2 | 8 | Phase 2 5, Phase 3 2, Anti-goal 1 |
+| Subtitle | 10 | 7 | 3 | Phase 3 2, Anti-goal 1 |
 | Suggestions | 1 | 1 | 0 | complete / no route gaps |
 | SyncPlay | 21 | 0 | 21 | Phase 4 21 |
-| System | 10 | 5 | 5 | Phase 2 2, Anti-goal 3 |
+| System | 10 | 7 | 3 | Anti-goal 3 |
 | TimeSync | 1 | 1 | 0 | complete / no route gaps |
 | Tmdb | 1 | 0 | 1 | Phase 3 1 |
-| Trailers | 1 | 0 | 1 | Phase 2 1 |
+| Trailers | 1 | 1 | 0 | complete / no route gaps |
 | Trickplay | 2 | 2 | 0 | complete / no route gaps |
 | TvShows | 4 | 4 | 0 | complete / no route gaps |
 | UniversalAudio | 1 | 0 | 1 | Anti-goal 1 |
@@ -258,8 +258,8 @@ Every operation is accounted for: implemented (145), Phase 1 (0), Phase 2 (54), 
 | UserLibrary | 10 | 10 | 0 | complete / no route gaps |
 | UserViews | 2 | 2 | 0 | complete / no route gaps |
 | VideoAttachments | 1 | 0 | 1 | Phase 3 1 |
-| Videos | 5 | 2 | 3 | Phase 2 3 |
-| Years | 2 | 0 | 2 | Phase 2 2 |
+| Videos | 5 | 5 | 0 | complete / no route gaps |
+| Years | 2 | 2 | 0 | complete / no route gaps |
 <!-- END GENERATED:roadmap-ledger -->
 
 ## 7. Frugality and release gates

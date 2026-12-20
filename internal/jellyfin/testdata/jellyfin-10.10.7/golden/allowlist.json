@@ -1227,6 +1227,67 @@
     "Items[1].Taglines",
     "Items[1].Tags"
    ]
+  },
+  {
+   "step": "p22_library_options_items/p22-trailers",
+   "reason": "TRAILER_PLUGIN_ANTI_GOAL: official Jellyfin returns 500 without a trailer plugin installed; Tektifin returns 200 with an empty QueryResult (frugality anti-goal: no plugin fabrications)",
+   "allowStatus": true,
+   "allowContentType": true,
+   "allowBody": true
+  },
+  {
+   "step": "p22_library_options_items/p22-similar-trailers",
+   "reason": "TRAILER_PLUGIN_ANTI_GOAL: official Jellyfin returns 500 without a trailer plugin installed; Tektifin returns 200 with an empty QueryResult (frugality anti-goal: no plugin fabrications)",
+   "allowStatus": true,
+   "allowContentType": true,
+   "allowBody": true
+  },
+  {
+   "step": "p21_library_structure/p21-virtual-folders-initial",
+   "reason": "BUILTIN_VIRTUAL_FOLDERS_DIVERGENCE: official Jellyfin includes built-in Collections/playlists folders as extra array items; Tektifin lists configured libraries only (anti-goal: no fabricated built-in folders)",
+   "allowBody": true
+  },
+  {
+   "step": "p21_library_structure/p21-capture-library",
+   "reason": "BUILTIN_VIRTUAL_FOLDERS_DIVERGENCE: official Jellyfin includes built-in Collections/playlists folders as extra array items; Tektifin lists configured libraries only (anti-goal: no fabricated built-in folders)",
+   "allowBody": true
+  },
+  {
+   "step": "p21_library_structure/p21-virtual-folders-restored",
+   "reason": "BUILTIN_VIRTUAL_FOLDERS_DIVERGENCE: official Jellyfin includes built-in Collections/playlists folders as extra array items; Tektifin lists configured libraries only (anti-goal: no fabricated built-in folders)",
+   "allowBody": true
+  },
+  {
+   "step": "p21_library_structure/p21-physical-paths",
+   "reason": "BUILTIN_VIRTUAL_FOLDERS_DIVERGENCE: official Jellyfin includes built-in Collections/playlists physical paths as extra array items; Tektifin lists configured library paths only (anti-goal: no fabricated built-in paths)",
+   "allowBody": true
+  },
+  {
+   "step": "p22_library_options_items/p22-physical-paths",
+   "reason": "BUILTIN_VIRTUAL_FOLDERS_DIVERGENCE: official Jellyfin includes built-in Collections/playlists physical paths as extra array items; Tektifin lists configured library paths only (anti-goal: no fabricated built-in paths)",
+   "allowBody": true
+  },
+  {
+   "step": "p23_metadata_remote/p23-remote-providers",
+   "reason": "METADATA_PLUGIN_ANTI_GOAL: official Jellyfin includes bundled metadata plugins (2 providers); Tektifin has 0 when TMDB key is unset offline (anti-goal: no fabricated plugin listings without credentials)",
+   "allowBody": true
+  },
+  {
+   "step": "p23_metadata_remote/p23-remote-providers-viewer-denied",
+   "reason": "METADATA_PLUGIN_ANTI_GOAL: official Jellyfin includes bundled metadata plugins (2 providers) for any authenticated user; Tektifin has 0 when TMDB key is unset offline (anti-goal: no fabricated plugin listings without credentials)",
+   "allowBody": true
+  },
+  {
+   "step": "p25_diagnostics/p25-logs",
+   "reason": "LOGGING_BACKEND_DIVERGENCE: official Jellyfin writes startup log files on disk (1 file); Tektifin logs to stdout/journald (0 files until client log uploaded) (environment divergence)",
+   "allowBody": true
+  },
+  {
+   "step": "p21_library_structure/p21-options-malformed",
+   "reason": "P21_MODELSTATE_KEYS_DEFERRED: validation status and ProblemDetails type/title/status match, but ASP.NET ModelState error-key paths differ from Tektifin validation keys; exact differing keys are allowlisted",
+   "allowMissingKeys": [
+    "errors.$.Id"
+   ]
   }
  ]
 }

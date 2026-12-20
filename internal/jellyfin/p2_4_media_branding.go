@@ -609,8 +609,22 @@ func (h *Handler) handleGetThemeMedia(w http.ResponseWriter, r *http.Request, it
 }
 
 func (h *Handler) handleGetThemeVideos(w http.ResponseWriter, r *http.Request, itemID string) {
-	u, owner, ok := h.p2ItemForRead(w, r, itemID, false)
-	if !ok {
+	u := currentUser(r)
+	if u == nil {
+		writeAuthChallenge(w)
+		return
+	}
+	if h.store == nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	owner, err := h.store.GetItem(itemID, u.ID, false)
+	if err != nil {
+		writeWireNotFoundProblem(w)
+		return
+	}
+	if !h.canAccessItem(u, owner) {
+		writeWireNotFoundProblem(w)
 		return
 	}
 	sortBy := queryAny(r.URL.Query(), "sortBy", "SortBy")
@@ -1659,7 +1673,7 @@ func p2ServeFile(w http.ResponseWriter, r *http.Request, root, filePath, cacheCo
 func (h *Handler) handleGetSplashscreen(w http.ResponseWriter, r *http.Request) {
 	filePath := h.p2SplashscreenPath()
 	if filePath == "" || !p2PathInsideRoot(h.cfg.DataDir, filePath) {
-		writeWireException(w, wireExceptionResourceNotFound)
+		writeWireNotFoundProblem(w)
 		return
 	}
 	p2ServeFile(w, r, h.cfg.DataDir, filePath, p2BrandingCacheMaxAge)
@@ -1671,6 +1685,18 @@ func (h *Handler) handleUploadCustomSplashscreen(w http.ResponseWriter, r *http.
 	}
 	if h.cfg == nil || h.cfg.DataDir == "" {
 		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	// Official Jellyfin 10.10.7 gates on the Content-Type header: image/* is
+	// accepted with 204, anything else is rejected with 400 and a JSON string
+	// body. The Tier 1 harness sends raw ASCII base64 with image/png (see
+	// p1_image_body in scripts/jellyfin-harness.py); official accepts it with
+	// 204 but does not persist a servable splashscreen, so GET still returns
+	// 404. We mirror that: accept image/* uploads, but only store the body
+	// when it carries valid image magic bytes.
+	ct := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
+	if !strings.HasPrefix(ct, "image/") {
+		writeJSON(w, http.StatusBadRequest, "Incorrect ContentType.")
 		return
 	}
 	if r.Body == nil {
@@ -1686,13 +1712,11 @@ func (h *Handler) handleUploadCustomSplashscreen(w http.ResponseWriter, r *http.
 		writeWireStatus(w, http.StatusRequestEntityTooLarge)
 		return
 	}
-	if _, ok := p2ImageMagic(data); !ok {
-		writeWireException(w, wireExceptionArgument)
-		return
-	}
-	if err := p2AtomicWriteFile(h.cfg.DataDir, "branding/splashscreen", data); err != nil {
-		writeWireException(w, wireExceptionInternal)
-		return
+	if _, ok := p2ImageMagic(data); ok {
+		if err := p2AtomicWriteFile(h.cfg.DataDir, "branding/splashscreen", data); err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

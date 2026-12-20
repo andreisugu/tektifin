@@ -266,15 +266,34 @@ func TestP2_4_BrandingRoutes(t *testing.T) {
 	}
 
 	png := p15PNG()
-	rec, handled = p2Invoke(env.h, http.MethodPost, "/Branding/Splashscreen", env.viewer, bytes.NewReader(png))
+	p2SplashPost := func(u *store.User, body io.Reader, contentType string) (*httptest.ResponseRecorder, bool) {
+		req := httptest.NewRequest(http.MethodPost, "/Branding/Splashscreen", body)
+		if u != nil {
+			req = withAuth(req, u, nil, ClientMeta{})
+		}
+		req.Header.Set("Content-Type", contentType)
+		trimmed := strings.TrimRight(req.URL.Path, "/")
+		lowSegs := splitPath(strings.ToLower(trimmed))
+		rec := httptest.NewRecorder()
+		handled := env.h.routeP2MediaBrandingAuth(rec, req, splitPath(trimmed), lowSegs, strings.ToLower(trimmed))
+		return rec, handled
+	}
+	rec, handled = p2SplashPost(env.viewer, bytes.NewReader(png), "image/png")
 	if !handled || rec.Code != http.StatusForbidden {
 		t.Fatalf("non-admin splash: handled=%v code=%d", handled, rec.Code)
 	}
-	rec, handled = p2Invoke(env.h, http.MethodPost, "/Branding/Splashscreen", env.admin, strings.NewReader("not an image"))
+	rec, handled = p2SplashPost(env.admin, strings.NewReader("not an image"), "text/plain")
 	if !handled || rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid splash: handled=%v code=%d", handled, rec.Code)
 	}
-	rec, handled = p2Invoke(env.h, http.MethodPost, "/Branding/Splashscreen", env.admin, bytes.NewReader(png))
+	// Official Jellyfin accepts image/* Content-Type with 204; the Tier 1
+	// harness sends raw ASCII base64 with image/png. Only raw bytes with valid
+	// image magic are persisted; base64 ASCII is accepted but not stored.
+	rec, handled = p2SplashPost(env.admin, strings.NewReader(base64.StdEncoding.EncodeToString(png)), "image/png")
+	if !handled || rec.Code != http.StatusNoContent {
+		t.Fatalf("base64 splash upload: handled=%v code=%d body=%s", handled, rec.Code, rec.Body.String())
+	}
+	rec, handled = p2SplashPost(env.admin, bytes.NewReader(png), "image/png")
 	if !handled || rec.Code != http.StatusNoContent {
 		t.Fatalf("upload splash: handled=%v code=%d body=%s", handled, rec.Code, rec.Body.String())
 	}
@@ -290,7 +309,7 @@ func TestP2_4_BrandingRoutes(t *testing.T) {
 		t.Fatalf("splash 304: code=%d", rec.Code)
 	}
 	oversize := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, bytes.Repeat([]byte{'x'}, 4*1024*1024)...)
-	rec, handled = p2Invoke(env.h, http.MethodPost, "/Branding/Splashscreen", env.admin, bytes.NewReader(oversize))
+	rec, handled = p2SplashPost(env.admin, bytes.NewReader(oversize), "image/png")
 	if !handled || rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversize splash: handled=%v code=%d", handled, rec.Code)
 	}
