@@ -209,3 +209,95 @@ func TestFilenameAndSidecarParsers(t *testing.T) {
 		t.Fatalf("sidecar=%+v ok=%v", sub, ok)
 	}
 }
+
+// TestProbeMKVFlagHearingImpaired builds a synthetic MKV whose subtitle track
+// entries carry the Matroska FlagHearingImpaired disposition (EBML ID 0x55AB)
+// and asserts the prober persists it into store.MediaStream.HearingImpaired —
+// the capture-proven mapping official 10.10.7 applies ("Probe Subs" idx 7:
+// embedded hearing_impaired subrip -> IsHearingImpaired=true).
+func TestProbeMKVFlagHearingImpaired(t *testing.T) {
+	hiSubTrack := bytes.Join([][]byte{
+		ebmlElem(ebmlIDTrackType, []byte{17}),
+		ebmlElem(ebmlIDCodecID, []byte("S_TEXT/UTF8")),
+		ebmlElem(ebmlIDLanguage, []byte("eng")),
+		ebmlElem(ebmlIDFlagHearingImpaired, []byte{1}),
+	}, nil)
+	plainSubTrack := bytes.Join([][]byte{
+		ebmlElem(ebmlIDTrackType, []byte{17}),
+		ebmlElem(ebmlIDCodecID, []byte("S_TEXT/UTF8")),
+		ebmlElem(ebmlIDLanguage, []byte("spa")),
+		ebmlElem(ebmlIDFlagHearingImpaired, []byte{0}),
+	}, nil)
+	noFlagSubTrack := bytes.Join([][]byte{
+		ebmlElem(ebmlIDTrackType, []byte{17}),
+		ebmlElem(ebmlIDCodecID, []byte("S_TEXT/ASS")),
+		ebmlElem(ebmlIDLanguage, []byte("jpn")),
+	}, nil)
+	tracksPayload := bytes.Join([][]byte{
+		ebmlElem(ebmlIDTrackEntry, hiSubTrack),
+		ebmlElem(ebmlIDTrackEntry, plainSubTrack),
+		ebmlElem(ebmlIDTrackEntry, noFlagSubTrack),
+	}, nil)
+	segPayload := bytes.Join([][]byte{ebmlElem(ebmlIDTracks, tracksPayload)}, nil)
+	mkv := append(ebmlElem(ebmlIDHeader, []byte{0x42, 0x82, 0x88, 'm', 'a', 't', 'r', 'o', 's', 'k', 'a'}), ebmlElem(ebmlIDSegment, segPayload)...)
+
+	res, err := Probe(context.Background(), memReader{"hi.mkv": mkv}, "hi.mkv", int64(len(mkv)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Streams) != 3 {
+		t.Fatalf("expected 3 streams, got %+v", res.Streams)
+	}
+	if !res.Streams[0].HearingImpaired {
+		t.Errorf("stream 0 (FlagHearingImpaired=1): HearingImpaired=false, want true: %+v", res.Streams[0])
+	}
+	if res.Streams[1].HearingImpaired {
+		t.Errorf("stream 1 (FlagHearingImpaired=0): HearingImpaired=true, want false: %+v", res.Streams[1])
+	}
+	if res.Streams[2].HearingImpaired {
+		t.Errorf("stream 2 (no flag element): HearingImpaired=true, want false: %+v", res.Streams[2])
+	}
+	for i, s := range res.Streams {
+		if s.StreamType != "Subtitle" {
+			t.Errorf("stream %d type=%q, want Subtitle", i, s.StreamType)
+		}
+	}
+}
+
+// TestSidecarHearingImpairedTokens pins the external-subtitle filename token
+// mapping proven by the official 10.10.7 captures: .sdh. and .hi. set the
+// persisted HI flag, while .cc. and bare/language-only names do not (.cc. is
+// unproven in the captures and stays a title token only).
+func TestSidecarHearingImpairedTokens(t *testing.T) {
+	const stem = "Fixture (2024)"
+	cases := []struct {
+		name      string
+		subName   string
+		wantHI    bool
+		wantTitle string
+	}{
+		{"sdh token", "Fixture (2024).eng.sdh.srt", true, "SDH"},
+		{"hi token", "Fixture (2024).eng.hi.srt", true, "HI"},
+		{"cc token stays title-only", "Fixture (2024).eng.cc.srt", false, "CC"},
+		{"language only", "Fixture (2024).eng.srt", false, ""},
+		{"bare", "Fixture (2024).srt", false, ""},
+		{"forced is not HI", "Fixture (2024).eng.forced.srt", false, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ms, ok := ParseSidecarSubtitle(stem, tc.subName, "Movies/"+tc.subName, 1)
+			if !ok {
+				t.Fatalf("ParseSidecarSubtitle(%q) did not match", tc.subName)
+			}
+			if ms.HearingImpaired != tc.wantHI {
+				t.Errorf("HearingImpaired=%v, want %v (stream %+v)", ms.HearingImpaired, tc.wantHI, ms)
+			}
+			if ms.Title != tc.wantTitle {
+				t.Errorf("Title=%q, want %q", ms.Title, tc.wantTitle)
+			}
+			if !ms.IsExternal || ms.StreamType != "Subtitle" {
+				t.Errorf("sidecar stream lost its external/subtitle shape: %+v", ms)
+			}
+		})
+	}
+}

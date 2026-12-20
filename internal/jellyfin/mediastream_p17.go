@@ -14,9 +14,10 @@ import (
 // truehd audio, embedded ass/webvtt subtitles, tagged and untagged color).
 //
 // The stamped values are official-proven defaults derivable from the existing
-// store.MediaStream fields. Anything that needs persistence (subtitle
-// IsHearingImpaired true/false, Score, Level, CodecTag, ...) is deliberately
-// left unset here and owned by the store/probe work.
+// store.MediaStream fields. Anything that still needs persistence (Score,
+// Level, CodecTag, ...) is deliberately left unset here and owned by the
+// store/probe work; subtitle IsHearingImpaired is now persisted by that layer
+// (MKV FlagHearingImpaired + .sdh./.hi. sidecar tokens) and mapped below.
 
 // p17ObservedNoneSpatialCodecs lists the codecs for which the captures show
 // AudioSpatialFormat="None" on every stream: h264/hevc/aac/subrip/mov_text
@@ -92,13 +93,17 @@ func stampMediaStreamDefaultsP17(sd *MediaStreamDto, s store.MediaStream, contai
 		sd.AudioSpatialFormat = "None"
 	}
 
-	// Official emits IsHearingImpaired=false on every non-subtitle stream.
-	// Subtitle true/false needs a persisted HI flag (store.MediaStream has
-	// none), so subtitle streams keep the key omitted until that lands.
-	if s.StreamType != "Subtitle" {
-		hi := false
-		sd.IsHearingImpaired = &hi
+	// Official emits IsHearingImpaired on every captured stream: false on
+	// video/audio, and the persisted flag value — true AND false — on
+	// subtitle streams (P1-P3 captures show the key present on all captured
+	// subtitle streams: embedded hearing_impaired disposition and .sdh.
+	// sidecars true, every other captured subtitle false). The flag is
+	// persisted by the probe/store layer.
+	hi := false
+	if s.StreamType == "Subtitle" {
+		hi = s.HearingImpaired
 	}
+	sd.IsHearingImpaired = &hi
 
 	// Localized* are pure constants by stream type in the captures, emitted
 	// regardless of the actual flags. The values are the en-US strings; en-US

@@ -553,6 +553,7 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 		{"media_streams", "video_range", "TEXT NOT NULL DEFAULT ''"},
 		{"media_streams", "video_range_type", "TEXT NOT NULL DEFAULT ''"},
 		{"media_streams", "channel_layout", "TEXT NOT NULL DEFAULT ''"},
+		{"media_streams", "hearing_impaired", "INTEGER NOT NULL DEFAULT 0"},
 		{"users", "audio_lang", "TEXT NOT NULL DEFAULT ''"},
 		{"users", "subtitle_lang", "TEXT NOT NULL DEFAULT 'eng'"},
 		{"users", "subtitle_mode", "TEXT NOT NULL DEFAULT 'Default'"},
@@ -576,9 +577,35 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 		{"user_data", "hide_from_resume", "INTEGER NOT NULL DEFAULT 0"},
 		{"upcoming_episodes", "source", "TEXT NOT NULL DEFAULT 'remote'"},
 	}
+	// hiColumnAdded records whether this startup added the hearing_impaired
+	// column (existing database) as opposed to the column already being
+	// present (fresh database created with it, or a previous migration).
+	hiColumnAdded := false
 	for _, a := range alters {
-		if err := s.addColumnIfMissing(a.table, a.col, a.def); err != nil {
+		added, err := s.addColumnIfMissing(a.table, a.col, a.def)
+		if err != nil {
 			return err
+		}
+		if a.table == "media_streams" && a.col == "hearing_impaired" {
+			hiColumnAdded = added
+		}
+	}
+	// One-time hearing-impaired backfill gate. A database that just gained the
+	// column over EXISTING stream rows was probed by a build that never
+	// captured the HI flag, so the flag stays unset and the next full scan
+	// runs a single force-reprobe (see HearingImpairedReprobePending), marking
+	// it done only after that pass completes. A fresh database has no rows yet
+	// — its first scan probes every item anyway — so the flag is set
+	// immediately and no force-reprobe is ever scheduled.
+	if hiColumnAdded {
+		var hasRows bool
+		if err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM media_streams)`).Scan(&hasRows); err != nil {
+			return err
+		}
+		if !hasRows {
+			if err := s.SetMeta(hearingImpairedReprobeKey, "1"); err != nil {
+				return err
+			}
 		}
 	}
 	// idx_items_parental must be created after the column exists on upgraded databases.
@@ -636,6 +663,30 @@ func (s *Store) backfillInheritedParentalLevels() error {
 // facetBackfillKey marks the one-time projection of the JSON facet columns into
 // the normalized facet tables.
 const facetBackfillKey = "facets_backfilled_v1"
+
+// hearingImpairedReprobeKey marks the one-time force-reprobe that backfills
+// the persisted subtitle hearing-impaired flag on databases migrated from
+// builds whose prober never captured it (MKV FlagHearingImpaired 0x55AB and
+// the .sdh./.hi. sidecar filename tokens). The key is absent on a migrated
+// database until a full scan completes a force-reprobe pass; fresh databases
+// get it set during migrate() because their first scan probes everything.
+const hearingImpairedReprobeKey = "hearing_impaired_reprobe_v1"
+
+// HearingImpairedReprobePending reports whether the one-time hearing-impaired
+// backfill force-reprobe still has to run (the meta_kv flag is absent).
+func (s *Store) HearingImpairedReprobePending() (bool, error) {
+	v, err := s.GetMeta(hearingImpairedReprobeKey)
+	if err != nil {
+		return false, err
+	}
+	return v == "", nil
+}
+
+// MarkHearingImpairedReprobeDone records that the one-time hearing-impaired
+// backfill force-reprobe completed. Idempotent: re-runs are no-ops.
+func (s *Store) MarkHearingImpairedReprobeDone() error {
+	return s.SetMeta(hearingImpairedReprobeKey, "1")
+}
 
 // backfillFacets fills the normalized facet tables from the JSON columns for
 // databases written before those tables existed. It runs at most once per
@@ -924,10 +975,12 @@ func (s *Store) PruneStaleSessions(maxAgeSec int64) (int64, error) {
 	return n, nil
 }
 
-func (s *Store) addColumnIfMissing(table, col, colDef string) error {
+// addColumnIfMissing adds col to table when absent and reports whether the
+// ALTER TABLE actually ran (false when the column already existed).
+func (s *Store) addColumnIfMissing(table, col, colDef string) (bool, error) {
 	rows, err := s.db.Query("PRAGMA table_info(" + table + ")")
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer rows.Close()
 	for rows.Next() {
@@ -938,12 +991,12 @@ func (s *Store) addColumnIfMissing(table, col, colDef string) error {
 		var pk int
 		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err == nil {
 			if strings.EqualFold(name, col) {
-				return nil
+				return false, nil
 			}
 		}
 	}
 	_, err = s.db.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, col, colDef))
-	return err
+	return err == nil, err
 }
 
 // GetOrCreateServerID returns a stable 32-hex UUID identifying this Tektifin instance.

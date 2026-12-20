@@ -223,8 +223,26 @@ func (sc *Scanner) runLocked(ctx context.Context, forceMetadata, forceReprobe bo
 	wasEmpty := preCounts.SeriesCount == 0 && preCounts.MovieCount == 0
 	delta := &scanDelta{}
 
+	// One-time hearing-impaired backfill: a database migrated from a build
+	// whose prober never persisted the subtitle HI flag gets exactly one
+	// force-reprobe full scan so existing libraries learn the new field. The
+	// meta_kv flag is marked done only when this pass completes without
+	// error, so a failed or cancelled run retries on the next full scan.
+	hiBackfill := false
+	if !forceReprobe {
+		if pending, err := sc.store.HearingImpairedReprobePending(); err == nil && pending {
+			forceReprobe = true
+			hiBackfill = true
+		}
+	}
+
 	var runErr error
-	defer func() { sc.completeRun(runErr, delta, !wasEmpty) }()
+	defer func() {
+		if hiBackfill && runErr == nil {
+			_ = sc.store.MarkHearingImpairedReprobeDone()
+		}
+		sc.completeRun(runErr, delta, !wasEmpty)
+	}()
 	defer sc.flushUpcoming(delta)
 
 	libs, err := sc.store.ListLibraries()

@@ -166,7 +166,18 @@ func ParseSidecarSubtitle(videoStem, subName, subRelPath string, streamIndex int
 			ms.IsForced = true
 		case "default":
 			ms.IsDefault = true
-		case "sdh", "cc", "hi":
+		case "sdh", "hi":
+			// Official 10.10.7 maps the .sdh. and .hi. filename tokens to
+			// IsHearingImpaired=true (P1-P3 probe capture: ".eng.sdh.srt"
+			// -> true, DisplayTitle "English - Hearing Impaired - SUBRIP -
+			// External"). Persist the flag; the title token is kept as
+			// today so existing DisplayTitle shapes do not change.
+			ms.HearingImpaired = true
+			ms.Title = strings.ToUpper(tok)
+		case "cc":
+			// .cc. is deliberately NOT mapped to HearingImpaired: the
+			// official captures prove only .sdh./.hi. (P1-P3 probe), so
+			// .cc. stays a title token exactly as before.
 			ms.Title = strings.ToUpper(tok)
 		default:
 			if l := normalizeLang(tok); l != "" && len(tok) <= 5 {

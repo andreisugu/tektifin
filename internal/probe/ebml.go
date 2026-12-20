@@ -40,46 +40,47 @@ func Probe(ctx context.Context, r RangeReader, relPath string, fileSize int64) (
 }
 
 const (
-	ebmlIDHeader         uint32 = 0x1A45DFA3
-	ebmlIDSegment        uint32 = 0x18538067
-	ebmlIDSeekHead       uint32 = 0x114D9B74
-	ebmlIDSeek           uint32 = 0x4DBB
-	ebmlIDSeekID         uint32 = 0x53AB
-	ebmlIDSeekPosition   uint32 = 0x53AC
-	ebmlIDInfo           uint32 = 0x1549A966
-	ebmlIDTimestampScale uint32 = 0x2AD7B1
-	ebmlIDDuration       uint32 = 0x4489
-	ebmlIDTracks         uint32 = 0x1654AE6B
-	ebmlIDTrackEntry     uint32 = 0xAE
-	ebmlIDTrackNumber    uint32 = 0xD7
-	ebmlIDTrackType      uint32 = 0x83
-	ebmlIDFlagDefault    uint32 = 0x88
-	ebmlIDFlagForced     uint32 = 0x55AA
-	ebmlIDCodecID        uint32 = 0x86
-	ebmlIDLanguage       uint32 = 0x22B59C
-	ebmlIDLanguageIETF   uint32 = 0x22B59D
-	ebmlIDTrackName      uint32 = 0x536E
-	ebmlIDDefaultDur     uint32 = 0x23E383
-	ebmlIDBlockAddMap    uint32 = 0x41E4
-	ebmlIDBlockAddType   uint32 = 0x41E7
-	ebmlIDVideo          uint32 = 0xE0
-	ebmlIDPixelWidth     uint32 = 0xB0
-	ebmlIDPixelHeight    uint32 = 0xBA
-	ebmlIDColour         uint32 = 0x55B0
-	ebmlIDBitsPerChannel uint32 = 0x55B2
-	ebmlIDTransferChar   uint32 = 0x55BA
-	ebmlIDPrimaries      uint32 = 0x55BB
-	ebmlIDAudio          uint32 = 0xE1
-	ebmlIDChannels       uint32 = 0x9F
-	ebmlIDSampleFreq     uint32 = 0xB5
-	ebmlIDChapters       uint32 = 0x1043A770
-	ebmlIDEditionEntry   uint32 = 0x45B9
-	ebmlIDChapterAtom    uint32 = 0xB6
-	ebmlIDChapTimeStart  uint32 = 0x91
-	ebmlIDChapTimeEnd    uint32 = 0x92
-	ebmlIDChapDisplay    uint32 = 0x80
-	ebmlIDChapString     uint32 = 0x85
-	ebmlIDCluster        uint32 = 0x1F43B675
+	ebmlIDHeader              uint32 = 0x1A45DFA3
+	ebmlIDSegment             uint32 = 0x18538067
+	ebmlIDSeekHead            uint32 = 0x114D9B74
+	ebmlIDSeek                uint32 = 0x4DBB
+	ebmlIDSeekID              uint32 = 0x53AB
+	ebmlIDSeekPosition        uint32 = 0x53AC
+	ebmlIDInfo                uint32 = 0x1549A966
+	ebmlIDTimestampScale      uint32 = 0x2AD7B1
+	ebmlIDDuration            uint32 = 0x4489
+	ebmlIDTracks              uint32 = 0x1654AE6B
+	ebmlIDTrackEntry          uint32 = 0xAE
+	ebmlIDTrackNumber         uint32 = 0xD7
+	ebmlIDTrackType           uint32 = 0x83
+	ebmlIDFlagDefault         uint32 = 0x88
+	ebmlIDFlagForced          uint32 = 0x55AA
+	ebmlIDFlagHearingImpaired uint32 = 0x55AB
+	ebmlIDCodecID             uint32 = 0x86
+	ebmlIDLanguage            uint32 = 0x22B59C
+	ebmlIDLanguageIETF        uint32 = 0x22B59D
+	ebmlIDTrackName           uint32 = 0x536E
+	ebmlIDDefaultDur          uint32 = 0x23E383
+	ebmlIDBlockAddMap         uint32 = 0x41E4
+	ebmlIDBlockAddType        uint32 = 0x41E7
+	ebmlIDVideo               uint32 = 0xE0
+	ebmlIDPixelWidth          uint32 = 0xB0
+	ebmlIDPixelHeight         uint32 = 0xBA
+	ebmlIDColour              uint32 = 0x55B0
+	ebmlIDBitsPerChannel      uint32 = 0x55B2
+	ebmlIDTransferChar        uint32 = 0x55BA
+	ebmlIDPrimaries           uint32 = 0x55BB
+	ebmlIDAudio               uint32 = 0xE1
+	ebmlIDChannels            uint32 = 0x9F
+	ebmlIDSampleFreq          uint32 = 0xB5
+	ebmlIDChapters            uint32 = 0x1043A770
+	ebmlIDEditionEntry        uint32 = 0x45B9
+	ebmlIDChapterAtom         uint32 = 0xB6
+	ebmlIDChapTimeStart       uint32 = 0x91
+	ebmlIDChapTimeEnd         uint32 = 0x92
+	ebmlIDChapDisplay         uint32 = 0x80
+	ebmlIDChapString          uint32 = 0x85
+	ebmlIDCluster             uint32 = 0x1F43B675
 )
 
 func probeMKV(ctx context.Context, r RangeReader, relPath string, fileSize int64, ext string) (*Result, error) {
@@ -405,6 +406,12 @@ func parseMKVTrackEntry(buf []byte, fallbackIdx int) (store.MediaStream, bool) {
 			ms.IsDefault = readUintBE(val) != 0
 		case ebmlIDFlagForced:
 			ms.IsForced = readUintBE(val) != 0
+		case ebmlIDFlagHearingImpaired:
+			// Matroska hearing_impaired track disposition; official 10.10.7
+			// maps it to IsHearingImpaired on the subtitle stream (P1-P3
+			// probe capture, "Probe Subs" idx 7). The mapper only reads the
+			// flag for Subtitle streams; other track types ignore it.
+			ms.HearingImpaired = readUintBE(val) != 0
 		case ebmlIDCodecID:
 			codecID = strings.TrimRight(string(val), "\x00")
 		case ebmlIDLanguage:

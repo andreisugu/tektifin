@@ -95,13 +95,15 @@ func p17AudioStreamCase(name string, index int, channels int, layout string) p17
 // subtitle stream (external sidecar or embedded, subrip or mov_text):
 // IsAVC=false, AudioSpatialFormat="None", all five Localized* constants,
 // VideoRange/Type="Unknown", SupportsExternalStream=true even when embedded.
-// IsHearingImpaired stays omitted: the captures show true/false on subtitles
-// but store.MediaStream has no HI flag, so that emission is deferred to the
-// persistence task.
-func p17SubtitleStreamCase(name, codec string, index int, external bool, relPath string) p17StreamMatrixCase {
+// IsHearingImpaired is emitted from the persisted store flag — true AND
+// false — matching the captures, which show the key present on every captured
+// subtitle stream (hi mirrors the captured value: the .sdh. sidecar and the
+// embedded hearing_impaired disposition are true, all others false).
+func p17SubtitleStreamCase(name, codec string, index int, external bool, relPath string, hi bool) p17StreamMatrixCase {
 	want := map[string]any{
 		"IsAVC":                  false,
 		"AudioSpatialFormat":     "None",
+		"IsHearingImpaired":      hi,
 		"VideoRange":             "Unknown",
 		"VideoRangeType":         "Unknown",
 		"SupportsExternalStream": true,
@@ -114,9 +116,9 @@ func p17SubtitleStreamCase(name, codec string, index int, external bool, relPath
 		stream: store.MediaStream{
 			StreamIndex: index, StreamType: "Subtitle", Codec: codec,
 			Language: "eng", IsExternal: external, ExternalRelPath: relPath,
+			HearingImpaired: hi,
 		},
-		wantKeys:   want,
-		wantAbsent: []string{"IsHearingImpaired"},
+		wantKeys: want,
 	}
 }
 
@@ -137,19 +139,25 @@ func TestP17MediaStreamOfficialDefaultsMatrix(t *testing.T) {
 		p17VideoStreamCase("audio_subs/Audio Surround video h264", "h264", true, 0),
 		p17AudioStreamCase("audio_subs/Audio Surround audio aac 5.1", 1, 6, "5.1"),
 		// audio_subs capture, "Probe Subs" source (MKV): 4 external sidecars.
-		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip forced", "subrip", 0, true, subDir+"/Fixture (2024).eng.forced.srt"),
-		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip sdh", "subrip", 1, true, subDir+"/Fixture (2024).eng.sdh.srt"),
-		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip eng", "subrip", 2, true, subDir+"/Fixture (2024).eng.srt"),
-		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip bare", "subrip", 3, true, subDir+"/Fixture (2024).srt"),
+		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip forced", "subrip", 0, true, subDir+"/Fixture (2024).eng.forced.srt", false),
+		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip sdh", "subrip", 1, true, subDir+"/Fixture (2024).eng.sdh.srt", true),
+		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip eng", "subrip", 2, true, subDir+"/Fixture (2024).eng.srt", false),
+		p17SubtitleStreamCase("audio_subs/Probe Subs external subrip bare", "subrip", 3, true, subDir+"/Fixture (2024).srt", false),
 		p17VideoStreamCase("audio_subs/Probe Subs video h264", "h264", true, 4),
 		// audio_subs capture, "Probe Subs" source: 3 embedded subrip streams.
-		p17SubtitleStreamCase("audio_subs/Probe Subs embedded subrip default", "subrip", 5, false, ""),
-		p17SubtitleStreamCase("audio_subs/Probe Subs embedded subrip forced", "subrip", 6, false, ""),
-		p17SubtitleStreamCase("audio_subs/Probe Subs embedded subrip hi", "subrip", 7, false, ""),
+		p17SubtitleStreamCase("audio_subs/Probe Subs embedded subrip default", "subrip", 5, false, "", false),
+		p17SubtitleStreamCase("audio_subs/Probe Subs embedded subrip forced", "subrip", 6, false, "", false),
+		// idx 7 is the captured embedded hearing_impaired disposition stream
+		// (MKV FlagHearingImpaired): IsHearingImpaired=true from the
+		// persisted flag. The captured DisplayTitle segment ("English -
+		// Hearing Impaired - SUBRIP") is NOT replayed here: the local
+		// DisplayTitle builder appends flag segments after the codec while
+		// official inserts them before it, so no segment is invented.
+		p17SubtitleStreamCase("audio_subs/Probe Subs embedded subrip hi", "subrip", 7, false, "", true),
 		// audio_subs capture, "Probe Subs MP4" source (MP4 + mov_text).
 		p17VideoStreamCase("audio_subs/Probe Subs MP4 video h264", "h264", true, 0),
 		p17AudioStreamCase("audio_subs/Probe Subs MP4 audio aac stereo", 1, 2, "stereo"),
-		p17SubtitleStreamCase("audio_subs/Probe Subs MP4 embedded mov_text", "mov_text", 2, false, ""),
+		p17SubtitleStreamCase("audio_subs/Probe Subs MP4 embedded mov_text", "mov_text", 2, false, "", false),
 		// codecs capture, "Probe H264 MKV" source.
 		p17VideoStreamCase("codecs/Probe H264 MKV video h264", "h264", true, 0),
 		p17AudioStreamCase("codecs/Probe H264 MKV audio aac stereo", 1, 2, "stereo"),
@@ -186,8 +194,8 @@ func TestP17MediaStreamOfficialDefaultsMatrix(t *testing.T) {
 // codecs keep AudioSpatialFormat omitted and IsAVC=false, image subtitle
 // codecs keep SupportsExternalStream=false, video streams emit no Localized*
 // keys and keep their store-derived VideoRange (or the P7 SDR default when
-// the store has none), and embedded text subtitles still get
-// SupportsExternalStream=true with IsHearingImpaired omitted.
+// the store has none), and subtitle streams emit IsHearingImpaired from the
+// persisted store flag (false when unset) instead of omitting the key.
 func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 	cases := []p17StreamMatrixCase{
 		// Unknown video codec: IsAVC false (still emitted), AudioSpatialFormat
@@ -254,6 +262,9 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 		// Image subtitle codec: SupportsExternalStream stays false and
 		// AudioSpatialFormat stays omitted (unobserved codec), while the
 		// subtitle Localized* constants and "Unknown" range still apply.
+		// IsHearingImpaired is now emitted from the store flag on every
+		// subtitle stream by stream type (false here); the PGS codec itself
+		// remains unproven in the captures for the other stamped fields.
 		{
 			name: "image subtitle hdmv_pgs_subtitle embedded",
 			stream: store.MediaStream{
@@ -261,6 +272,7 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 			},
 			wantKeys: map[string]any{
 				"IsAVC":                    false,
+				"IsHearingImpaired":        false,
 				"VideoRange":               "Unknown",
 				"VideoRangeType":           "Unknown",
 				"SupportsExternalStream":   false,
@@ -270,10 +282,11 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 				"LocalizedHearingImpaired": "Hearing Impaired",
 				"LocalizedUndefined":       "Undefined",
 			},
-			wantAbsent: []string{"AudioSpatialFormat", "IsHearingImpaired"},
+			wantAbsent: []string{"AudioSpatialFormat"},
 		},
 		// Embedded text subtitle: SupportsExternalStream=true regardless of
-		// IsExternal, IsHearingImpaired omitted.
+		// IsExternal, IsHearingImpaired emitted from the store flag (false
+		// when the store has no HI flag set).
 		{
 			name: "embedded subrip subtitle external-stream true",
 			stream: store.MediaStream{
@@ -282,6 +295,7 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 			wantKeys: map[string]any{
 				"IsAVC":                    false,
 				"AudioSpatialFormat":       "None",
+				"IsHearingImpaired":        false,
 				"VideoRange":               "Unknown",
 				"VideoRangeType":           "Unknown",
 				"SupportsExternalStream":   true,
@@ -291,7 +305,6 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 				"LocalizedHearingImpaired": "Hearing Impaired",
 				"LocalizedUndefined":       "Undefined",
 			},
-			wantAbsent: []string{"IsHearingImpaired"},
 		},
 		// Codec matching is case-insensitive for the stamped rules.
 		{
@@ -337,6 +350,7 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 			wantKeys: map[string]any{
 				"IsAVC":                    false,
 				"AudioSpatialFormat":       "None",
+				"IsHearingImpaired":        false,
 				"VideoRange":               "Unknown",
 				"VideoRangeType":           "Unknown",
 				"SupportsExternalStream":   true,
@@ -346,7 +360,6 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 				"LocalizedHearingImpaired": "Hearing Impaired",
 				"LocalizedUndefined":       "Undefined",
 			},
-			wantAbsent: []string{"IsHearingImpaired"},
 		},
 	}
 	for _, tc := range cases {
@@ -474,6 +487,7 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 			wantKeys: map[string]any{
 				"IsAVC":                    false,
 				"AudioSpatialFormat":       "None",
+				"IsHearingImpaired":        false,
 				"IsTextSubtitleStream":     true,
 				"VideoRange":               "Unknown",
 				"VideoRangeType":           "Unknown",
@@ -484,7 +498,6 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 				"LocalizedHearingImpaired": "Hearing Impaired",
 				"LocalizedUndefined":       "Undefined",
 			},
-			wantAbsent: []string{"IsHearingImpaired"},
 		},
 		// Embedded ass is covered by the existing keys ("ass" is in
 		// p17TextSubtitleCodecs, the dto.go IsTextSubtitleStream rule, and
@@ -499,6 +512,7 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 			wantKeys: map[string]any{
 				"IsAVC":                    false,
 				"AudioSpatialFormat":       "None",
+				"IsHearingImpaired":        false,
 				"IsTextSubtitleStream":     true,
 				"VideoRange":               "Unknown",
 				"VideoRangeType":           "Unknown",
@@ -509,7 +523,6 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 				"LocalizedHearingImpaired": "Hearing Impaired",
 				"LocalizedUndefined":       "Undefined",
 			},
-			wantAbsent: []string{"IsHearingImpaired"},
 		},
 		// P7 verdict: an untagged video (store has no VideoRange) emits
 		// VideoRange/VideoRangeType="SDR"/"SDR" — the official default when

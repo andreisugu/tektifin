@@ -8,10 +8,11 @@ import (
 // user_data table. Idempotent: safe to call on every startup; existing rows
 // keep NULL for both columns until a rating is set.
 func (s *Store) EnsurePlaystateRatingSchema() error {
-	if err := s.addColumnIfMissing("user_data", "rating", "REAL"); err != nil {
+	if _, err := s.addColumnIfMissing("user_data", "rating", "REAL"); err != nil {
 		return err
 	}
-	return s.addColumnIfMissing("user_data", "likes", "INTEGER")
+	_, err := s.addColumnIfMissing("user_data", "likes", "INTEGER")
+	return err
 }
 
 // SetPlaystateRating persists per-user rating and/or likes for an item.

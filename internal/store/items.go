@@ -94,6 +94,7 @@ type MediaStream struct {
 	SampleRate      int     `json:"sample_rate"`
 	IsDefault       bool    `json:"is_default"`
 	IsForced        bool    `json:"is_forced"`
+	HearingImpaired bool    `json:"hearing_impaired"`
 	IsExternal      bool    `json:"is_external"`
 	ExternalRelPath string  `json:"external_rel_path"`
 }
@@ -393,8 +394,8 @@ func (s *Store) ReplaceMediaStreams(itemID string, streams []MediaStream) error 
 			item_id, stream_index, stream_type, codec, language, title, display_title,
 			width, height, bit_depth, frame_rate, video_range, video_range_type,
 			channels, channel_layout, sample_rate,
-			is_default, is_forced, is_external, external_rel_path
-		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+			is_default, is_forced, hearing_impaired, is_external, external_rel_path
+		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -409,7 +410,7 @@ func (s *Store) ReplaceMediaStreams(itemID string, streams []MediaStream) error 
 			itemID, idx, ms.StreamType, ms.Codec, ms.Language, ms.Title, ms.DisplayTitle,
 			ms.Width, ms.Height, ms.BitDepth, ms.FrameRate, ms.VideoRange, ms.VideoRangeType,
 			ms.Channels, ms.ChannelLayout, ms.SampleRate,
-			boolInt(ms.IsDefault), boolInt(ms.IsForced), boolInt(ms.IsExternal), ms.ExternalRelPath,
+			boolInt(ms.IsDefault), boolInt(ms.IsForced), boolInt(ms.HearingImpaired), boolInt(ms.IsExternal), ms.ExternalRelPath,
 		); err != nil {
 			return err
 		}
@@ -423,7 +424,7 @@ func (s *Store) GetMediaStreams(itemID string) ([]MediaStream, error) {
 		SELECT item_id, stream_index, stream_type, codec, language, title, display_title,
 		       width, height, bit_depth, frame_rate, video_range, video_range_type,
 		       channels, channel_layout, sample_rate,
-		       is_default, is_forced, is_external, external_rel_path
+		       is_default, is_forced, hearing_impaired, is_external, external_rel_path
 		FROM media_streams WHERE item_id = ? ORDER BY stream_index ASC`, NormalizeID(itemID))
 	if err != nil {
 		return nil, err
@@ -432,17 +433,18 @@ func (s *Store) GetMediaStreams(itemID string) ([]MediaStream, error) {
 	var out []MediaStream
 	for rows.Next() {
 		var ms MediaStream
-		var defInt, frcInt, extInt int
+		var defInt, frcInt, hiInt, extInt int
 		if err := rows.Scan(
 			&ms.ItemID, &ms.StreamIndex, &ms.StreamType, &ms.Codec, &ms.Language, &ms.Title, &ms.DisplayTitle,
 			&ms.Width, &ms.Height, &ms.BitDepth, &ms.FrameRate, &ms.VideoRange, &ms.VideoRangeType,
 			&ms.Channels, &ms.ChannelLayout, &ms.SampleRate,
-			&defInt, &frcInt, &extInt, &ms.ExternalRelPath,
+			&defInt, &frcInt, &hiInt, &extInt, &ms.ExternalRelPath,
 		); err != nil {
 			return nil, err
 		}
 		ms.IsDefault = defInt != 0
 		ms.IsForced = frcInt != 0
+		ms.HearingImpaired = hiInt != 0
 		ms.IsExternal = extInt != 0
 		out = append(out, ms)
 	}
@@ -1120,7 +1122,7 @@ func (s *Store) batchMediaStreams(ids []string) map[string][]MediaStream {
 			SELECT item_id, stream_index, stream_type, codec, language, title, display_title,
 			       width, height, bit_depth, frame_rate, video_range, video_range_type,
 			       channels, channel_layout, sample_rate,
-			       is_default, is_forced, is_external, external_rel_path
+			       is_default, is_forced, hearing_impaired, is_external, external_rel_path
 			FROM media_streams WHERE item_id IN (`+sqlPlaceholders(len(chunk))+`)
 			ORDER BY item_id, stream_index ASC`, args...)
 		if err != nil {
@@ -1128,17 +1130,18 @@ func (s *Store) batchMediaStreams(ids []string) map[string][]MediaStream {
 		}
 		for rows.Next() {
 			var ms MediaStream
-			var defInt, frcInt, extInt int
+			var defInt, frcInt, hiInt, extInt int
 			if err := rows.Scan(
 				&ms.ItemID, &ms.StreamIndex, &ms.StreamType, &ms.Codec, &ms.Language, &ms.Title, &ms.DisplayTitle,
 				&ms.Width, &ms.Height, &ms.BitDepth, &ms.FrameRate, &ms.VideoRange, &ms.VideoRangeType,
 				&ms.Channels, &ms.ChannelLayout, &ms.SampleRate,
-				&defInt, &frcInt, &extInt, &ms.ExternalRelPath,
+				&defInt, &frcInt, &hiInt, &extInt, &ms.ExternalRelPath,
 			); err != nil {
 				continue
 			}
 			ms.IsDefault = defInt != 0
 			ms.IsForced = frcInt != 0
+			ms.HearingImpaired = hiInt != 0
 			ms.IsExternal = extInt != 0
 			out[ms.ItemID] = append(out[ms.ItemID], ms)
 		}
@@ -1966,12 +1969,12 @@ func (s *Store) AppendMediaStream(itemID string, ms MediaStream) (int, error) {
 			item_id, stream_index, stream_type, codec, language, title, display_title,
 			width, height, bit_depth, frame_rate, video_range, video_range_type,
 			channels, channel_layout, sample_rate,
-			is_default, is_forced, is_external, external_rel_path
-		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			is_default, is_forced, hearing_impaired, is_external, external_rel_path
+		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		itemID, nextIdx, ms.StreamType, ms.Codec, ms.Language, ms.Title, ms.DisplayTitle,
 		ms.Width, ms.Height, ms.BitDepth, ms.FrameRate, ms.VideoRange, ms.VideoRangeType,
 		ms.Channels, ms.ChannelLayout, ms.SampleRate,
-		boolInt(ms.IsDefault), boolInt(ms.IsForced), boolInt(ms.IsExternal), ms.ExternalRelPath,
+		boolInt(ms.IsDefault), boolInt(ms.IsForced), boolInt(ms.HearingImpaired), boolInt(ms.IsExternal), ms.ExternalRelPath,
 	)
 	return nextIdx, err
 }
