@@ -326,12 +326,56 @@ func TestFullFladderAndSeerrSession(t *testing.T) {
 	}
 
 	// Filter bar: NameStartsWith + IsHD + HasSubtitles + Ancestors + Metadata Edit
+	// Official 10.10.7 semantics: Series (a folder, not a Video) matches NEITHER
+	// isHD nor hasSubtitles polarity — width/subtitles come from the item's OWN
+	// streams only, never descendants. The probe confirms Series true/false are
+	// all empty. Positive video coverage is on the Episode, which owns a
+	// 1920-width video stream and two subtitle streams.
 	req = httptest.NewRequest(http.MethodGet, "/Users/"+adminUser.ID+"/Items?includeItemTypes=Series&nameStartsWith=m&isHD=true&hasSubtitles=true", nil)
 	req.Header.Set("X-Emby-Token", token)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "The Mentalist") {
-		t.Fatalf("filter bar query failed: %d %s", rec.Code, rec.Body.String())
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"TotalRecordCount":0`) {
+		t.Fatalf("Series isHD+hasSubtitles must be empty (folders match neither polarity): %d %s", rec.Code, rec.Body.String())
+	}
+	// Series isHD=false and hasSubtitles=false are also empty (folders match neither).
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+adminUser.ID+"/Items?includeItemTypes=Series&isHD=false", nil)
+	req.Header.Set("X-Emby-Token", token)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"TotalRecordCount":0`) {
+		t.Fatalf("Series isHD=false must be empty: %d %s", rec.Code, rec.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+adminUser.ID+"/Items?includeItemTypes=Series&hasSubtitles=false", nil)
+	req.Header.Set("X-Emby-Token", token)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"TotalRecordCount":0`) {
+		t.Fatalf("Series hasSubtitles=false must be empty: %d %s", rec.Code, rec.Body.String())
+	}
+	// Positive video coverage: the Episode owns a 1920-width video stream (>=1200
+	// so isHD=true matches, isHD=false does not) and two subtitle streams
+	// (hasSubtitles=true matches, hasSubtitles=false does not).
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+adminUser.ID+"/Items?includeItemTypes=Episode&isHD=true&hasSubtitles=true", nil)
+	req.Header.Set("X-Emby-Token", token)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Pilot") {
+		t.Fatalf("Episode isHD=true+hasSubtitles=true must return Pilot: %d %s", rec.Code, rec.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+adminUser.ID+"/Items?includeItemTypes=Episode&isHD=false", nil)
+	req.Header.Set("X-Emby-Token", token)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"TotalRecordCount":0`) {
+		t.Fatalf("Episode isHD=false must be empty (1920 > 1199): %d %s", rec.Code, rec.Body.String())
+	}
+	req = httptest.NewRequest(http.MethodGet, "/Users/"+adminUser.ID+"/Items?includeItemTypes=Episode&hasSubtitles=false", nil)
+	req.Header.Set("X-Emby-Token", token)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"TotalRecordCount":0`) {
+		t.Fatalf("Episode hasSubtitles=false must be empty (has subtitle streams): %d %s", rec.Code, rec.Body.String())
 	}
 	req = httptest.NewRequest(http.MethodGet, "/Items/"+epID+"/Ancestors", nil)
 	req.Header.Set("X-Emby-Token", token)

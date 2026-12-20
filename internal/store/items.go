@@ -672,14 +672,60 @@ func (s *Store) QueryItems(f ItemFilter) ([]*Item, int, error) {
 		where = append(where, "i.parental_level <= ?")
 		args = append(args, f.MaxParentalRating)
 	}
-	if f.Is4K != nil && *f.Is4K {
-		where = append(where, "EXISTS (SELECT 1 FROM media_streams ms WHERE (ms.item_id = i.id OR ms.item_id IN (SELECT e.id FROM items e WHERE e.series_id = i.id)) AND ms.stream_type = 'Video' AND (ms.width >= 3800 OR ms.height >= 2000))")
+	// Official 10.10.7 SqliteItemRepository binds width only: IsHD sets
+	// minWidth=1200 (true) or maxWidth=1199 (false); Is4K sets minWidth=3800
+	// (true) or maxWidth=3799 (false), overwriting the corresponding bound set
+	// by IsHD so at most one min and one max survive. The width is the item's
+	// OWN primary video stream (lowest stream_index); NULLIF(width,0) makes
+	// missing/zero width behave as NULL, matching neither polarity. No height
+	// alternatives, no descendant streams.
+	//
+	// PROBE-NEEDED: a live dual-filter wire probe (e.g. isHd=true&is4K=false
+	// on a mid-width item) has not been captured; the boundary tests in
+	// items_bool_p17_test.go are local-only and do not claim that probe ran.
+	var minWidth, maxWidth *int
+	if f.IsHD != nil {
+		if *f.IsHD {
+			v := 1200
+			minWidth = &v
+		} else {
+			v := 1199
+			maxWidth = &v
+		}
 	}
-	if f.IsHD != nil && *f.IsHD {
-		where = append(where, "EXISTS (SELECT 1 FROM media_streams ms WHERE (ms.item_id = i.id OR ms.item_id IN (SELECT e.id FROM items e WHERE e.series_id = i.id)) AND ms.stream_type = 'Video' AND ms.height >= 700)")
+	if f.Is4K != nil {
+		if *f.Is4K {
+			v := 3800
+			minWidth = &v
+		} else {
+			v := 3799
+			maxWidth = &v
+		}
 	}
-	if f.HasSubtitles != nil && *f.HasSubtitles {
-		where = append(where, "EXISTS (SELECT 1 FROM media_streams ms WHERE (ms.item_id = i.id OR ms.item_id IN (SELECT e.id FROM items e WHERE e.series_id = i.id)) AND ms.stream_type = 'Subtitle')")
+	if minWidth != nil || maxWidth != nil {
+		const ownVideoWidth = `(SELECT NULLIF(ms.width, 0) FROM media_streams ms WHERE ms.item_id = i.id AND ms.stream_type = 'Video' ORDER BY ms.stream_index ASC LIMIT 1)`
+		if minWidth != nil {
+			where = append(where, ownVideoWidth+" >= ?")
+			args = append(args, *minWidth)
+		}
+		if maxWidth != nil {
+			where = append(where, ownVideoWidth+" <= ?")
+			args = append(args, *maxWidth)
+		}
+	}
+	// Official 10.10.7: HasSubtitles SQL checks item-only subtitle streams,
+	// then UserViewBuilder post-filters to Video kinds only (item as Video;
+	// folders return false for both polarities). Series/Season match NEITHER
+	// true nor false, even when descendants have subtitles. Video kinds mirror
+	// the DTO mapping in toBaseItemDto (Movie/Episode/Trailer/Extra/ThemeVideo).
+	if f.HasSubtitles != nil {
+		const videoKinds = `'Movie','Episode','Trailer','Extra','ThemeVideo'`
+		const hasSub = `EXISTS (SELECT 1 FROM media_streams ms WHERE ms.item_id = i.id AND ms.stream_type = 'Subtitle')`
+		if *f.HasSubtitles {
+			where = append(where, "i.kind IN ("+videoKinds+") AND "+hasSub)
+		} else {
+			where = append(where, "i.kind IN ("+videoKinds+") AND NOT "+hasSub)
+		}
 	}
 	// Official 10.10.7 probe: has* params are tri-state. true = attribute
 	// present, false = attribute absent, nil = no filtering. The columns are
@@ -725,14 +771,48 @@ func (s *Store) QueryItems(f ItemFilter) ([]*Item, int, error) {
 			where = append(where, "json_type(i.provider_ids_json, '$.Tvdb') IS NULL")
 		}
 	}
-	if f.UserID != "" && f.IsFavorite != nil && *f.IsFavorite {
-		where = append(where, "EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.is_favorite = 1)")
+	// Official: isFavorite=true requires an explicit is_favorite=1 row for the
+	// target user; false matches items with NO favorite=1 row (missing rows and
+	// explicit 0 both included).
+	if f.UserID != "" && f.IsFavorite != nil {
+		if *f.IsFavorite {
+			where = append(where, "EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.is_favorite = 1)")
+		} else {
+			where = append(where, "NOT EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.is_favorite = 1)")
+		}
 		args = append(args, NormalizeID(f.UserID))
 	}
-	if f.UserID != "" && f.IsPlayed != nil && *f.IsPlayed {
-		where = append(where, "EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.played = 1)")
-		args = append(args, NormalizeID(f.UserID))
+	// Official 10.10.7: for ordinary/mixed-kind queries, isPlayed=true means an
+	// own played=1 row exists; false means NO own played=1 row (missing rows and
+	// explicit 0 included). ONLY when IncludeKinds is exactly [Series] does the
+	// episode-aggregate semantics apply: true=series with no unplayed episode,
+	// false=series with at least one unplayed episode. Mixed Movie,Series must
+	// NOT use aggregate semantics for series rows.
+	//
+	// PROBE-NEEDED: empty-series behavior (a Series with zero episodes) is
+	// unproven against the official server; the SQL below mirrors the official
+	// C# subquery shape without inventing a wire claim.
+	if f.UserID != "" && f.IsPlayed != nil {
+		uid := NormalizeID(f.UserID)
+		seriesOnly := len(f.IncludeKinds) == 1 && f.IncludeKinds[0] == "Series"
+		if seriesOnly {
+			const unplayedEp = `EXISTS (SELECT 1 FROM items e LEFT JOIN user_data ud ON ud.item_id = e.id AND ud.user_id = ? WHERE e.series_id = i.id AND e.kind = 'Episode' AND COALESCE(ud.played, 0) = 0)`
+			if *f.IsPlayed {
+				where = append(where, "NOT "+unplayedEp)
+			} else {
+				where = append(where, unplayedEp)
+			}
+			args = append(args, uid)
+		} else {
+			if *f.IsPlayed {
+				where = append(where, "EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.played = 1)")
+			} else {
+				where = append(where, "NOT EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.played = 1)")
+			}
+			args = append(args, uid)
+		}
 	}
+	// IsUnplayed is retained for parity.go Suggestions, which sets it directly.
 	if f.UserID != "" && f.IsUnplayed != nil && *f.IsUnplayed {
 		where = append(where, "NOT EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.played = 1)")
 		args = append(args, NormalizeID(f.UserID))

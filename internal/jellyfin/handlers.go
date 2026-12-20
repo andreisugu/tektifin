@@ -1640,22 +1640,30 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 		SkipTotalCount:    strings.EqualFold(queryAny(q, "enableTotalRecordCount", "EnableTotalRecordCount"), "false"),
 		IncludeSeriesInfo: true,
 	}
-	if strings.EqualFold(queryAny(q, "isFavorite", "IsFavorite"), "true") {
-		t := true
-		f.IsFavorite = &t
+	// Official 10.10.7 probe: isFavorite, is4K, isHd, hasSubtitles and isPlayed
+	// are nullable tri-state filters parsed with the same strict helper as the
+	// has* group below. Absent=nil, true/false=pointer, garbage=400 with the
+	// field-specific ProblemDetails shape.
+	isFavorite, ok := p17BoolParamP17(w, q, "isFavorite")
+	if !ok {
+		return
 	}
-	if strings.EqualFold(queryAny(q, "is4K", "Is4K"), "true") {
-		t := true
-		f.Is4K = &t
+	f.IsFavorite = isFavorite
+	is4K, ok := p17BoolParamP17(w, q, "is4K")
+	if !ok {
+		return
 	}
-	if strings.EqualFold(queryAny(q, "isHD", "IsHD"), "true") {
-		t := true
-		f.IsHD = &t
+	f.Is4K = is4K
+	isHD, ok := p17BoolParamP17(w, q, "isHd")
+	if !ok {
+		return
 	}
-	if strings.EqualFold(queryAny(q, "hasSubtitles", "HasSubtitles"), "true") {
-		t := true
-		f.HasSubtitles = &t
+	f.IsHD = isHD
+	hasSubtitles, ok := p17BoolParamP17(w, q, "hasSubtitles")
+	if !ok {
+		return
 	}
+	f.HasSubtitles = hasSubtitles
 	// Official 10.10.7 probe: all five has* params are nullable tri-state
 	// filters. Absent=nil (no filtering), true=attribute present, false=attribute
 	// absent. Invalid values return 400 ProblemDetails with the field-specific
@@ -1685,14 +1693,11 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.HasTvdbID = hasTvdbID
-	if v := queryAny(q, "isPlayed", "IsPlayed"); v != "" {
-		t := true
-		if strings.EqualFold(v, "true") {
-			f.IsPlayed = &t
-		} else if strings.EqualFold(v, "false") {
-			f.IsUnplayed = &t
-		}
+	isPlayed, ok := p17BoolParamP17(w, q, "isPlayed")
+	if !ok {
+		return
 	}
+	f.IsPlayed = isPlayed
 	for _, flt := range splitCSV(queryAny(q, "filters", "Filters")) {
 		t := true
 		switch strings.ToLower(flt) {
@@ -1701,7 +1706,11 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 		case "isplayed":
 			f.IsPlayed = &t
 		case "isunplayed":
-			f.IsUnplayed = &t
+			// Official played semantics: filters=IsUnplayed shares the same
+			// aggregate/own-row logic as isPlayed=false rather than the
+			// legacy IsUnplayed field (which parity.go Suggestions still uses).
+			fals := false
+			f.IsPlayed = &fals
 		case "isresumable":
 			f.IsResumable = &t
 		}
