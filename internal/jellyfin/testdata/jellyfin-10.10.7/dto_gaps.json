@@ -196,7 +196,7 @@
   {
    "goType": "MediaSourceInfo",
    "schema": "MediaSourceInfo",
-   "oursFields": 30,
+   "oursFields": 33,
    "officialFields": 45,
    "missing": [
     "AnalyzeDurationMs",
@@ -204,16 +204,13 @@
     "EncoderPath",
     "EncoderProtocol",
     "FallbackMaxStreamingBitrate",
-    "HasSegments",
     "IsoType",
     "LiveStreamId",
     "OpenToken",
-    "RequiredHttpHeaders",
     "Timestamp",
     "TranscodingContainer",
     "TranscodingSubProtocol",
     "TranscodingUrl",
-    "UseMostCompatibleTranscodingProfile",
     "Video3DFormat"
    ],
    "extra": [
