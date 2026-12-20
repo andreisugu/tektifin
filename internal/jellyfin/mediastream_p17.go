@@ -20,8 +20,10 @@ import (
 
 // p17ObservedNoneSpatialCodecs lists the codecs for which the captures show
 // AudioSpatialFormat="None" on every stream: h264/hevc/aac/subrip/mov_text
-// from the P1-P3 probe, extended by eac3/dts/flac/opus/truehd from the P4-P9
-// residual-codec capture (plain stereo TrueHD carries no Atmos metadata).
+// from the P1-P3 probe, extended by eac3/dts/flac/opus/truehd audio and
+// ass/vtt/webvtt subtitles from the P4-P9 residual-codec capture (plain
+// stereo TrueHD carries no Atmos metadata; the ass/webvtt subtitle streams
+// in the codecs2/Probe Subs ASS VTT capture emit "None" too).
 // Unobserved codecs (ac3, mp3, vp9, image subtitles, ...) keep the key
 // omitted: their official value is PROBE-NEEDED and must not be fabricated.
 // Atmos/DTS:X spatial-metadata variants remain unproven (no such metadata is
@@ -37,6 +39,9 @@ var p17ObservedNoneSpatialCodecs = map[string]bool{
 	"truehd":   true,
 	"subrip":   true,
 	"mov_text": true,
+	"ass":      true,
+	"vtt":      true,
+	"webvtt":   true,
 }
 
 // p17TextSubtitleCodecs lists the text subtitle codecs for which official

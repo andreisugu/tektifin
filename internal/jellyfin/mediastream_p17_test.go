@@ -460,12 +460,11 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 		},
 		// P4-P9 verdict: embedded WebVTT-in-MKV emits Codec="webvtt" (the
 		// ffprobe name, NOT "vtt") with IsTextSubtitleStream=true and
-		// SupportsExternalStream=true. AudioSpatialFormat stays omitted: the
-		// capture shows "None" on webvtt/ass too, but extending the spatial
-		// gate to those subtitle codecs is deliberately out of scope for
-		// this correction (p17ObservedNoneSpatialCodecs holds the proven
-		// set); ColorRange/ColorSpace/ColorTransfer/ColorPrimaries are not
-		// MediaStreamDto fields (persistence owner).
+		// SupportsExternalStream=true. The same capture shows
+		// AudioSpatialFormat="None" on the webvtt stream, so the spatial gate
+		// covers it (parent amendment after verifying the codecs2 matrix
+		// values directly). ColorRange/ColorSpace/ColorTransfer/
+		// ColorPrimaries are not MediaStreamDto fields (persistence owner).
 		{
 			name: "codecs2/Probe Subs ASS VTT embedded webvtt subtitle",
 			stream: store.MediaStream{
@@ -474,6 +473,7 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 			},
 			wantKeys: map[string]any{
 				"IsAVC":                    false,
+				"AudioSpatialFormat":       "None",
 				"IsTextSubtitleStream":     true,
 				"VideoRange":               "Unknown",
 				"VideoRangeType":           "Unknown",
@@ -484,11 +484,12 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 				"LocalizedHearingImpaired": "Hearing Impaired",
 				"LocalizedUndefined":       "Undefined",
 			},
-			wantAbsent: []string{"AudioSpatialFormat", "IsHearingImpaired"},
+			wantAbsent: []string{"IsHearingImpaired"},
 		},
-		// Embedded ass is already covered by the existing keys ("ass" is in
-		// both p17TextSubtitleCodecs and the dto.go IsTextSubtitleStream
-		// rule); this case verifies both proven fields stay true.
+		// Embedded ass is covered by the existing keys ("ass" is in
+		// p17TextSubtitleCodecs, the dto.go IsTextSubtitleStream rule, and
+		// — per the same codecs2 capture values — the spatial gate); this
+		// case verifies all proven fields stay true.
 		{
 			name: "codecs2/Probe Subs ASS VTT embedded ass subtitle",
 			stream: store.MediaStream{
@@ -497,6 +498,7 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 			},
 			wantKeys: map[string]any{
 				"IsAVC":                    false,
+				"AudioSpatialFormat":       "None",
 				"IsTextSubtitleStream":     true,
 				"VideoRange":               "Unknown",
 				"VideoRangeType":           "Unknown",
@@ -507,7 +509,7 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 				"LocalizedHearingImpaired": "Hearing Impaired",
 				"LocalizedUndefined":       "Undefined",
 			},
-			wantAbsent: []string{"AudioSpatialFormat", "IsHearingImpaired"},
+			wantAbsent: []string{"IsHearingImpaired"},
 		},
 		// P7 verdict: an untagged video (store has no VideoRange) emits
 		// VideoRange/VideoRangeType="SDR"/"SDR" — the official default when
