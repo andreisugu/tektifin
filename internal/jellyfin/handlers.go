@@ -1907,16 +1907,41 @@ func (h *Handler) handleFavoriteToggle(w http.ResponseWriter, r *http.Request, i
 
 // --- Genres, People, Studios, Search, Similar & Recommendations ---
 
-func (h *Handler) handleGenres(w http.ResponseWriter, r *http.Request) {
+// resolveBrowseTargetUser resolves the effective user for the browse endpoints
+// (Genres, Persons, Studios, Search/Hints). Self by default; a non-admin
+// cross-user target is 403 (existing behavior); an admin may target another
+// user. An unknown target follows the repository's user-not-found convention
+// from handleGetUser: Guid.Empty -> 400 argument error, otherwise 404 "User not
+// found". The returned user's EnabledLibraries and MaxParentalRating are the
+// ACL scope every facet/person/item query in this slice must honor.
+func (h *Handler) resolveBrowseTargetUser(w http.ResponseWriter, r *http.Request) (*store.User, bool) {
 	u := currentUser(r)
-	q := r.URL.Query()
-
-	// ACL: userId targeting - self or admin only
-	targetUID := queryAny(q, "userId", "UserId")
-	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
+	targetUID := queryAny(r.URL.Query(), "userId", "UserId")
+	if targetUID == "" || store.NormalizeID(targetUID) == store.NormalizeID(u.ID) {
+		return u, true
+	}
+	if !u.IsAdmin {
 		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+		return nil, false
+	}
+	target, err := h.store.GetUserByID(targetUID)
+	if err != nil {
+		if store.NormalizeID(targetUID) == "00000000000000000000000000000000" {
+			writeWireException(w, wireExceptionArgument)
+			return nil, false
+		}
+		writeJSON(w, http.StatusNotFound, "User not found")
+		return nil, false
+	}
+	return target, true
+}
+
+func (h *Handler) handleGenres(w http.ResponseWriter, r *http.Request) {
+	targetUser, ok := h.resolveBrowseTargetUser(w, r)
+	if !ok {
 		return
 	}
+	q := r.URL.Query()
 
 	parentID := queryAny(q, "parentId", "ParentId")
 	filter := store.GenreFilter{
@@ -1928,6 +1953,8 @@ func (h *Handler) handleGenres(w http.ResponseWriter, r *http.Request) {
 		SortOrder:               queryAny(q, "sortOrder", "SortOrder"),
 		StartIndex:              queryInt(q, 0, "startIndex", "StartIndex"),
 		Limit:                   queryInt(q, 0, "limit", "Limit"),
+		AllowedLibraryIDs:       targetUser.EnabledLibraries,
+		MaxParentalRating:       targetUser.MaxParentalRating,
 	}
 	enableTotal := strings.EqualFold(queryAny(q, "enableTotalRecordCount", "EnableTotalRecordCount"), "true")
 
@@ -1961,15 +1988,11 @@ func (h *Handler) handleGenres(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handlePersons(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	q := r.URL.Query()
-
-	// ACL: userId targeting - self or admin only
-	targetUID := queryAny(q, "userId", "UserId")
-	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
-		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+	targetUser, ok := h.resolveBrowseTargetUser(w, r)
+	if !ok {
 		return
 	}
+	q := r.URL.Query()
 
 	filter := store.PersonFilter{
 		SearchTerm:         queryAny(q, "searchTerm", "SearchTerm"),
@@ -1980,6 +2003,8 @@ func (h *Handler) handlePersons(w http.ResponseWriter, r *http.Request) {
 		SortOrder:          queryAny(q, "sortOrder", "SortOrder"),
 		StartIndex:         queryInt(q, 0, "startIndex", "StartIndex"),
 		Limit:              queryInt(q, 50, "limit", "Limit"),
+		AllowedLibraryIDs:  targetUser.EnabledLibraries,
+		MaxParentalRating:  targetUser.MaxParentalRating,
 	}
 
 	people, total, err := h.store.ListPeoplePaged(filter, true)
@@ -2032,15 +2057,11 @@ func (h *Handler) handleGetPerson(w http.ResponseWriter, r *http.Request, nameOr
 }
 
 func (h *Handler) handleStudios(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	q := r.URL.Query()
-
-	// ACL: userId targeting - self or admin only
-	targetUID := queryAny(q, "userId", "UserId")
-	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
-		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+	targetUser, ok := h.resolveBrowseTargetUser(w, r)
+	if !ok {
 		return
 	}
+	q := r.URL.Query()
 
 	parentID := queryAny(q, "parentId", "ParentId")
 	filter := store.StudioFilter{
@@ -2052,6 +2073,8 @@ func (h *Handler) handleStudios(w http.ResponseWriter, r *http.Request) {
 		SortOrder:               queryAny(q, "sortOrder", "SortOrder"),
 		StartIndex:              queryInt(q, 0, "startIndex", "StartIndex"),
 		Limit:                   queryInt(q, 0, "limit", "Limit"),
+		AllowedLibraryIDs:       targetUser.EnabledLibraries,
+		MaxParentalRating:       targetUser.MaxParentalRating,
 	}
 	enableTotal := strings.EqualFold(queryAny(q, "enableTotalRecordCount", "EnableTotalRecordCount"), "true")
 
@@ -2085,19 +2108,13 @@ func (h *Handler) handleStudios(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleSearchHints(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	q := r.URL.Query()
-
-	// ACL: userId targeting - self or admin only
-	targetUID := queryAny(q, "userId", "UserId")
-	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
-		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+	targetUser, ok := h.resolveBrowseTargetUser(w, r)
+	if !ok {
 		return
 	}
-	effectiveUID := u.ID
-	if targetUID != "" {
-		effectiveUID = targetUID
-	}
+	q := r.URL.Query()
+
+	effectiveUID := targetUser.ID
 
 	term := queryAny(q, "searchTerm", "SearchTerm")
 	startIndex := queryInt(q, 0, "startIndex", "StartIndex")
@@ -2129,8 +2146,8 @@ func (h *Handler) handleSearchHints(w http.ResponseWriter, r *http.Request) {
 		SearchTerm:        term,
 		IncludeKinds:      kinds,
 		ExcludeKinds:      excludeKinds,
-		AllowedLibraryIDs: u.EnabledLibraries,
-		MaxParentalRating: u.MaxParentalRating,
+		AllowedLibraryIDs: targetUser.EnabledLibraries,
+		MaxParentalRating: targetUser.MaxParentalRating,
 		StartIndex:        startIndex,
 		Limit:             limit,
 		IncludeSeriesInfo: true,

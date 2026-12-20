@@ -1809,6 +1809,8 @@ type GenreFilter struct {
 	SortOrder               string // "Ascending" | "Descending"
 	StartIndex              int
 	Limit                   int
+	AllowedLibraryIDs       []string // empty = all libraries; restricts facets to these libraries
+	MaxParentalRating       int      // >0 caps facets to items at or below this parental level
 }
 
 // StudioFilter controls filtering, sorting, and pagination for ListStudios queries.
@@ -1821,6 +1823,8 @@ type StudioFilter struct {
 	SortOrder               string // "Ascending" | "Descending"
 	StartIndex              int
 	Limit                   int
+	AllowedLibraryIDs       []string // empty = all libraries; restricts facets to these libraries
+	MaxParentalRating       int      // >0 caps facets to items at or below this parental level
 }
 
 // PersonFilter controls filtering, sorting, and pagination for ListPeople queries.
@@ -1833,6 +1837,8 @@ type PersonFilter struct {
 	SortOrder          string // "Ascending" | "Descending"
 	StartIndex         int
 	Limit              int
+	AllowedLibraryIDs  []string // empty = all libraries; restricts people to these libraries
+	MaxParentalRating  int      // >0 caps people to items at or below this parental level
 }
 
 // ListGenresFiltered returns distinct genres matching the filter, sorted.
@@ -1851,6 +1857,8 @@ func (s *Store) ListGenresPaged(parentID string, f GenreFilter, withTotal bool) 
 		sortOrder:               f.SortOrder,
 		startIndex:              f.StartIndex,
 		limit:                   f.Limit,
+		allowedLibraryIDs:       f.AllowedLibraryIDs,
+		maxParentalRating:       f.MaxParentalRating,
 	}, withTotal)
 }
 
@@ -1870,6 +1878,8 @@ func (s *Store) ListStudiosPaged(parentID string, f StudioFilter, withTotal bool
 		sortOrder:               f.SortOrder,
 		startIndex:              f.StartIndex,
 		limit:                   f.Limit,
+		allowedLibraryIDs:       f.AllowedLibraryIDs,
+		maxParentalRating:       f.MaxParentalRating,
 	}, withTotal)
 }
 
@@ -1882,12 +1892,29 @@ type facetFilter struct {
 	sortOrder               string
 	startIndex              int
 	limit                   int
+	allowedLibraryIDs       []string
+	maxParentalRating       int
 }
 
 // facetNamesPaged lists distinct facet values with filtering, sorting, and pagination.
+// allowedLibraryIDs and maxParentalRating restrict the facet source items to the
+// effective user's library and parental scope, so a restricted user never sees
+// facet names that only exist in hidden libraries or above their parental cap.
 func (s *Store) facetNamesPaged(table, valueCol, lowerCol, parentID string, ff facetFilter, withTotal bool) ([]string, int, error) {
 	subWhere := seriesMovieScope
 	subArgs := []any{}
+	if len(ff.allowedLibraryIDs) > 0 {
+		ph := make([]string, len(ff.allowedLibraryIDs))
+		for i, lid := range ff.allowedLibraryIDs {
+			ph[i] = "?"
+			subArgs = append(subArgs, NormalizeID(lid))
+		}
+		subWhere += ` AND i.library_id IN (` + strings.Join(ph, ",") + `)`
+	}
+	if ff.maxParentalRating > 0 {
+		subWhere += ` AND i.parental_level <= ?`
+		subArgs = append(subArgs, ff.maxParentalRating)
+	}
 	if parentID != "" {
 		subWhere += ` AND i.library_id = ?`
 		subArgs = append(subArgs, parentID)
@@ -1962,9 +1989,25 @@ func (s *Store) ListPeopleFiltered(f PersonFilter) ([]Person, error) {
 }
 
 // ListPeoplePaged returns distinct people with pagination and total count.
+// AllowedLibraryIDs and MaxParentalRating restrict the source items to the
+// effective user's library and parental scope so a restricted user never sees
+// people who only appear in hidden libraries or above their parental cap.
 func (s *Store) ListPeoplePaged(f PersonFilter, withTotal bool) ([]Person, int, error) {
 	where := `i.kind IN ('Series', 'Movie')`
 	args := []any{}
+
+	if len(f.AllowedLibraryIDs) > 0 {
+		ph := make([]string, len(f.AllowedLibraryIDs))
+		for i, lid := range f.AllowedLibraryIDs {
+			ph[i] = "?"
+			args = append(args, NormalizeID(lid))
+		}
+		where += ` AND i.library_id IN (` + strings.Join(ph, ",") + `)`
+	}
+	if f.MaxParentalRating > 0 {
+		where += ` AND i.parental_level <= ?`
+		args = append(args, f.MaxParentalRating)
+	}
 
 	if term := strings.ToLower(strings.TrimSpace(f.SearchTerm)); term != "" {
 		where += ` AND ip.name_lower LIKE ?`
