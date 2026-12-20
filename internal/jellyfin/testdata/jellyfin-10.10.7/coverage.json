@@ -1896,7 +1896,7 @@
    "operationId": "GetSessions",
    "tag": "Session",
    "status": "implemented",
-   "note": "SessionInfoDto maps 18/29 fields; persists Capabilities/SupportedCommands/PlayableMediaTypes and NowViewingItem; caller session plus admin active streams; remote queues/check-in/custom-name and other deferred fields remain listed in dto_gaps.json"
+   "note": "SessionInfoDto 29/29 and PlayerStateInfo 12/12; idle top-level Tier 1 shape matches without a session allowlist; persists capabilities/viewing/custom name and own HTTP RemoteEndPoint; admin active streams included; session query filters, active queue/repeat/volume and other-session endpoint mapping remain"
   },
   {
    "method": "POST",
@@ -2608,7 +2608,7 @@
    "operationId": "GetUsers",
    "tag": "User",
    "status": "implemented",
-   "note": "no isHidden/isDisabled filters; non-admin receives only own UserDto"
+   "note": "bare UserDto array; non-admin receives only own DTO; admin applies isHidden/isDisabled tri-state filters; no startIndex/limit paging"
   },
   {
    "method": "POST",
