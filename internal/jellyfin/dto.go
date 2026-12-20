@@ -412,32 +412,40 @@ type MediaSourceInfo struct {
 
 // MediaStreamDto matches Jellyfin 10.10 MediaStream.
 type MediaStreamDto struct {
-	Codec                  string   `json:"Codec,omitempty"`
-	Language               string   `json:"Language,omitempty"`
-	Title                  string   `json:"Title,omitempty"`
-	DisplayTitle           string   `json:"DisplayTitle,omitempty"`
-	IsInterlaced           bool     `json:"IsInterlaced"`
-	IsDefault              bool     `json:"IsDefault"`
-	IsForced               bool     `json:"IsForced"`
-	Height                 *int     `json:"Height,omitempty"`
-	Width                  *int     `json:"Width,omitempty"`
-	BitDepth               *int     `json:"BitDepth,omitempty"`
-	AverageFrameRate       *float64 `json:"AverageFrameRate,omitempty"`
-	RealFrameRate          *float64 `json:"RealFrameRate,omitempty"`
-	VideoRange             string   `json:"VideoRange,omitempty"`
-	VideoRangeType         string   `json:"VideoRangeType,omitempty"`
-	Channels               *int     `json:"Channels,omitempty"`
-	ChannelLayout          string   `json:"ChannelLayout,omitempty"`
-	SampleRate             *int     `json:"SampleRate,omitempty"`
-	Type                   string   `json:"Type"`
-	Index                  int      `json:"Index"`
-	IsExternal             bool     `json:"IsExternal"`
-	DeliveryMethod         string   `json:"DeliveryMethod,omitempty"`
-	DeliveryUrl            string   `json:"DeliveryUrl,omitempty"`
-	IsExternalUrl          bool     `json:"IsExternalUrl"`
-	IsTextSubtitleStream   bool     `json:"IsTextSubtitleStream"`
-	SupportsExternalStream bool     `json:"SupportsExternalStream"`
-	Path                   string   `json:"Path,omitempty"`
+	Codec                    string   `json:"Codec,omitempty"`
+	Language                 string   `json:"Language,omitempty"`
+	Title                    string   `json:"Title,omitempty"`
+	DisplayTitle             string   `json:"DisplayTitle,omitempty"`
+	IsInterlaced             bool     `json:"IsInterlaced"`
+	IsDefault                bool     `json:"IsDefault"`
+	IsForced                 bool     `json:"IsForced"`
+	Height                   *int     `json:"Height,omitempty"`
+	Width                    *int     `json:"Width,omitempty"`
+	BitDepth                 *int     `json:"BitDepth,omitempty"`
+	AverageFrameRate         *float64 `json:"AverageFrameRate,omitempty"`
+	RealFrameRate            *float64 `json:"RealFrameRate,omitempty"`
+	VideoRange               string   `json:"VideoRange,omitempty"`
+	VideoRangeType           string   `json:"VideoRangeType,omitempty"`
+	Channels                 *int     `json:"Channels,omitempty"`
+	ChannelLayout            string   `json:"ChannelLayout,omitempty"`
+	SampleRate               *int     `json:"SampleRate,omitempty"`
+	Type                     string   `json:"Type"`
+	Index                    int      `json:"Index"`
+	IsExternal               bool     `json:"IsExternal"`
+	DeliveryMethod           string   `json:"DeliveryMethod,omitempty"`
+	DeliveryUrl              string   `json:"DeliveryUrl,omitempty"`
+	IsExternalUrl            bool     `json:"IsExternalUrl"`
+	IsTextSubtitleStream     bool     `json:"IsTextSubtitleStream"`
+	SupportsExternalStream   bool     `json:"SupportsExternalStream"`
+	IsAVC                    bool     `json:"IsAVC"`
+	AudioSpatialFormat       string   `json:"AudioSpatialFormat,omitempty"`
+	IsHearingImpaired        *bool    `json:"IsHearingImpaired,omitempty"`
+	LocalizedDefault         string   `json:"LocalizedDefault,omitempty"`
+	LocalizedExternal        string   `json:"LocalizedExternal,omitempty"`
+	LocalizedForced          string   `json:"LocalizedForced,omitempty"`
+	LocalizedHearingImpaired string   `json:"LocalizedHearingImpaired,omitempty"`
+	LocalizedUndefined       string   `json:"LocalizedUndefined,omitempty"`
+	Path                     string   `json:"Path,omitempty"`
 }
 
 // PlaybackInfoResponse matches POST/GET /Items/{id}/PlaybackInfo.
@@ -1040,12 +1048,12 @@ func buildSingleMediaSource(itemID, sourceID, fallbackName, relPath, container s
 				}
 				sd.DeliveryMethod = "External"
 				sd.DeliveryUrl = fmt.Sprintf("/Videos/%s/%s/Subtitles/%d/0/Stream.%s", itemID, sourceID, s.StreamIndex, ext)
-				sd.SupportsExternalStream = true
 				sd.Path = s.ExternalRelPath
 			} else {
 				sd.DeliveryMethod = "Embed"
 			}
 		}
+		stampMediaStreamDefaultsP17(&sd, s)
 		msDtos = append(msDtos, sd)
 	}
 
