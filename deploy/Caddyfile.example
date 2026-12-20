@@ -28,6 +28,9 @@ media.example.com {
 			flush_interval -1
 			header_up X-Real-IP {remote_host}
 			header_up X-Forwarded-Proto {scheme}
+			# Strip Cloudflare headers on direct non-Cloudflare proxies so callers cannot spoof client IP.
+			header_up -CF-Connecting-IP
+			header_up -CF-Visitor
 		}
 	}
 }

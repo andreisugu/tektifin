@@ -12,6 +12,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -315,6 +316,15 @@ func daemonBaseURL(cfg *config.Config, override string) string {
 	return scheme + "://" + host + ":" + port
 }
 
+func isLoopbackHTTPSURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") {
+		return false
+	}
+	ip := net.ParseIP(u.Hostname())
+	return ip != nil && ip.IsLoopback()
+}
+
 // tryDaemonScan hands the scan to a running daemon over /internal/rescan and
 // reports whether it did. It returns false only when the offline direct scan
 // should run instead: -offline was asked for, there is no address to call, or
@@ -357,10 +367,10 @@ func tryDaemonScan(cfg *config.Config, o scanOptions) bool {
 		DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
 	}
 	// When the daemon uses native TLS, loopback self-calls need InsecureSkipVerify
-	// because public certs are issued for the domain name, not 127.0.0.1.
-	// Never skip verification for non-loopback -url overrides.
-	if cfg.TLSEnabled() && o.serverURL == "" {
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // loopback only
+	// because public certs are issued for the domain name, not 127.0.0.1/::1.
+	// Never skip verification for non-loopback listen addresses or -url overrides.
+	if cfg.TLSEnabled() && o.serverURL == "" && isLoopbackHTTPSURL(base) {
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // loopback literal only
 	}
 	client := &http.Client{
 		Timeout:   timeout,

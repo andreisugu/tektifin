@@ -16,7 +16,7 @@ const (
 	// QuickConnect rate limits: per-IP sliding-window limiters to prevent
 	// internet scanners from evicting legitimate TV codes from the 64-entry store.
 	qcInitiateRateLimitMax = 15  // per 5m: initiate new codes
-	qcConnectRateLimitMax  = 120 // per 5m: poll for status (1 poll per 2.5s)
+	qcConnectRateLimitMax  = 300 // per 5m: poll for status (up to 1 poll/sec)
 	qcRateLimitMaxKeys     = 1024
 	qcRateLimitWindow      = 5 * time.Minute
 )

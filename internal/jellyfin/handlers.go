@@ -915,6 +915,10 @@ func (h *Handler) handleQuickConnectConnect(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *Handler) handleQuickConnectAuthorize(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.IsQuickConnectDisabled() {
+		writeWireException(w, wireExceptionAuthentication)
+		return
+	}
 	u := currentUser(r)
 	code := queryAny(r.URL.Query(), "code", "Code")
 	if code == "" {

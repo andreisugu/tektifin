@@ -574,12 +574,21 @@ func (h *Handler) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && h != nil && !h.corsAllowAll {
 		originLower := strings.ToLower(origin)
 		_, inAllowlist := h.corsOrigins[originLower]
-		// Also allow the request's own origin (scheme://host).
+		// Also allow the request's own origin (scheme://host), honoring
+		// X-Forwarded-Host when the direct peer is a trusted proxy.
 		scheme := "http"
 		if IsHTTPSRequest(r, h.trustedProxies) {
 			scheme = "https"
 		}
-		ownOrigin := scheme + "://" + r.Host
+		host := r.Host
+		if IPInNets(peerIP(r), h.trustedProxies) {
+			if xfh := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); xfh != "" {
+				if first := strings.TrimSpace(strings.Split(xfh, ",")[0]); first != "" {
+					host = first
+				}
+			}
+		}
+		ownOrigin := scheme + "://" + host
 		if !inAllowlist && originLower != strings.ToLower(ownOrigin) {
 			writeWireStatus(w, http.StatusForbidden)
 			return

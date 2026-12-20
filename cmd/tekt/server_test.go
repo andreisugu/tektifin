@@ -238,6 +238,64 @@ func TestLimitedListener(t *testing.T) {
 	srvConn2.Close()
 }
 
+func TestLimitedListenerCloseUnblocksAtCapacity(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	limited := newLimitedListener(ln, 1)
+
+	client, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+
+	srvConn, err := limited.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srvConn.Close()
+
+	acceptDone := make(chan error, 1)
+	go func() {
+		_, aerr := limited.Accept()
+		acceptDone <- aerr
+	}()
+
+	// Close while at capacity: Accept must unblock immediately rather than deadlocking Shutdown.
+	if err := limited.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-acceptDone:
+		if err == nil {
+			t.Fatal("expected error from Accept after Close")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("limitedListener.Accept deadlocked after Close at capacity")
+	}
+}
+
+func TestIsLoopbackHTTPSURL(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want bool
+	}{
+		{"https://127.0.0.1:8096", true},
+		{"https://[::1]:8096", true},
+		{"http://127.0.0.1:8096", false},
+		{"https://192.0.2.10:8096", false},
+		{"https://media.example.com", false},
+		{"not-a-url", false},
+	}
+	for _, tc := range cases {
+		if got := isLoopbackHTTPSURL(tc.raw); got != tc.want {
+			t.Errorf("isLoopbackHTTPSURL(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+}
+
 func TestTLSConfigGeneration(t *testing.T) {
 	certFile, keyFile := generateTestCert(t)
 

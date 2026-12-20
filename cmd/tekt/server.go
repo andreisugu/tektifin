@@ -96,27 +96,40 @@ func hardenedServerConfig(addr string, handler http.Handler) *http.Server {
 }
 
 // limitedListener wraps a net.Listener with a semaphore channel to bound
-// concurrent connections. Slots are released cleanly on conn.Close().
+// concurrent connections. Slots are acquired before Accept and unblocked
+// immediately on Close so http.Server.Shutdown never deadlocks at capacity.
 type limitedListener struct {
 	net.Listener
-	sem chan struct{}
+	sem       chan struct{}
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
 func newLimitedListener(ln net.Listener, maxConns int) *limitedListener {
 	return &limitedListener{
 		Listener: ln,
 		sem:      make(chan struct{}, maxConns),
+		done:     make(chan struct{}),
 	}
 }
 
 func (l *limitedListener) Accept() (net.Conn, error) {
+	select {
+	case l.sem <- struct{}{}:
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
 	conn, err := l.Listener.Accept()
 	if err != nil {
+		<-l.sem
 		return nil, err
 	}
-	// Acquire a slot before returning the connection.
-	l.sem <- struct{}{}
 	return &limitedConn{Conn: conn, sem: l.sem}, nil
+}
+
+func (l *limitedListener) Close() error {
+	l.closeOnce.Do(func() { close(l.done) })
+	return l.Listener.Close()
 }
 
 // limitedConn releases its semaphore slot exactly once on Close.
