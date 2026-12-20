@@ -1656,26 +1656,35 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 		t := true
 		f.HasSubtitles = &t
 	}
-	if strings.EqualFold(queryAny(q, "hasOverview", "HasOverview"), "true") {
-		t := true
-		f.HasOverview = &t
+	// Official 10.10.7 probe: all five has* params are nullable tri-state
+	// filters. Absent=nil (no filtering), true=attribute present, false=attribute
+	// absent. Invalid values return 400 ProblemDetails with the field-specific
+	// errors.<camelCaseParam>.0 shape.
+	hasOverview, ok := p17BoolParamP17(w, q, "hasOverview")
+	if !ok {
+		return
 	}
-	if strings.EqualFold(queryAny(q, "hasOfficialRating", "HasOfficialRating"), "true") {
-		t := true
-		f.HasOfficialRating = &t
+	f.HasOverview = hasOverview
+	hasOfficialRating, ok := p17BoolParamP17(w, q, "hasOfficialRating")
+	if !ok {
+		return
 	}
-	if strings.EqualFold(queryAny(q, "hasImdbId", "HasImdbId"), "true") {
-		t := true
-		f.HasImdbID = &t
+	f.HasOfficialRating = hasOfficialRating
+	hasImdbID, ok := p17BoolParamP17(w, q, "hasImdbId")
+	if !ok {
+		return
 	}
-	if strings.EqualFold(queryAny(q, "hasTmdbId", "HasTmdbId"), "true") {
-		t := true
-		f.HasTmdbID = &t
+	f.HasImdbID = hasImdbID
+	hasTmdbID, ok := p17BoolParamP17(w, q, "hasTmdbId")
+	if !ok {
+		return
 	}
-	if strings.EqualFold(queryAny(q, "hasTvdbId", "HasTvdbId"), "true") {
-		t := true
-		f.HasTvdbID = &t
+	f.HasTmdbID = hasTmdbID
+	hasTvdbID, ok := p17BoolParamP17(w, q, "hasTvdbId")
+	if !ok {
+		return
 	}
+	f.HasTvdbID = hasTvdbID
 	if v := queryAny(q, "isPlayed", "IsPlayed"); v != "" {
 		t := true
 		if strings.EqualFold(v, "true") {

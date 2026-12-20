@@ -4,190 +4,322 @@ import (
 	"testing"
 )
 
-// TestQueryItemsMetadataPresenceP17 verifies the hasOverview, hasOfficialRating,
-// hasImdbId, hasTmdbId and hasTvdbId filters added for GET /Items parity.
-// Each filter must include only items carrying the attribute and must compose
-// with the existing ACL/library scoping and paging semantics.
-func TestQueryItemsMetadataPresenceP17(t *testing.T) {
+// boolPtr returns a pointer to b for tri-state filter construction.
+func boolPtr(b bool) *bool { return &b }
+
+// TestQueryItemsMetadataPresenceTriStateP17 verifies the official 10.10.7
+// tri-state semantics for hasOverview, hasOfficialRating, hasImdbId, hasTmdbId
+// and hasTvdbId: nil=unfiltered, true=attribute present, false=attribute absent.
+// The fixture mirrors the official probe: one movie (overview, rating, Imdb+Tmdb,
+// no Tvdb) and two series (overviews, ratings, Imdb+Tmdb+Tvdb), plus a bare item
+// with no metadata at all to exercise the false polarity.
+func TestQueryItemsMetadataPresenceTriStateP17(t *testing.T) {
 	st, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
 
-	libID := DeterministicID("library:Shows")
-	if err := st.SyncLibraries([]Library{{ID: libID, Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"}}); err != nil {
+	libID := DeterministicID("library:Mix")
+	if err := st.SyncLibraries([]Library{{ID: libID, Name: "Mix", CollectionType: "mixed", Prefix: "Mix"}}); err != nil {
 		t.Fatal(err)
 	}
 
-	// Series A: full metadata (overview, rating, Imdb+Tvdb).
-	serA := DeterministicID("series:Shows/Alpha")
-	// Series B: no overview, no rating, no provider IDs.
-	serB := DeterministicID("series:Shows/Beta")
-	// Series C: overview + rating, Tmdb only.
-	serC := DeterministicID("series:Shows/Gamma")
-	// Movie D: overview only, Imdb only.
-	movD := DeterministicID("movie:Movies/Delta")
+	// Mirror of the official probe fixture plus a bare item for false-polarity.
+	movID := DeterministicID("movie:Probe")
+	serAID := DeterministicID("series:ProbeA")
+	serBID := DeterministicID("series:ProbeB")
+	bareID := DeterministicID("movie:Bare")
 
-	items := []*Item{
+	for _, it := range []*Item{
 		{
-			ID: serA, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Alpha",
-			Overview: "A crime drama.", OfficialRating: "TV-14",
-			ProviderIDs: map[string]string{"Imdb": "tt0000001", "Tvdb": "100001"},
+			ID: movID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Probe Movie",
+			Overview: "Movie overview.", OfficialRating: "PG-13",
+			ProviderIDs: map[string]string{"Imdb": "tt0000001", "Tmdb": "101"},
 		},
 		{
-			ID: serB, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Beta",
+			ID: serAID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Probe Series A",
+			Overview: "Series A overview.", OfficialRating: "TV-14",
+			ProviderIDs: map[string]string{"Imdb": "tt0000002", "Tmdb": "102", "Tvdb": "201"},
 		},
 		{
-			ID: serC, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Gamma",
-			Overview: "A sci-fi show.", OfficialRating: "TV-MA",
-			ProviderIDs: map[string]string{"Tmdb": "200002"},
+			ID: serBID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Probe Series B",
+			Overview: "Series B overview.", OfficialRating: "TV-MA",
+			ProviderIDs: map[string]string{"Imdb": "tt0000003", "Tmdb": "103", "Tvdb": "202"},
 		},
 		{
-			ID: movD, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Delta",
-			Overview:    "A movie.",
-			ProviderIDs: map[string]string{"Imdb": "tt0000004"},
+			ID: bareID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Bare",
 		},
-	}
-	for _, it := range items {
+	} {
 		if err := st.UpsertItem(it); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	trueVal := true
+	lib := []string{libID}
 
-	// hasOverview=true returns only items with a non-empty overview.
-	got, total, err := st.QueryItems(ItemFilter{HasOverview: &trueVal, AllowedLibraryIDs: []string{libID}})
+	// --- hasOverview ---
+	// true: movie + 2 series have overviews; bare does not. Expect 3.
+	got, total, err := st.QueryItems(ItemFilter{HasOverview: boolPtr(true), AllowedLibraryIDs: lib})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != 3 || len(got) != 3 {
-		t.Fatalf("hasOverview: expected 3, got total=%d len=%d", total, len(got))
+		t.Fatalf("hasOverview=true: expected 3, got total=%d len=%d", total, len(got))
 	}
-	for _, it := range got {
-		if it.ID == serB {
-			t.Fatal("hasOverview: Beta has no overview but was returned")
-		}
+	// false: only bare lacks an overview. Expect 1.
+	got, total, err = st.QueryItems(ItemFilter{HasOverview: boolPtr(false), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || len(got) != 1 || got[0].ID != bareID {
+		t.Fatalf("hasOverview=false: expected only Bare, got total=%d len=%d", total, len(got))
+	}
+	// absent: all 4.
+	got, total, err = st.QueryItems(ItemFilter{AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 4 {
+		t.Fatalf("hasOverview absent: expected 4, got %d", total)
+	}
+	// Complement: true + false = total.
+	_, tTrue, _ := st.QueryItems(ItemFilter{HasOverview: boolPtr(true), AllowedLibraryIDs: lib})
+	_, tFalse, _ := st.QueryItems(ItemFilter{HasOverview: boolPtr(false), AllowedLibraryIDs: lib})
+	if tTrue+tFalse != 4 {
+		t.Fatalf("hasOverview complement: %d+%d != 4", tTrue, tFalse)
 	}
 
-	// hasOfficialRating=true returns only items with a non-empty official rating.
-	got, total, err = st.QueryItems(ItemFilter{HasOfficialRating: &trueVal, AllowedLibraryIDs: []string{libID}})
+	// --- hasOfficialRating ---
+	// true: movie + 2 series have ratings; bare does not. Expect 3.
+	got, total, err = st.QueryItems(ItemFilter{HasOfficialRating: boolPtr(true), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 3 || len(got) != 3 {
+		t.Fatalf("hasOfficialRating=true: expected 3, got total=%d len=%d", total, len(got))
+	}
+	// false: only bare. Expect 1.
+	got, total, err = st.QueryItems(ItemFilter{HasOfficialRating: boolPtr(false), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || got[0].ID != bareID {
+		t.Fatalf("hasOfficialRating=false: expected only Bare, got total=%d", total)
+	}
+	_, tTrue, _ = st.QueryItems(ItemFilter{HasOfficialRating: boolPtr(true), AllowedLibraryIDs: lib})
+	_, tFalse, _ = st.QueryItems(ItemFilter{HasOfficialRating: boolPtr(false), AllowedLibraryIDs: lib})
+	if tTrue+tFalse != 4 {
+		t.Fatalf("hasOfficialRating complement: %d+%d != 4", tTrue, tFalse)
+	}
+
+	// --- hasImdbId ---
+	// true: movie + 2 series have Imdb; bare does not. Expect 3.
+	got, total, err = st.QueryItems(ItemFilter{HasImdbID: boolPtr(true), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 3 || len(got) != 3 {
+		t.Fatalf("hasImdbId=true: expected 3, got total=%d len=%d", total, len(got))
+	}
+	// false: only bare. Expect 1.
+	got, total, err = st.QueryItems(ItemFilter{HasImdbID: boolPtr(false), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || got[0].ID != bareID {
+		t.Fatalf("hasImdbId=false: expected only Bare, got total=%d", total)
+	}
+	_, tTrue, _ = st.QueryItems(ItemFilter{HasImdbID: boolPtr(true), AllowedLibraryIDs: lib})
+	_, tFalse, _ = st.QueryItems(ItemFilter{HasImdbID: boolPtr(false), AllowedLibraryIDs: lib})
+	if tTrue+tFalse != 4 {
+		t.Fatalf("hasImdbId complement: %d+%d != 4", tTrue, tFalse)
+	}
+
+	// --- hasTmdbId ---
+	// true: movie + 2 series have Tmdb; bare does not. Expect 3.
+	got, total, err = st.QueryItems(ItemFilter{HasTmdbID: boolPtr(true), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 3 {
+		t.Fatalf("hasTmdbId=true: expected 3, got %d", total)
+	}
+	// false: only bare. Expect 1.
+	got, total, err = st.QueryItems(ItemFilter{HasTmdbID: boolPtr(false), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || got[0].ID != bareID {
+		t.Fatalf("hasTmdbId=false: expected only Bare, got total=%d", total)
+	}
+
+	// --- hasTvdbId ---
+	// true: only the 2 series have Tvdb; movie and bare do not. Expect 2.
+	got, total, err = st.QueryItems(ItemFilter{HasTvdbID: boolPtr(true), AllowedLibraryIDs: lib})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != 2 || len(got) != 2 {
-		t.Fatalf("hasOfficialRating: expected 2, got total=%d len=%d", total, len(got))
+		t.Fatalf("hasTvdbId=true: expected 2 series, got total=%d len=%d", total, len(got))
 	}
 	for _, it := range got {
-		if it.ID != serA && it.ID != serC {
-			t.Fatalf("hasOfficialRating: unexpected item %s", it.ID)
+		if it.Kind != "Series" {
+			t.Fatalf("hasTvdbId=true: unexpected non-series %s", it.ID)
 		}
 	}
-
-	// hasImdbId=true returns only items with an Imdb provider ID.
-	got, total, err = st.QueryItems(ItemFilter{HasImdbID: &trueVal, AllowedLibraryIDs: []string{libID}})
+	// false: movie + bare lack Tvdb. Expect 2.
+	got, total, err = st.QueryItems(ItemFilter{HasTvdbID: boolPtr(false), AllowedLibraryIDs: lib})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != 2 || len(got) != 2 {
-		t.Fatalf("hasImdbId: expected 2, got total=%d len=%d", total, len(got))
+		t.Fatalf("hasTvdbId=false: expected movie+bare, got total=%d len=%d", total, len(got))
 	}
 	for _, it := range got {
-		if it.ID != serA && it.ID != movD {
-			t.Fatalf("hasImdbId: unexpected item %s", it.ID)
+		if it.ID == serAID || it.ID == serBID {
+			t.Fatalf("hasTvdbId=false: series %s should have Tvdb", it.ID)
 		}
 	}
+	_, tTrue, _ = st.QueryItems(ItemFilter{HasTvdbID: boolPtr(true), AllowedLibraryIDs: lib})
+	_, tFalse, _ = st.QueryItems(ItemFilter{HasTvdbID: boolPtr(false), AllowedLibraryIDs: lib})
+	if tTrue+tFalse != 4 {
+		t.Fatalf("hasTvdbId complement: %d+%d != 4", tTrue, tFalse)
+	}
+}
 
-	// hasTmdbId=true returns only items with a Tmdb provider ID.
-	got, total, err = st.QueryItems(ItemFilter{HasTmdbID: &trueVal, AllowedLibraryIDs: []string{libID}})
+// TestQueryItemsMetadataPresenceCombinedP17 verifies that tri-state filters
+// compose with AND semantics and with existing filters, paging and ACL scope.
+func TestQueryItemsMetadataPresenceCombinedP17(t *testing.T) {
+	st, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 1 || len(got) != 1 || got[0].ID != serC {
-		t.Fatalf("hasTmdbId: expected only Gamma, got total=%d items=%v", total, got)
-	}
+	defer st.Close()
 
-	// hasTvdbId=true returns only items with a Tvdb provider ID.
-	got, total, err = st.QueryItems(ItemFilter{HasTvdbID: &trueVal, AllowedLibraryIDs: []string{libID}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if total != 1 || len(got) != 1 || got[0].ID != serA {
-		t.Fatalf("hasTvdbId: expected only Alpha, got total=%d items=%v", total, len(got))
-	}
-
-	// Combined: hasOverview + hasImdbId returns items with both.
-	got, total, err = st.QueryItems(ItemFilter{
-		HasOverview: &trueVal, HasImdbID: &trueVal,
-		AllowedLibraryIDs: []string{libID},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if total != 2 || len(got) != 2 {
-		t.Fatalf("hasOverview+hasImdbId: expected 2, got total=%d len=%d", total, len(got))
-	}
-	for _, it := range got {
-		if it.ID != serA && it.ID != movD {
-			t.Fatalf("hasOverview+hasImdbId: unexpected item %s", it.ID)
-		}
-	}
-
-	// ACL scoping: a filter with no AllowedLibraryIDs still returns everything,
-	// but a restricted library list must exclude items outside it.
-	otherLib := DeterministicID("library:Other")
+	libID := DeterministicID("library:Mix")
+	otherLibID := DeterministicID("library:Other")
 	if err := st.SyncLibraries([]Library{
-		{ID: libID, Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"},
-		{ID: otherLib, Name: "Other", CollectionType: "movies", Prefix: "Other"},
+		{ID: libID, Name: "Mix", CollectionType: "mixed", Prefix: "Mix"},
+		{ID: otherLibID, Name: "Other", CollectionType: "movies", Prefix: "Other"},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, total, err = st.QueryItems(ItemFilter{
-		HasOverview: &trueVal, AllowedLibraryIDs: []string{otherLib},
+
+	movID := DeterministicID("movie:Probe")
+	serID := DeterministicID("series:Probe")
+	bareID := DeterministicID("movie:Bare")
+	otherID := DeterministicID("movie:Other")
+
+	for _, it := range []*Item{
+		{
+			ID: movID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Probe Movie",
+			Overview: "Movie overview.", OfficialRating: "PG-13",
+			ProviderIDs: map[string]string{"Imdb": "tt1", "Tmdb": "1"},
+		},
+		{
+			ID: serID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Probe Series",
+			Overview: "Series overview.", OfficialRating: "TV-14",
+			ProviderIDs: map[string]string{"Imdb": "tt2", "Tmdb": "2", "Tvdb": "3"},
+		},
+		{ID: bareID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Bare"},
+		{
+			ID: otherID, LibraryID: otherLibID, ParentID: otherLibID, Kind: "Movie", Name: "Other Lib Movie",
+			Overview: "Other overview.",
+		},
+	} {
+		if err := st.UpsertItem(it); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	lib := []string{libID}
+
+	// hasOverview=true + hasTvdbId=true: only the series has both.
+	got, total, err := st.QueryItems(ItemFilter{
+		HasOverview: boolPtr(true), HasTvdbID: boolPtr(true),
+		AllowedLibraryIDs: lib,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 0 || len(got) != 0 {
-		t.Fatalf("ACL scope: expected 0 items in other library, got total=%d len=%d", total, len(got))
+	if total != 1 || got[0].ID != serID {
+		t.Fatalf("hasOverview+hasTvdbId=true: expected only series, got total=%d", total)
 	}
 
-	// Paging: limit=1 returns 1 item with total reflecting the full match count.
+	// hasOverview=true + hasTvdbId=false: movie has overview but no Tvdb.
 	got, total, err = st.QueryItems(ItemFilter{
-		HasOverview: &trueVal, AllowedLibraryIDs: []string{libID}, Limit: 1,
+		HasOverview: boolPtr(true), HasTvdbID: boolPtr(false),
+		AllowedLibraryIDs: lib,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 3 || len(got) != 1 {
-		t.Fatalf("paging: expected total=3 len=1, got total=%d len=%d", total, len(got))
+	if total != 1 || got[0].ID != movID {
+		t.Fatalf("hasOverview=true+hasTvdbId=false: expected only movie, got total=%d", total)
 	}
 
-	// SkipTotalCount: total equals page length, no COUNT(*) scan.
+	// hasOverview=false + hasImdbId=false: only bare has neither.
 	got, total, err = st.QueryItems(ItemFilter{
-		HasOverview: &trueVal, AllowedLibraryIDs: []string{libID}, SkipTotalCount: true,
+		HasOverview: boolPtr(false), HasImdbID: boolPtr(false),
+		AllowedLibraryIDs: lib,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || got[0].ID != bareID {
+		t.Fatalf("hasOverview=false+hasImdbId=false: expected only bare, got total=%d", total)
+	}
+
+	// Combined with includeItemTypes: hasOverview=true + kind=Movie.
+	got, total, err = st.QueryItems(ItemFilter{
+		HasOverview: boolPtr(true), IncludeKinds: []string{"Movie"},
+		AllowedLibraryIDs: lib,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || got[0].ID != movID {
+		t.Fatalf("hasOverview=true+kind=Movie: expected only movie, got total=%d", total)
+	}
+
+	// ACL scoping: other library's item must not leak through.
+	got, total, err = st.QueryItems(ItemFilter{
+		HasOverview: boolPtr(true), AllowedLibraryIDs: []string{otherLibID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || got[0].ID != otherID {
+		t.Fatalf("ACL scope: expected only other-lib movie, got total=%d", total)
+	}
+
+	// Paging: hasOverview=true&limit=1 returns 1 item, total reflects full match.
+	got, total, err = st.QueryItems(ItemFilter{
+		HasOverview: boolPtr(true), AllowedLibraryIDs: lib, Limit: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 || len(got) != 1 {
+		t.Fatalf("paging: expected total=2 len=1, got total=%d len=%d", total, len(got))
+	}
+
+	// SkipTotalCount: total equals page length.
+	got, total, err = st.QueryItems(ItemFilter{
+		HasOverview: boolPtr(true), AllowedLibraryIDs: lib, SkipTotalCount: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != len(got) {
-		t.Fatalf("SkipTotalCount: expected total=%d (page length), got %d", len(got), total)
-	}
-
-	// Nil pointer (param absent) must not filter anything.
-	got, total, err = st.QueryItems(ItemFilter{AllowedLibraryIDs: []string{libID}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if total != 4 {
-		t.Fatalf("no filter: expected 4, got %d", total)
+		t.Fatalf("SkipTotalCount: expected total=%d, got %d", len(got), total)
 	}
 }
 
-// TestQueryItemsProviderIDJsonEdgeCasesP17 verifies that provider-ID presence
-// filters behave correctly when provider_ids_json is empty, missing keys, or
-// carries unrelated providers.
+// TestQueryItemsProviderIDJsonEdgeCasesP17 verifies provider-ID presence
+// filters against empty JSON objects, unrelated provider keys, and the
+// false polarity on items with partial provider coverage.
 func TestQueryItemsProviderIDJsonEdgeCasesP17(t *testing.T) {
 	st, err := Open(":memory:")
 	if err != nil {
@@ -200,61 +332,100 @@ func TestQueryItemsProviderIDJsonEdgeCasesP17(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	trueVal := true
-
-	// Item with empty provider IDs map (serializes to '{}').
 	emptyID := DeterministicID("movie:M/Empty")
-	// Item with only AniList (no Imdb/Tmdb/Tvdb).
 	anilistID := DeterministicID("movie:M/Anilist")
-	// Item with all three.
+	imdbOnlyID := DeterministicID("movie:M/ImdbOnly")
 	allID := DeterministicID("movie:M/All")
 
 	for _, it := range []*Item{
 		{ID: emptyID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Empty", ProviderIDs: map[string]string{}},
 		{ID: anilistID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Anilist", ProviderIDs: map[string]string{"AniList": "12345"}},
-		{ID: allID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "All", ProviderIDs: map[string]string{"Imdb": "tt1", "Tmdb": "2", "Tvdb": "3"}},
+		{ID: imdbOnlyID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "ImdbOnly", ProviderIDs: map[string]string{"Imdb": "tt1"}},
+		{ID: allID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "All", ProviderIDs: map[string]string{"Imdb": "tt2", "Tmdb": "2", "Tvdb": "3"}},
 	} {
 		if err := st.UpsertItem(it); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	// hasImdbId=true must match only the item with an Imdb key.
-	got, total, err := st.QueryItems(ItemFilter{HasImdbID: &trueVal, AllowedLibraryIDs: []string{libID}})
+	lib := []string{libID}
+
+	// hasImdbId=true: imdbOnly + all. Expect 2.
+	got, total, err := st.QueryItems(ItemFilter{HasImdbID: boolPtr(true), AllowedLibraryIDs: lib})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 1 || got[0].ID != allID {
-		t.Fatalf("hasImdbId edge: expected only All, got total=%d", total)
+	if total != 2 {
+		t.Fatalf("hasImdbId=true: expected 2, got %d", total)
 	}
 
-	// hasTmdbId=true must match only the item with a Tmdb key.
-	got, total, err = st.QueryItems(ItemFilter{HasTmdbID: &trueVal, AllowedLibraryIDs: []string{libID}})
+	// hasImdbId=false: empty + anilist (no Imdb key). Expect 2.
+	got, total, err = st.QueryItems(ItemFilter{HasImdbID: boolPtr(false), AllowedLibraryIDs: lib})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if total != 1 || got[0].ID != allID {
-		t.Fatalf("hasTmdbId edge: expected only All, got total=%d", total)
+	if total != 2 {
+		t.Fatalf("hasImdbId=false: expected 2 (empty+anilist), got %d", total)
+	}
+	for _, it := range got {
+		if it.ID == imdbOnlyID || it.ID == allID {
+			t.Fatalf("hasImdbId=false: item %s has Imdb but was returned", it.ID)
+		}
 	}
 
-	// hasTvdbId=true must match only the item with a Tvdb key.
-	got, total, err = st.QueryItems(ItemFilter{HasTvdbID: &trueVal, AllowedLibraryIDs: []string{libID}})
+	// hasTmdbId=true: only all. Expect 1.
+	got, total, err = st.QueryItems(ItemFilter{HasTmdbID: boolPtr(true), AllowedLibraryIDs: lib})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != 1 || got[0].ID != allID {
-		t.Fatalf("hasTvdbId edge: expected only All, got total=%d", total)
+		t.Fatalf("hasTmdbId=true: expected only All, got total=%d", total)
 	}
 
-	// An item with only AniList must not match any of the three filters.
-	got, total, err = st.QueryItems(ItemFilter{
-		HasImdbID: &trueVal, HasTmdbID: &trueVal, HasTvdbID: &trueVal,
-		AllowedLibraryIDs: []string{libID},
-	})
+	// hasTmdbId=false: empty + anilist + imdbOnly. Expect 3.
+	got, total, err = st.QueryItems(ItemFilter{HasTmdbID: boolPtr(false), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 3 {
+		t.Fatalf("hasTmdbId=false: expected 3, got %d", total)
+	}
+
+	// hasTvdbId=true: only all. Expect 1.
+	got, total, err = st.QueryItems(ItemFilter{HasTvdbID: boolPtr(true), AllowedLibraryIDs: lib})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != 1 || got[0].ID != allID {
-		t.Fatalf("all three: expected only All, got total=%d", total)
+		t.Fatalf("hasTvdbId=true: expected only All, got total=%d", total)
+	}
+
+	// hasTvdbId=false: empty + anilist + imdbOnly. Expect 3.
+	got, total, err = st.QueryItems(ItemFilter{HasTvdbID: boolPtr(false), AllowedLibraryIDs: lib})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 3 {
+		t.Fatalf("hasTvdbId=false: expected 3, got %d", total)
+	}
+
+	// Complement checks for every provider filter.
+	for _, tc := range []struct {
+		name  string
+		field func(*ItemFilter, *bool)
+	}{
+		{"Imdb", func(f *ItemFilter, v *bool) { f.HasImdbID = v }},
+		{"Tmdb", func(f *ItemFilter, v *bool) { f.HasTmdbID = v }},
+		{"Tvdb", func(f *ItemFilter, v *bool) { f.HasTvdbID = v }},
+	} {
+		fTrue := ItemFilter{AllowedLibraryIDs: lib}
+		tc.field(&fTrue, boolPtr(true))
+		_, tT, _ := st.QueryItems(fTrue)
+		fFalse := ItemFilter{AllowedLibraryIDs: lib}
+		tc.field(&fFalse, boolPtr(false))
+		_, tF, _ := st.QueryItems(fFalse)
+		if tT+tF != 4 {
+			t.Fatalf("has%sId complement: %d+%d != 4", tc.name, tT, tF)
+		}
 	}
 }
