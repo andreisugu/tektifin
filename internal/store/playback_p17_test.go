@@ -445,3 +445,32 @@ func TestPlaybackP17NoRuntimeMarksPlayed(t *testing.T) {
 		t.Fatalf("no-runtime progress = %+v, want played with cleared position", ud)
 	}
 }
+
+func TestPlaybackP17UpdatePlayStateBoundaries(t *testing.T) {
+	tests := []struct {
+		name         string
+		runtime      int64
+		reported     int64
+		wantPosition int64
+		wantPlayed   bool
+	}{
+		{name: "exactly 5 percent kept", runtime: 300 * p17TestSec, reported: 15 * p17TestSec, wantPosition: 15 * p17TestSec},
+		{name: "below 5 percent cleared", runtime: 300 * p17TestSec, reported: 15*p17TestSec - 1, wantPosition: 0},
+		{name: "exactly 90 percent kept", runtime: 300 * p17TestSec, reported: 270 * p17TestSec, wantPosition: 270 * p17TestSec},
+		{name: "above 90 percent completed", runtime: 300 * p17TestSec, reported: 270*p17TestSec + 1, wantPlayed: true},
+		{name: "exactly 300 seconds keeps partial", runtime: 300 * p17TestSec, reported: 150 * p17TestSec, wantPosition: 150 * p17TestSec},
+		{name: "below 300 seconds completes", runtime: 300*p17TestSec - 1, reported: 150 * p17TestSec, wantPlayed: true},
+		{name: "runtime completes", runtime: 300 * p17TestSec, reported: 300 * p17TestSec, wantPlayed: true},
+		{name: "zero position leaves played unchanged", runtime: 300 * p17TestSec, reported: 0, wantPosition: 0},
+		{name: "negative with runtime stored", runtime: 300 * p17TestSec, reported: -5, wantPosition: -5},
+		{name: "negative without runtime completes", runtime: 0, reported: -5, wantPlayed: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			position, played := updatePlayStateP17(tt.runtime, tt.reported)
+			if position != tt.wantPosition || played != tt.wantPlayed {
+				t.Fatalf("updatePlayStateP17(%d, %d) = (%d, %v), want (%d, %v)", tt.runtime, tt.reported, position, played, tt.wantPosition, tt.wantPlayed)
+			}
+		})
+	}
+}

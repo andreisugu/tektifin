@@ -379,3 +379,68 @@ func TestUpdateUserDataP17NonRatingFieldsStillWork(t *testing.T) {
 		t.Fatalf("likes not preserved: got %v", ud.Likes)
 	}
 }
+
+func TestUpdateUserDataP17RatingPreservesRawFolderPlayedState(t *testing.T) {
+	st := openUserStore(t)
+	u, err := st.CreateUser("p17folderrating", "pw", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	libID := DeterministicID("library:p17-folder-rating")
+	if err := st.SyncLibraries([]Library{{ID: libID, Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"}}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	seriesID := DeterministicID("series:p17-folder-rating")
+	seasonID := DeterministicID("season:p17-folder-rating")
+	episodeIDs := []string{
+		DeterministicID("episode:p17-folder-rating-1"),
+		DeterministicID("episode:p17-folder-rating-2"),
+	}
+	items := []*Item{
+		{ID: seriesID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Series"},
+		{ID: seasonID, LibraryID: libID, ParentID: seriesID, SeriesID: seriesID, Kind: "Season", Name: "Season", SeasonNum: 1},
+		{ID: episodeIDs[0], LibraryID: libID, ParentID: seasonID, SeriesID: seriesID, SeasonID: seasonID, Kind: "Episode", Name: "E1", SeasonNum: 1, EpisodeNum: 1},
+		{ID: episodeIDs[1], LibraryID: libID, ParentID: seasonID, SeriesID: seriesID, SeasonID: seasonID, Kind: "Episode", Name: "E2", SeasonNum: 1, EpisodeNum: 2},
+	}
+	for _, it := range items {
+		if err := st.UpsertItem(it); err != nil {
+			t.Fatalf("upsert %s: %v", it.Kind, err)
+		}
+	}
+	played := true
+	for _, episodeID := range episodeIDs {
+		if _, err := st.UpdateUserData(u.ID, episodeID, nil, &played, nil, nil, nil); err != nil {
+			t.Fatalf("play episode: %v", err)
+		}
+	}
+
+	for _, targetID := range []string{seriesID, seasonID} {
+		rawPlayed := false
+		if _, err := st.UpdateUserData(u.ID, targetID, nil, &rawPlayed, nil, nil, nil); err != nil {
+			t.Fatalf("seed raw played=false: %v", err)
+		}
+		it, err := st.GetItem(targetID, u.ID, false)
+		if err != nil {
+			t.Fatalf("get hydrated target: %v", err)
+		}
+		if it.UserData == nil || !it.UserData.Played {
+			t.Fatalf("expected aggregate played=true before update, got %+v", it.UserData)
+		}
+
+		ud, err := st.UpdateUserDataP17(u.ID, targetID, UserDataUpdateP17{Rating: p17Float(8)})
+		if err != nil {
+			t.Fatalf("rating update: %v", err)
+		}
+		if !ud.Played || ud.UnplayedItemCount != 0 || ud.PlayedPercentage != 100 {
+			t.Fatalf("aggregate user data changed: %+v", ud)
+		}
+		var rawPlayedInt, likesInt int
+		var rating float64
+		if err := st.db.QueryRow(`SELECT played, likes, rating FROM user_data WHERE user_id = ? AND item_id = ?`, u.ID, targetID).Scan(&rawPlayedInt, &likesInt, &rating); err != nil {
+			t.Fatalf("read raw row: %v", err)
+		}
+		if rawPlayedInt != 0 || likesInt != 1 || rating != 8 {
+			t.Fatalf("raw row = played %d likes %d rating %v, want 0/1/8", rawPlayedInt, likesInt, rating)
+		}
+	}
+}
