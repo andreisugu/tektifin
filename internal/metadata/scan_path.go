@@ -96,6 +96,7 @@ func (sc *Scanner) runTargets(ctx context.Context, targets []ScanTarget, forceMe
 
 	var runErr error
 	defer func() { sc.completeRun(runErr, delta, true) }()
+	defer sc.flushUpcoming(delta)
 
 	for _, t := range targets {
 		if ctx.Err() != nil {
@@ -307,6 +308,7 @@ func (sc *Scanner) scanSeasonTarget(ctx context.Context, lib store.Library, show
 		// The season folder alone was deleted.
 		sc.pruneScoped(scoped, map[string]bool{}, delta)
 		sc.dropEmptySeason(lib.ID, seasonID, seasonRel, delta)
+		delta.markUpcoming(serItem, nil)
 		sc.dropEmptySeries(lib.ID, seriesID, delta)
 		return nil
 	}
@@ -377,10 +379,13 @@ func (sc *Scanner) scanSeasonTarget(ctx context.Context, lib store.Library, show
 	}
 
 	sc.pruneScoped(scoped, seen, delta)
+	delta.markUpcoming(serItem, nil)
 
 	if serItem != nil && (forceMetadata || !serItem.MetadataFetched || seriesHadNewEp) {
 		sc.setPhase("metadata: " + serItem.Name)
-		sc.applySeriesMetadata(ctx, lib, serItem, forceMetadata)
+		if remote := sc.applySeriesMetadata(ctx, lib, serItem, forceMetadata); remote != nil {
+			delta.markUpcoming(serItem, remote)
+		}
 		delta.markUpdated(seriesID)
 	}
 
@@ -431,11 +436,14 @@ func (sc *Scanner) scanSeriesTarget(ctx context.Context, lib store.Library, show
 	if out.series == nil {
 		return nil
 	}
+	delta.markUpcoming(out.series, nil)
 	// A brand-new show or a new episode still needs metadata; an already enriched
 	// and unchanged show does not, so re-running this stays cheap.
 	if forceMetadata || !out.series.MetadataFetched || out.newEpisodes > 0 {
 		sc.setPhase("metadata: " + out.series.Name)
-		sc.applySeriesMetadata(ctx, lib, out.series, forceMetadata)
+		if remote := sc.applySeriesMetadata(ctx, lib, out.series, forceMetadata); remote != nil {
+			delta.markUpcoming(out.series, remote)
+		}
 		delta.markUpdated(out.series.ID)
 	}
 	return nil

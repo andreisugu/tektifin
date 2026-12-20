@@ -26,7 +26,7 @@ type Collection struct {
 	UpdatedAt       int64  `json:"updated_at"`
 }
 
-// UpcomingEpisode holds a future scheduled episode from TVMaze metadata.
+// UpcomingEpisode holds a future scheduled episode from remote metadata or a local Episode.
 type UpcomingEpisode struct {
 	SeriesID   string `json:"series_id"`
 	SeriesName string `json:"series_name"`
@@ -208,28 +208,9 @@ func (s *Store) GetCollectionItems(collectionID, userID string) ([]*Item, error)
 
 // --- Upcoming Episodes Calendar (/Shows/Upcoming) ---
 
+// ReplaceUpcomingForSeries replaces remote schedule rows and preserves local-derived rows.
 func (s *Store) ReplaceUpcomingForSeries(seriesID, seriesName string, eps []UpcomingEpisode) error {
-	seriesID = NormalizeID(seriesID)
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec(`DELETE FROM upcoming_episodes WHERE series_id = ?`, seriesID); err != nil {
-		return err
-	}
-	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO upcoming_episodes(series_id, series_name, season_num, episode_num, name, overview, air_date) VALUES(?,?,?,?,?,?,?)`)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-	for _, e := range eps {
-		if e.AirDate == "" {
-			continue
-		}
-		_, _ = stmt.Exec(seriesID, seriesName, e.SeasonNum, e.EpisodeNum, e.Name, e.Overview, e.AirDate)
-	}
-	return tx.Commit()
+	return s.updateUpcomingForSeries(seriesID, seriesName, eps, nil, true, false)
 }
 
 // ListUpcomingEpisodes returns upcoming airings for the user's libraries.

@@ -489,6 +489,7 @@ CREATE TABLE IF NOT EXISTS upcoming_episodes (
 	name TEXT NOT NULL,
 	overview TEXT NOT NULL DEFAULT '',
 	air_date TEXT NOT NULL,
+	source TEXT NOT NULL DEFAULT 'remote',
 	PRIMARY KEY (series_id, season_num, episode_num)
 );
 CREATE INDEX IF NOT EXISTS idx_upcoming_airdate ON upcoming_episodes(air_date ASC);
@@ -573,6 +574,7 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 		{"playlists", "media_type", "TEXT NOT NULL DEFAULT 'Video'"},
 		{"collections", "is_locked", "INTEGER NOT NULL DEFAULT 0"},
 		{"user_data", "hide_from_resume", "INTEGER NOT NULL DEFAULT 0"},
+		{"upcoming_episodes", "source", "TEXT NOT NULL DEFAULT 'remote'"},
 	}
 	for _, a := range alters {
 		if err := s.addColumnIfMissing(a.table, a.col, a.def); err != nil {

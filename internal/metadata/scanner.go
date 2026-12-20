@@ -225,6 +225,7 @@ func (sc *Scanner) runLocked(ctx context.Context, forceMetadata, forceReprobe bo
 
 	var runErr error
 	defer func() { sc.completeRun(runErr, delta, !wasEmpty) }()
+	defer sc.flushUpcoming(delta)
 
 	libs, err := sc.store.ListLibraries()
 	if err != nil {
@@ -245,6 +246,7 @@ func (sc *Scanner) runLocked(ctx context.Context, forceMetadata, forceReprobe bo
 			scanned, err = sc.scanShowsLibrary(ctx, lib, forceMetadata, forceReprobe)
 		}
 		delta.merge(scanned)
+		sc.flushUpcoming(delta)
 		if err != nil {
 			log.Printf("[scanner] library %s error: %v", lib.Name, err)
 			runErr = err
@@ -308,6 +310,7 @@ type scanDelta struct {
 	addedIDs    []string
 	updatedIDs  []string
 	removedIDs  []string
+	upcoming    map[string]*upcomingRefresh
 }
 
 func (d *scanDelta) markAdded(id string) {
@@ -336,6 +339,7 @@ func (d *scanDelta) merge(other *scanDelta) {
 	d.addedIDs = append(d.addedIDs, other.addedIDs...)
 	d.updatedIDs = append(d.updatedIDs, other.updatedIDs...)
 	d.removedIDs = append(d.removedIDs, other.removedIDs...)
+	d.mergeUpcoming(other)
 }
 
 // pruneScoped deletes the rows of existing that the scan did not mark as seen.
@@ -370,6 +374,7 @@ func (sc *Scanner) deleteScoped(ids []string, delta *scanDelta) {
 	}
 	for _, id := range ids {
 		delta.markRemoved(id)
+		delta.clearUpcoming(id)
 	}
 }
 
@@ -406,6 +411,7 @@ func (sc *Scanner) scanShowsLibrary(ctx context.Context, lib store.Library, forc
 	}
 
 	var seriesToEnrich []*store.Item
+	var seriesToRefresh []*store.Item
 	for _, showDir := range showEntries {
 		if !showDir.IsDir {
 			continue
@@ -418,19 +424,27 @@ func (sc *Scanner) scanShowsLibrary(ctx context.Context, lib store.Library, forc
 		if out.err != nil {
 			return delta, out.err
 		}
-		if out.series != nil && out.enrich {
-			seriesToEnrich = append(seriesToEnrich, out.series)
+		if out.series != nil {
+			seriesToRefresh = append(seriesToRefresh, out.series)
+			if out.enrich {
+				seriesToEnrich = append(seriesToEnrich, out.series)
+			}
 		}
 	}
 
 	sc.pruneScoped(existing, seenIDs, delta)
 
+	for _, ser := range seriesToRefresh {
+		delta.markUpcoming(ser, nil)
+	}
 	for _, ser := range seriesToEnrich {
 		if ctx.Err() != nil {
 			return delta, ctx.Err()
 		}
 		sc.setPhase("metadata: " + ser.Name)
-		sc.applySeriesMetadata(ctx, lib, ser, forceMetadata)
+		if remote := sc.applySeriesMetadata(ctx, lib, ser, forceMetadata); remote != nil {
+			delta.markUpcoming(ser, remote)
+		}
 		delta.markUpdated(ser.ID)
 	}
 
@@ -833,13 +847,13 @@ func (sc *Scanner) saveEpisode(ctx context.Context, lib store.Library, seriesID,
 // applySeriesMetadata fetches a show's remote metadata plus its season poster URLs,
 // episode titles/synopses/thumbnails and upcoming schedule. A failed lookup still
 // stamps MetadataFetched so the next scan does not retry the same dead name.
-func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, ser *store.Item, forceMetadata bool) {
+func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, ser *store.Item, forceMetadata bool) []store.UpcomingEpisode {
 	meta, err := sc.fetcher.FetchSeries(ctx, ser.Name, lib.IsAnime)
 	if err != nil {
 		log.Printf("[metadata] %s: %v", ser.Name, err)
 		ser.MetadataFetched = true
 		_ = sc.store.UpsertItem(ser)
-		return
+		return nil
 	}
 
 	if meta.Overview != "" {
@@ -897,11 +911,6 @@ func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, s
 	ser.MetadataFetched = true
 	_ = sc.store.UpsertItem(ser)
 	sc.propagateParentalRating(ser)
-
-	// Persist upcoming scheduled episodes for /Shows/Upcoming calendar (zero extra API calls!)
-	if len(meta.Upcoming) > 0 {
-		_ = sc.store.ReplaceUpcomingForSeries(ser.ID, ser.Name, meta.Upcoming)
-	}
 
 	// Store lazy Season poster URLs for distinct per-season art on demand
 	if len(meta.SeasonPosters) > 0 {
@@ -977,6 +986,10 @@ func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, s
 	sc.mu.Lock()
 	sc.status.MetadataFetched++
 	sc.mu.Unlock()
+	if len(meta.Upcoming) > 0 {
+		return meta.Upcoming
+	}
+	return nil
 }
 
 // movieCandidate is one movie folder (or loose movie file) whose videos,
