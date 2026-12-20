@@ -472,7 +472,7 @@
    "operationId": "GetGenres",
    "tag": "Genres",
    "status": "implemented",
-   "note": "returns QueryResult of synthetic Genre DTOs; reads parentId only of 18 query params"
+   "note": "QueryResult of synthetic Genre DTOs with effective-user library/parental scope and self/admin userId ACL (unknown 404, Guid.Empty 400); supports startIndex/limit/searchTerm/parentId/name filters/sortOrder/enableTotalRecordCount; sortBy is name-only, fields/item-type/favorite/image flags ignored; facet page cap 500"
   },
   {
    "method": "GET",
@@ -1552,7 +1552,7 @@
    "operationId": "GetPersons",
    "tag": "Persons",
    "status": "implemented",
-   "note": "returns QueryResult of synthetic Person DTOs; reads searchTerm/limit only of 13 query params"
+   "note": "QueryResult of synthetic Person DTOs with effective-user library/parental scope and self/admin userId ACL; supports searchTerm/limit/personTypes/excludePersonTypes/appearsInItemId plus non-official startIndex/sortOrder; sortBy ignored; fields/filters/favorite/userdata/image flags ignored; limit over 200 currently falls back to 50"
   },
   {
    "method": "GET",
@@ -1888,7 +1888,7 @@
    "operationId": "GetSearchHints",
    "tag": "Search",
    "status": "implemented",
-   "note": "reads searchTerm/limit/includeItemTypes only of 18 query params; SearchHint maps 13/29 fields; adds SeriesId"
+   "note": "effective-user library/parental scope and self/admin userId ACL; supports searchTerm/startIndex/limit/includeItemTypes/excludeItemTypes/parentId/isMovie/isSeries; mediaTypes parsed but ignored; isNews/isKids/isSports and includePeople/Media/Genres/Studios/Artists unsupported; SearchHint maps 13/29 fields and adds SeriesId"
   },
   {
    "method": "GET",
@@ -2144,7 +2144,7 @@
    "operationId": "GetStudios",
    "tag": "Studios",
    "status": "implemented",
-   "note": "returns QueryResult of synthetic Studio DTOs; reads parentId only of 17 query params"
+   "note": "QueryResult of synthetic Studio DTOs with effective-user library/parental scope and self/admin userId ACL; supports startIndex/limit/searchTerm/parentId/name filters/enableTotalRecordCount plus non-official sortOrder; sortBy ignored; fields/item-type/favorite/userdata/image flags ignored; facet page cap 500"
   },
   {
    "method": "GET",

@@ -263,7 +263,7 @@ There are **187** query-bearing operations with **1,665** total query parameters
 | `GET /LiveTv/Channels` | 21 | stub | always empty QueryResult |
 | `GET /LiveTv/Recordings` | 19 | missing | — |
 | `GET /Audio/{itemId}/universal` | 18 | missing | — |
-| `GET /Genres` | 18 | implemented | returns QueryResult of synthetic Genre DTOs; reads parentId only of 18 query params |
+| `GET /Genres` | 18 | implemented | QueryResult of synthetic Genre DTOs with effective-user library/parental scope and self/admin userId ACL (unknown 404, Guid.Empty 400); supports startIndex/limit/searchTerm/parentId/name filters/sortOrder/enableTotalRecordCount; sortBy is name-only, fields/item-type/favorite/image flags ignored; facet page cap 500 |
 <!-- END GENERATED:versus-top-query-table -->
 
 **Query-semantics patterns**
@@ -610,7 +610,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Genres` | implemented | Q18 | returns QueryResult of synthetic Genre DTOs; reads parentId only of 18 query params |
+| GET | `/Genres` | implemented | Q18 | QueryResult of synthetic Genre DTOs with effective-user library/parental scope and self/admin userId ACL (unknown 404, Guid.Empty 400); supports startIndex/limit/searchTerm/parentId/name filters/sortOrder/enableTotalRecordCount; sortBy is name-only, fields/item-type/favorite/image flags ignored; facet page cap 500 |
 | GET | `/Genres/{genreName}` | implemented | Q1 | — |
 
 ### HlsSegment — 5 operations (0 implemented, 0 partial, 1 stub, 4 missing)
@@ -857,7 +857,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Persons` | implemented | Q13 | returns QueryResult of synthetic Person DTOs; reads searchTerm/limit only of 13 query params |
+| GET | `/Persons` | implemented | Q13 | QueryResult of synthetic Person DTOs with effective-user library/parental scope and self/admin userId ACL; supports searchTerm/limit/personTypes/excludePersonTypes/appearsInItemId plus non-official startIndex/sortOrder; sortBy ignored; fields/filters/favorite/userdata/image flags ignored; limit over 200 currently falls back to 50 |
 | GET | `/Persons/{name}` | implemented | Q1 | — |
 
 ### Playlists — 11 operations (11 implemented, 0 partial, 0 stub, 0 missing)
@@ -935,7 +935,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Search/Hints` | implemented | Q18 | reads searchTerm/limit/includeItemTypes only of 18 query params; SearchHint maps 13/29 fields; adds SeriesId |
+| GET | `/Search/Hints` | implemented | Q18 | effective-user library/parental scope and self/admin userId ACL; supports searchTerm/startIndex/limit/includeItemTypes/excludeItemTypes/parentId/isMovie/isSeries; mediaTypes parsed but ignored; isNews/isKids/isSports and includePeople/Media/Genres/Studios/Artists unsupported; SearchHint maps 13/29 fields and adds SeriesId |
 
 ### Session — 16 operations (7 implemented, 0 partial, 0 stub, 9 missing)
 
@@ -974,7 +974,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Studios` | implemented | Q17 | returns QueryResult of synthetic Studio DTOs; reads parentId only of 17 query params |
+| GET | `/Studios` | implemented | Q17 | QueryResult of synthetic Studio DTOs with effective-user library/parental scope and self/admin userId ACL; supports startIndex/limit/searchTerm/parentId/name filters/enableTotalRecordCount plus non-official sortOrder; sortBy ignored; fields/item-type/favorite/userdata/image flags ignored; facet page cap 500 |
 | GET | `/Studios/{name}` | implemented | Q1 | — |
 
 ### Subtitle — 10 operations (2 implemented, 2 partial, 0 stub, 6 missing)
