@@ -647,7 +647,7 @@ func TestSessionsExposeNowPlayingAndPlayState(t *testing.T) {
 	if own.PlayState == nil {
 		t.Fatal("own PlayState is missing")
 	}
-	if own.PlayState.PositionTicks != 6000000000 || !own.PlayState.IsPaused {
+	if p17TicksValue(own.PlayState.PositionTicks) != 6000000000 || !own.PlayState.IsPaused {
 		t.Fatalf("own PlayState = %+v", own.PlayState)
 	}
 	if own.PlayState.MediaSourceId != e.epID {
@@ -667,7 +667,7 @@ func TestSessionsExposeNowPlayingAndPlayState(t *testing.T) {
 	if other.NowPlayingItem == nil || other.NowPlayingItem.Name != "Dune" {
 		t.Fatalf("admin view of another stream NowPlayingItem = %+v", other.NowPlayingItem)
 	}
-	if other.PlayState == nil || other.PlayState.PositionTicks != 1000 {
+	if other.PlayState == nil || p17TicksValue(other.PlayState.PositionTicks) != 1000 {
 		t.Fatalf("other PlayState = %+v", other.PlayState)
 	}
 

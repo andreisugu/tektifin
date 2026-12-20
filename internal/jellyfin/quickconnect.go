@@ -124,26 +124,34 @@ func random6Digits() string {
 
 // ActiveStream tracks a live playback session in memory for /Sessions and /admin.
 type ActiveStream struct {
-	SessionKey          string `json:"session_key"`
-	UserID              string `json:"user_id"`
-	Username            string `json:"username"`
-	Client              string `json:"client"`
-	Device              string `json:"device"`
-	ItemID              string `json:"item_id"`
-	ItemName            string `json:"item_name"`
-	SeriesName          string `json:"series_name"`
-	PositionTicks       int64  `json:"position_ticks"`
-	RuntimeTicks        int64  `json:"runtime_ticks"`
-	IsPaused            bool   `json:"is_paused"`
-	IsMuted             bool   `json:"is_muted"`
-	PlaySessionID       string `json:"play_session_id,omitempty"`
-	PlayMethod          string `json:"play_method,omitempty"`
-	CanSeek             *bool  `json:"can_seek,omitempty"`
-	MediaSourceID       string `json:"media_source_id,omitempty"`
-	AudioStreamIndex    *int   `json:"audio_stream_index,omitempty"`
-	SubtitleStreamIndex *int   `json:"subtitle_stream_index,omitempty"`
-	StartedAt           int64  `json:"started_at"`
-	UpdatedAt           int64  `json:"updated_at"`
+	SessionKey                 string      `json:"session_key"`
+	UserID                     string      `json:"user_id"`
+	Username                   string      `json:"username"`
+	Client                     string      `json:"client"`
+	Device                     string      `json:"device"`
+	ItemID                     string      `json:"item_id"`
+	ItemName                   string      `json:"item_name"`
+	SeriesName                 string      `json:"series_name"`
+	PositionTicks              *int64      `json:"position_ticks,omitempty"`
+	RuntimeTicks               int64       `json:"runtime_ticks"`
+	IsPaused                   bool        `json:"is_paused"`
+	IsMuted                    bool        `json:"is_muted"`
+	PlaySessionID              string      `json:"play_session_id,omitempty"`
+	PlayMethod                 string      `json:"play_method,omitempty"`
+	CanSeek                    *bool       `json:"can_seek,omitempty"`
+	MediaSourceID              string      `json:"media_source_id,omitempty"`
+	LiveStreamID               string      `json:"live_stream_id,omitempty"`
+	VolumeLevel                *int        `json:"volume_level,omitempty"`
+	RepeatMode                 string      `json:"repeat_mode,omitempty"`
+	PlaybackOrder              string      `json:"playback_order,omitempty"`
+	AudioStreamIndex           *int        `json:"audio_stream_index,omitempty"`
+	SubtitleStreamIndex        *int        `json:"subtitle_stream_index,omitempty"`
+	PlaylistItemID             string      `json:"playlist_item_id,omitempty"`
+	LastPausedDate             *int64      `json:"last_paused_date,omitempty"`
+	NowPlayingQueue            []QueueItem `json:"now_playing_queue,omitempty"`
+	NowPlayingQueueFullItemIDs []string    `json:"now_playing_queue_full_item_ids,omitempty"`
+	StartedAt                  int64       `json:"started_at"`
+	UpdatedAt                  int64       `json:"updated_at"`
 }
 
 // The tracker is bounded and self-pruning: a client controls its session key, so
@@ -239,13 +247,25 @@ func (t *ActiveSessionTracker) Touch(sessionKey string) {
 	}
 }
 
-func (t *ActiveSessionTracker) List() []ActiveStream {
+func (t *ActiveSessionTracker) list(liveOnly bool) []ActiveStream {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.pruneLocked(time.Now().UTC().Unix())
 	out := make([]ActiveStream, 0, len(t.sessions))
 	for _, s := range t.sessions {
+		if liveOnly && s.ItemID == "" {
+			continue
+		}
 		out = append(out, *s)
 	}
 	return out
+}
+
+func (t *ActiveSessionTracker) List() []ActiveStream {
+	return t.list(false)
+}
+
+// ListLive excludes stopped/idle projection state retained for /Sessions.
+func (t *ActiveSessionTracker) ListLive() []ActiveStream {
+	return t.list(true)
 }

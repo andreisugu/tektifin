@@ -12,9 +12,9 @@ import (
 	"github.com/andreisugu/tektifin/internal/store"
 )
 
-// playstateBodyFromQuery builds the JSON body that handlePlaybackProgress
+// playstateBodyFromQuery builds the JSON body that handlePlaybackLifecycleP17
 // expects, mapping the PlayingItems query parameters onto body fields. The
-// existing pipeline reads ItemId/MediaSourceId/PositionTicks/IsPaused/
+// pipeline reads ItemId/MediaSourceId/PositionTicks/IsPaused/
 // AudioStreamIndex/SubtitleStreamIndex from the body; PlayingItems aliases
 // carry them as query parameters instead.
 func playstateBodyFromQuery(itemID string, q map[string][]string) []byte {
@@ -57,31 +57,30 @@ func playstateBodyFromQuery(itemID string, q map[string][]string) []byte {
 }
 
 // playstateForward re-issues the request with a synthetic JSON body so the
-// existing handlePlaybackProgress pipeline (store.UpdateProgress, active
-// session tracking, watch history, scrobble, UserDataChanged) is reused
-// unchanged. isStopped maps DELETE /PlayingItems/{id} to the stopped path.
-func (h *Handler) playstateForward(w http.ResponseWriter, r *http.Request, itemID string, isStopped bool) {
+// PlayingItems aliases share the Sessions/Playing lifecycle, active-session,
+// watch-history, scrobble, and UserDataChanged pipeline.
+func (h *Handler) playstateForward(w http.ResponseWriter, r *http.Request, itemID string, op playbackOperationP17) {
 	body := playstateBodyFromQuery(itemID, r.URL.Query())
 	clone := r.Clone(r.Context())
 	clone.Body = io.NopCloser(bytes.NewReader(body))
 	clone.ContentLength = int64(len(body))
 	clone.Header.Set("Content-Type", "application/json")
-	h.handlePlaybackProgress(w, clone, isStopped)
+	h.handlePlaybackLifecycleP17(w, clone, op)
 }
 
 // handlePlayingItemsStart serves POST /PlayingItems/{itemId} (OnPlaybackStart).
 func (h *Handler) handlePlayingItemsStart(w http.ResponseWriter, r *http.Request, itemID string) {
-	h.playstateForward(w, r, itemID, false)
+	h.playstateForward(w, r, itemID, playbackStartP17)
 }
 
 // handlePlayingItemsStopped serves DELETE /PlayingItems/{itemId} (OnPlaybackStopped).
 func (h *Handler) handlePlayingItemsStopped(w http.ResponseWriter, r *http.Request, itemID string) {
-	h.playstateForward(w, r, itemID, true)
+	h.playstateForward(w, r, itemID, playbackStopP17)
 }
 
 // handlePlayingItemsProgress serves POST /PlayingItems/{itemId}/Progress (OnPlaybackProgress).
 func (h *Handler) handlePlayingItemsProgress(w http.ResponseWriter, r *http.Request, itemID string) {
-	h.playstateForward(w, r, itemID, false)
+	h.playstateForward(w, r, itemID, playbackProgressP17)
 }
 
 // resolveRatingTarget validates that the caller may rate on behalf of targetUID.

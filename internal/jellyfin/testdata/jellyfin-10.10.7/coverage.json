@@ -1592,7 +1592,7 @@
    "operationId": "OnPlaybackStart",
    "tag": "Playstate",
    "status": "implemented",
-   "note": "direct-play alias through the existing playback pipeline; maps playSessionId/mediaSourceId/positionTicks/playMethod/canSeek/isPaused/isMuted/stream-index query fields; 204"
+   "note": "start alias through the P1-7 lifecycle; increments PlayCount and sets LastPlayedDate; maps playSessionId/mediaSourceId/positionTicks/playMethod/canSeek/isPaused/isMuted/stream-index query fields; 204"
   },
   {
    "method": "DELETE",
@@ -1600,7 +1600,7 @@
    "operationId": "OnPlaybackStopped",
    "tag": "Playstate",
    "status": "implemented",
-   "note": "stopped alias through the existing playback pipeline; exact repeated stop is deduped so play count/history/scrobble/UserDataChanged are not duplicated; 204"
+   "note": "stop alias through the P1-7 lifecycle; applies official position thresholds, nil-position completion and Failed no-op; exact repeated stop is deduped so play count/history/scrobble/UserDataChanged are not duplicated; 204"
   },
   {
    "method": "POST",
@@ -1608,7 +1608,7 @@
    "operationId": "OnPlaybackProgress",
    "tag": "Playstate",
    "status": "implemented",
-   "note": "progress alias through the existing playback pipeline; maps position/pause/mute/seek/stream-index query fields; 204"
+   "note": "progress alias through the P1-7 lifecycle; applies official 5/90/300 resume thresholds without incrementing PlayCount; maps position/pause/mute/seek/stream-index query fields; 204"
   },
   {
    "method": "POST",
@@ -1896,7 +1896,7 @@
    "operationId": "GetSessions",
    "tag": "Session",
    "status": "implemented",
-   "note": "SessionInfoDto 29/29 and PlayerStateInfo 12/12; idle top-level Tier 1 shape matches without a session allowlist; persists capabilities/viewing/custom name and own HTTP RemoteEndPoint; admin active streams included; session query filters, active queue/repeat/volume and other-session endpoint mapping remain"
+   "note": "SessionInfoDto 29/29 and PlayerStateInfo 12/12; idle top-level Tier 1 shape matches without a session allowlist; persists capabilities/viewing/custom name and own HTTP RemoteEndPoint; admin active streams included; active queue/FullItems/repeat/volume/pause projection is shared by HTTP/WebSocket; session query filters, other-session endpoint mapping and transcoding remain"
   },
   {
    "method": "POST",
@@ -1928,7 +1928,7 @@
    "operationId": "ReportPlaybackStart",
    "tag": "Playstate",
    "status": "implemented",
-   "note": "accepts ItemId/MediaSourceId/PositionTicks/IsPaused/AudioStreamIndex/SubtitleStreamIndex; ignores other PlaybackStartInfo fields; 204"
+   "note": "strict bounded PlaybackStartInfo decoding; start increments PlayCount and sets LastPlayedDate; projects active PlayState/queue state; empty/malformed bodies 400 and empty object returns idle 204"
   },
   {
    "method": "POST",
@@ -1944,7 +1944,7 @@
    "operationId": "ReportPlaybackProgress",
    "tag": "Playstate",
    "status": "implemented",
-   "note": "accepts ItemId/MediaSourceId/PositionTicks/IsPaused/AudioStreamIndex/SubtitleStreamIndex; ignores other PlaybackProgressInfo fields; 204"
+   "note": "strict bounded PlaybackProgressInfo decoding; applies official resume thresholds; projects nullable PositionTicks and full PlayState; nonempty queues update queue/FullItems while empty queues preserve them; empty object returns idle 204"
   },
   {
    "method": "POST",
@@ -1952,7 +1952,7 @@
    "operationId": "ReportPlaybackStopped",
    "tag": "Playstate",
    "status": "implemented",
-   "note": "accepts ItemId/MediaSourceId/PositionTicks/IsPaused/AudioStreamIndex/SubtitleStreamIndex; ignores Failed/NextMediaType/queue fields; 204"
+   "note": "strict bounded PlaybackStopInfo decoding; handles Failed and negative positions, applies official stop thresholds, assigns non-nil queues while retaining FullItems, and dedupes exact repeated stops; 204"
   },
   {
    "method": "POST",

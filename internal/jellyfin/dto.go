@@ -214,7 +214,7 @@ type SessionInfoDto struct {
 
 // PlayerStateInfo matches Jellyfin 10.10 PlayerStateInfo for /Sessions.
 type PlayerStateInfo struct {
-	PositionTicks       int64  `json:"PositionTicks,omitempty"`
+	PositionTicks       *int64 `json:"PositionTicks,omitempty"`
 	CanSeek             bool   `json:"CanSeek"`
 	IsPaused            bool   `json:"IsPaused"`
 	IsMuted             bool   `json:"IsMuted"`

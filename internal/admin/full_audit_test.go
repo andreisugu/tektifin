@@ -326,7 +326,7 @@ func TestFullAuditStatusAndActivity(t *testing.T) {
 			t.Fatalf("active streams = %+v", live.ActiveStreams)
 		}
 		stream := live.ActiveStreams[0]
-		if stream.ItemID != e.movieID || stream.Username != "admin" || stream.PositionTicks != 600000000 {
+		if stream.ItemID != e.movieID || stream.Username != "admin" || stream.PositionTicks == nil || *stream.PositionTicks != 600000000 {
 			t.Fatalf("active stream = %+v", stream)
 		}
 

@@ -123,6 +123,7 @@ type ItemFilter struct {
 	SeasonID          string
 	IncludeKinds      []string
 	ExcludeKinds      []string
+	IncludeIDs        []string
 	ExcludeIDs        []string
 	Recursive         bool
 	SearchTerm        string
@@ -580,6 +581,21 @@ func (s *Store) QueryItems(f ItemFilter) ([]*Item, int, error) {
 			args = append(args, k)
 		}
 		where = append(where, "i.kind NOT IN ("+strings.Join(ph, ",")+")")
+	}
+	if len(f.IncludeIDs) > 0 {
+		ph := make([]string, 0, len(f.IncludeIDs))
+		for _, id := range f.IncludeIDs {
+			if id = NormalizeID(id); id == "" {
+				continue
+			}
+			ph = append(ph, "?")
+			args = append(args, id)
+		}
+		if len(ph) == 0 {
+			where = append(where, "0")
+		} else {
+			where = append(where, "i.id IN ("+strings.Join(ph, ",")+")")
+		}
 	}
 	if len(f.ExcludeIDs) > 0 {
 		ph := make([]string, 0, len(f.ExcludeIDs))

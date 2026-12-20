@@ -689,13 +689,13 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	case lowerTrim == "/sessions/playing" && r.Method == http.MethodPost:
-		h.handlePlaybackProgress(w, r, false)
+		h.handlePlaybackLifecycleP17(w, r, playbackStartP17)
 		return
 	case lowerTrim == "/sessions/playing/progress" && r.Method == http.MethodPost:
-		h.handlePlaybackProgress(w, r, false)
+		h.handlePlaybackLifecycleP17(w, r, playbackProgressP17)
 		return
 	case lowerTrim == "/sessions/playing/stopped" && r.Method == http.MethodPost:
-		h.handlePlaybackProgress(w, r, true)
+		h.handlePlaybackLifecycleP17(w, r, playbackStopP17)
 		return
 	case len(lowSegs) == 4 && lowSegs[0] == "users" && lowSegs[2] == "playeditems":
 		h.handlePlayedToggle(w, r, segs[3])
@@ -1142,34 +1142,6 @@ func (h *Handler) handleSessions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-// attachNowPlaying fills SessionInfoDto.NowPlayingItem/PlayState from a live stream.
-func (h *Handler) attachNowPlaying(dto *SessionInfoDto, as ActiveStream) {
-	if it, err := h.store.GetItem(as.ItemID, as.UserID, false); err == nil {
-		item := toBaseItemDtoForUser(it, h.serverID, false, nil, nil)
-		dto.NowPlayingItem = &item
-	}
-	canSeek := true
-	if as.CanSeek != nil {
-		canSeek = *as.CanSeek
-	}
-	playMethod := as.PlayMethod
-	if playMethod == "" {
-		playMethod = "DirectPlay"
-	}
-	dto.PlayState = &PlayerStateInfo{
-		PositionTicks:       as.PositionTicks,
-		CanSeek:             canSeek,
-		IsPaused:            as.IsPaused,
-		IsMuted:             as.IsMuted,
-		PlayMethod:          playMethod,
-		PlaybackOrder:       "Default",
-		RepeatMode:          "RepeatNone",
-		MediaSourceId:       as.MediaSourceID,
-		AudioStreamIndex:    as.AudioStreamIndex,
-		SubtitleStreamIndex: as.SubtitleStreamIndex,
-	}
 }
 
 func (h *Handler) handleDisplayPrefs(w http.ResponseWriter, r *http.Request, prefsID string) {
@@ -1704,126 +1676,6 @@ func (h *Handler) handleShowEpisodes(w http.ResponseWriter, r *http.Request, ser
 }
 
 // --- Playback Progress, Track Memory, Active Sessions, Watch History, and AniList Scrobble ---
-
-func (h *Handler) handlePlaybackProgress(w http.ResponseWriter, r *http.Request, isStopped bool) {
-	u := currentUser(r)
-	sess := currentSession(r)
-	var body struct {
-		ItemId              string `json:"ItemId"`
-		MediaSourceId       string `json:"MediaSourceId"`
-		PlaySessionId       string `json:"PlaySessionId"`
-		PositionTicks       int64  `json:"PositionTicks"`
-		IsPaused            bool   `json:"IsPaused"`
-		IsMuted             bool   `json:"IsMuted"`
-		PlayMethod          string `json:"PlayMethod"`
-		CanSeek             *bool  `json:"CanSeek"`
-		AudioStreamIndex    *int   `json:"AudioStreamIndex"`
-		SubtitleStreamIndex *int   `json:"SubtitleStreamIndex"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&body); err != nil || body.ItemId == "" {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	it, err := h.store.GetItem(body.ItemId, u.ID, true)
-	if err != nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	if !h.canAccessItem(u, it) {
-		writeWireException(w, wireExceptionSecurity)
-		return
-	}
-	stopSignature := strings.Join([]string{
-		store.NormalizeID(body.ItemId),
-		store.NormalizeID(body.MediaSourceId),
-		body.PlaySessionId,
-		strconv.FormatInt(body.PositionTicks, 10),
-	}, "\x00")
-	if isStopped {
-		done, duplicate := h.beginPlaystateStop(sess.Token, stopSignature)
-		if duplicate {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		defer done()
-	} else {
-		h.resetPlaystateStop(sess.Token)
-	}
-	wasPlayed := it.UserData != nil && it.UserData.Played
-
-	// Remember per-series Audio & Subtitle language selections!
-	if it.SeriesID != "" && (body.AudioStreamIndex != nil || body.SubtitleStreamIndex != nil) {
-		var audioLang, subLang string
-		subOff := false
-		if body.AudioStreamIndex != nil {
-			for _, s := range it.Streams {
-				if s.StreamType == "Audio" && s.StreamIndex == *body.AudioStreamIndex {
-					audioLang = s.Language
-					break
-				}
-			}
-		}
-		if body.SubtitleStreamIndex != nil {
-			if *body.SubtitleStreamIndex < 0 {
-				subOff = true
-			} else {
-				for _, s := range it.Streams {
-					if s.StreamType == "Subtitle" && s.StreamIndex == *body.SubtitleStreamIndex {
-						subLang = s.Language
-						break
-					}
-				}
-			}
-		}
-		if audioLang != "" || subLang != "" || subOff {
-			_ = h.store.SetSeriesPref(u.ID, it.SeriesID, audioLang, subLang, subOff)
-		}
-	}
-
-	ud, _ := h.store.UpdateProgress(u.ID, body.ItemId, body.PositionTicks, isStopped)
-	justCompleted := !wasPlayed && ud != nil && ud.Played
-
-	if isStopped {
-		prev, hadPrev := h.active.Stop(sess.Token)
-		watchedSec := body.PositionTicks / 10_000_000
-		if hadPrev && prev.PositionTicks/10_000_000 > watchedSec {
-			watchedSec = prev.PositionTicks / 10_000_000
-		}
-		_ = h.store.RecordWatchHistory(u.ID, it.ID, it.Name, it.SeriesName, watchedSec, ud != nil && ud.Played)
-	} else {
-		h.active.Update(ActiveStream{
-			SessionKey:          sess.Token,
-			UserID:              u.ID,
-			Username:            u.Username,
-			Client:              sess.Client,
-			Device:              sess.Device,
-			ItemID:              it.ID,
-			ItemName:            it.Name,
-			SeriesName:          it.SeriesName,
-			PositionTicks:       body.PositionTicks,
-			RuntimeTicks:        it.RuntimeTicks,
-			IsPaused:            body.IsPaused,
-			IsMuted:             body.IsMuted,
-			PlaySessionID:       body.PlaySessionId,
-			PlayMethod:          body.PlayMethod,
-			CanSeek:             body.CanSeek,
-			MediaSourceID:       store.NormalizeID(body.MediaSourceId),
-			AudioStreamIndex:    body.AudioStreamIndex,
-			SubtitleStreamIndex: body.SubtitleStreamIndex,
-		})
-	}
-
-	if justCompleted {
-		h.maybeScrobbleAniList(u, it)
-	}
-	// Jellyfin pushes UserDataChanged on stop and on played-state transitions;
-	// per-tick progress reports stay local so phones are not flooded.
-	if isStopped || justCompleted {
-		h.pushUserDataChanged(u.ID, ud, it.ID, it.Kind)
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
 
 func (h *Handler) handlePlayedToggle(w http.ResponseWriter, r *http.Request, itemID string) {
 	u := currentUser(r)

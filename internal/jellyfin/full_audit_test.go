@@ -94,7 +94,7 @@ func newAuditFixture(t *testing.T) *auditFixture {
 		"Shows/Kid Show/Season 01/Kid Show S01E01 2160p.en.srt": []byte("1\r\n00:00:01,000 --> 00:00:03,000\r\nAudited line\r\n"),
 		"Shows/Kid Show/Season 01/Kid Show S01E01 2160p.nfo": []byte(`<?xml version="1.0" encoding="utf-8"?>
 <episodedetails><title>Kid Pilot</title><plot>Opening episode.</plot><aired>2021-04-02</aired><rating>7.1</rating></episodedetails>`),
-		"Shows/Kid Show/Season 01/Kid Show S01E02 2160p.mp4": e2eMP4(t, 240_000,
+		"Shows/Kid Show/Season 01/Kid Show S01E02 2160p.mp4": e2eMP4(t, 310_000,
 			e2eVideoTrak(t, "hvc1", 1920, 1080, 10), nil, 4096),
 
 		// --- Grown Show (TV-MA) -------------------------------------------------
@@ -1327,7 +1327,7 @@ func TestFullAuditSortModes(t *testing.T) {
 	seriesBase := "/Users/" + f.admin.ID + "/Items?includeItemTypes=Series&limit=50"
 	epBase := "/Users/" + f.admin.ID + "/Items?includeItemTypes=Episode&limit=50"
 
-	if rec := f.do(http.MethodPost, "/Sessions/Playing/Progress", f.tok, `{"ItemId":"`+f.kidEp.ID+`","PositionTicks":1200000000}`); rec.Code != http.StatusNoContent {
+	if rec := f.do(http.MethodPost, "/Sessions/Playing", f.tok, `{"ItemId":"`+f.kidEp.ID+`","PositionTicks":0}`); rec.Code != http.StatusNoContent {
 		t.Fatalf("dateplayed seed = %d", rec.Code)
 	}
 
@@ -1380,8 +1380,8 @@ func TestFullAuditSortModes(t *testing.T) {
 
 	t.Run("Runtime", func(t *testing.T) {
 		desc := f.idsOf(t, epBase+"&sortBy=Runtime&sortOrder=Descending", f.tok)
-		if len(desc) == 0 || desc[0] != f.kidEp.ID {
-			t.Fatalf("Runtime descending = %v, want the 300s episode first", desc)
+		if len(desc) == 0 || desc[0] != f.kidEp2.ID {
+			t.Fatalf("Runtime descending = %v, want the 310s episode first", desc)
 		}
 	})
 
@@ -1458,10 +1458,11 @@ func TestFullAuditWatchLifecycle(t *testing.T) {
 	awaitClientCount(t, f.h.WSHub(), 1)
 
 	sessionPath := "/Sessions/Playing"
+	progressPath := "/Sessions/Playing/Progress"
 	subIdx := strconv.Itoa(f.episodeSubIdx)
 
 	t.Run("playing exposes NowPlayingItem and remembers track choice", func(t *testing.T) {
-		body := `{"ItemId":"` + f.kidEp.ID + `","MediaSourceId":"` + f.kidEp.ID + `","PositionTicks":300000000,"IsPaused":false,"AudioStreamIndex":1,"SubtitleStreamIndex":` + subIdx + `}`
+		body := `{"ItemId":"` + f.kidEp.ID + `","MediaSourceId":"` + f.kidEp.ID + `","PositionTicks":300000000,"CanSeek":true,"IsPaused":false,"PlayMethod":"DirectPlay","AudioStreamIndex":1,"SubtitleStreamIndex":` + subIdx + `}`
 		if rec := f.do(http.MethodPost, sessionPath, f.tok, body); rec.Code != http.StatusNoContent {
 			t.Fatalf("POST %s = %d %s", sessionPath, rec.Code, rec.Body.String())
 		}
@@ -1476,7 +1477,7 @@ func TestFullAuditWatchLifecycle(t *testing.T) {
 				continue
 			}
 			found = true
-			if s.PlayState == nil || s.PlayState.PositionTicks != 300000000 {
+			if s.PlayState == nil || p17TicksValue(s.PlayState.PositionTicks) != 300000000 {
 				t.Fatalf("PlayState = %+v, want the reported position", s.PlayState)
 			}
 			if s.PlayState.PlayMethod != "DirectPlay" || !s.PlayState.CanSeek {
@@ -1511,7 +1512,7 @@ func TestFullAuditWatchLifecycle(t *testing.T) {
 
 	t.Run("subtitle off is remembered", func(t *testing.T) {
 		body := `{"ItemId":"` + f.kidEp.ID + `","PositionTicks":600000000,"SubtitleStreamIndex":-1}`
-		if rec := f.do(http.MethodPost, sessionPath, f.tok, body); rec.Code != http.StatusNoContent {
+		if rec := f.do(http.MethodPost, progressPath, f.tok, body); rec.Code != http.StatusNoContent {
 			t.Fatalf("subtitle off = %d", rec.Code)
 		}
 		pref, err := f.st.GetSeriesPref(f.admin.ID, f.kidSeries.ID)
@@ -1527,7 +1528,7 @@ func TestFullAuditWatchLifecycle(t *testing.T) {
 		runtime := f.kidEp.RuntimeTicks
 		near := runtime * 95 / 100
 		body := `{"ItemId":"` + f.kidEp.ID + `","PositionTicks":` + strconv.FormatInt(near, 10) + `}`
-		if rec := f.do(http.MethodPost, sessionPath, f.tok, body); rec.Code != http.StatusNoContent {
+		if rec := f.do(http.MethodPost, progressPath, f.tok, body); rec.Code != http.StatusNoContent {
 			t.Fatalf("progress before stop = %d", rec.Code)
 		}
 		if rec := f.do(http.MethodPost, "/Sessions/Playing/Stopped", f.tok, body); rec.Code != http.StatusNoContent {

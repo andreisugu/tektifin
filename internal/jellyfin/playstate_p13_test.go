@@ -30,7 +30,7 @@ func newP13Env(t *testing.T) *p13Env {
 	movieID := store.DeterministicID("movie:P13/Test")
 	if err := base.st.UpsertItem(&store.Item{
 		ID: movieID, LibraryID: libID, ParentID: libID, Kind: "Movie",
-		Name: "P13 Test Movie", RuntimeTicks: 100 * 10_000_000,
+		Name: "P13 Test Movie", RuntimeTicks: 310 * 10_000_000,
 		Segments: []store.MediaSegment{
 			{Type: "Intro", StartTicks: 0, EndTicks: 90 * 10_000_000, Source: "mkv"},
 			{Type: "Outro", StartTicks: 90 * 10_000_000, EndTicks: 100 * 10_000_000, Source: "mkv"},
@@ -88,7 +88,7 @@ func TestP13PlayingItemsStartProgressStop(t *testing.T) {
 	}
 
 	// Progress via query parameters.
-	rec = e.p13Request(t, http.MethodPost, "/PlayingItems/"+e.movieID+"/Progress?positionTicks=5000000&isPaused=true", e.viewerSess.Token, "",
+	rec = e.p13Request(t, http.MethodPost, "/PlayingItems/"+e.movieID+"/Progress?positionTicks=200000000&isPaused=true", e.viewerSess.Token, "",
 		func(w http.ResponseWriter, r *http.Request) {
 			e.h.handlePlayingItemsProgress(w, r, e.movieID)
 		})
@@ -104,12 +104,12 @@ func TestP13PlayingItemsStartProgressStop(t *testing.T) {
 	if it.UserData == nil {
 		t.Fatalf("expected user data after progress")
 	}
-	if it.UserData.PositionTicks != 5000000 {
-		t.Fatalf("position ticks = %d, want 5000000", it.UserData.PositionTicks)
+	if it.UserData.PositionTicks != 200000000 {
+		t.Fatalf("position ticks = %d, want 200000000", it.UserData.PositionTicks)
 	}
 
 	// Stop playback.
-	rec = e.p13Request(t, http.MethodDelete, "/PlayingItems/"+e.movieID+"?positionTicks=9000000", e.viewerSess.Token, "",
+	rec = e.p13Request(t, http.MethodDelete, "/PlayingItems/"+e.movieID+"?positionTicks=400000000", e.viewerSess.Token, "",
 		func(w http.ResponseWriter, r *http.Request) {
 			e.h.handlePlayingItemsStopped(w, r, e.movieID)
 		})
@@ -127,10 +127,11 @@ func TestP13PlayingItemsStartProgressStop(t *testing.T) {
 	}
 }
 
-func TestP13PlayingItemsIdempotent(t *testing.T) {
+func TestP13PlayingItemsStartIncrementsPlayCount(t *testing.T) {
 	e := newP13Env(t)
 
-	// Send the same start twice; both should be 204 and not duplicate state.
+	// Every official playback start increments PlayCount; start does not apply
+	// the reported position to stored user data.
 	for i := 0; i < 2; i++ {
 		rec := e.p13Request(t, http.MethodPost, "/PlayingItems/"+e.movieID+"?positionTicks=1000000", e.viewerSess.Token, "",
 			func(w http.ResponseWriter, r *http.Request) {
@@ -148,8 +149,8 @@ func TestP13PlayingItemsIdempotent(t *testing.T) {
 	if it.UserData == nil {
 		t.Fatalf("expected user data")
 	}
-	if it.UserData.PositionTicks != 1000000 {
-		t.Fatalf("position ticks = %d, want 1000000", it.UserData.PositionTicks)
+	if it.UserData.PlayCount != 2 || it.UserData.PositionTicks != 0 || it.UserData.LastPlayedAt <= 0 {
+		t.Fatalf("user data after two starts = %+v, want count 2, zero position and last-played set", it.UserData)
 	}
 }
 
@@ -236,7 +237,7 @@ func TestP13RatingPreservesOtherUserData(t *testing.T) {
 	e := newP13Env(t)
 
 	// Set some progress first.
-	rec := e.p13Request(t, http.MethodPost, "/PlayingItems/"+e.movieID+"/Progress?positionTicks=5000000", e.viewerSess.Token, "",
+	rec := e.p13Request(t, http.MethodPost, "/PlayingItems/"+e.movieID+"/Progress?positionTicks=200000000", e.viewerSess.Token, "",
 		func(w http.ResponseWriter, r *http.Request) {
 			e.h.handlePlayingItemsProgress(w, r, e.movieID)
 		})
@@ -269,8 +270,8 @@ func TestP13RatingPreservesOtherUserData(t *testing.T) {
 	if it.UserData == nil {
 		t.Fatalf("expected user data")
 	}
-	if it.UserData.PositionTicks != 5000000 {
-		t.Fatalf("position ticks changed: %d, want 5000000", it.UserData.PositionTicks)
+	if it.UserData.PositionTicks != 200000000 {
+		t.Fatalf("position ticks changed: %d, want 200000000", it.UserData.PositionTicks)
 	}
 }
 

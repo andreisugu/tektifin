@@ -586,7 +586,7 @@ func TestWSSessionsSnapshotUsesSessionOwner(t *testing.T) {
 		Device:        "KidBox",
 		ItemID:        e.familyEp.ID,
 		ItemName:      e.familyEp.Name,
-		PositionTicks: 42 * 10_000_000,
+		PositionTicks: p17Ticks(42 * 10_000_000),
 		RuntimeTicks:  e.familyEp.RuntimeTicks,
 	})
 
@@ -621,7 +621,7 @@ func TestWSSessionsSnapshotUsesSessionOwner(t *testing.T) {
 	if kidRow.NowPlayingItem == nil || kidRow.NowPlayingItem.Id != e.familyEp.ID {
 		t.Fatalf("kid row has no NowPlayingItem: %s", truncateBody(string(raw)))
 	}
-	if kidRow.PlayState == nil || kidRow.PlayState.PositionTicks != 42*10_000_000 {
+	if kidRow.PlayState == nil || p17TicksValue(kidRow.PlayState.PositionTicks) != 42*10_000_000 {
 		t.Fatalf("kid row has no PlayState: %s", truncateBody(string(raw)))
 	}
 }

@@ -526,7 +526,7 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleActivity(w http.ResponseWriter, r *http.Request) {
 	var streams []jellyfin.ActiveStream
 	if h.active != nil {
-		streams = h.active.List()
+		streams = h.active.ListLive()
 	}
 	if streams == nil {
 		streams = []jellyfin.ActiveStream{}

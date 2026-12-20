@@ -38,6 +38,7 @@ func TestP17SharedDTOContractFields(t *testing.T) {
 			fields: map[string]reflect.Kind{
 				"LiveStreamId":  reflect.String,
 				"PlaybackOrder": reflect.String,
+				"PositionTicks": reflect.Pointer,
 				"RepeatMode":    reflect.String,
 				"VolumeLevel":   reflect.Pointer,
 			},
