@@ -586,6 +586,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 	// Latest, Resume, HideFromResume, NextUp & Upcoming
 	case (len(lowSegs) == 4 && lowSegs[0] == "users" && lowSegs[2] == "items" && lowSegs[3] == "latest") || lowerTrim == "/items/latest":
+		if len(lowSegs) == 4 {
+			r = requestWithUserIDP17(r, segs[1])
+		}
 		h.handleLatest(w, r)
 		return
 	case (len(lowSegs) == 4 && lowSegs[0] == "users" && lowSegs[2] == "items" && lowSegs[3] == "resume") || lowerTrim == "/useritems/resume":
@@ -1280,22 +1283,48 @@ func (h *Handler) handleVirtualFolders(w http.ResponseWriter, r *http.Request) {
 // --- Home & Browse ---
 
 func (h *Handler) handleLatest(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
 	q := r.URL.Query()
-	parentID := queryAny(q, "parentId", "ParentId")
-	limit := queryInt(q, 16, "limit", "Limit")
-	kinds := splitCSV(queryAny(q, "includeItemTypes", "IncludeItemTypes"))
-	hidePlayed := u.HidePlayedInLatest || strings.EqualFold(queryAny(q, "isPlayed", "IsPlayed"), "false")
-	items, err := h.store.LatestItems(u.ID, parentID, kinds, u.EnabledLibraries, u.MaxParentalRating, hidePlayed, limit)
-	if err != nil {
-		writeJSON(w, http.StatusOK, []BaseItemDto{})
+	if _, ok := p17Int32ParamP17(w, q, "startIndex", 0); !ok {
 		return
 	}
-	dtos := make([]BaseItemDto, 0, len(items))
-	for _, it := range items {
-		dtos = append(dtos, toBaseItemDto(it, h.serverID, false))
+	limit, ok := p17Int32ParamP17(w, q, "limit", 16)
+	if !ok {
+		return
 	}
-	writeJSON(w, http.StatusOK, dtos)
+	if _, ok := p17BoolParamP17(w, q, "enableTotalRecordCount"); !ok {
+		return
+	}
+	enableUserData, ok := p17BoolParamP17(w, q, "enableUserData")
+	if !ok {
+		return
+	}
+	enableImages, ok := p17BoolParamP17(w, q, "enableImages")
+	if !ok {
+		return
+	}
+	isPlayed, ok := p17BoolParamP17(w, q, "isPlayed")
+	if !ok {
+		return
+	}
+	// PROBE-NEEDED: Latest's unknown-user wire shape is not captured; the
+	// shared resolver currently uses the proven UserData ProblemDetails shape.
+	u, ok := h.resolveUserDataTargetP17(w, r, "")
+	if !ok {
+		return
+	}
+	options := p17ClientDTOOptionsP17(enableUserData, enableImages)
+	if limit == 0 {
+		writeJSON(w, http.StatusOK, newBaseItemDTOWiresP17([]BaseItemDto{}, options))
+		return
+	}
+	hidePlayed := u.HidePlayedInLatest || (isPlayed != nil && !*isPlayed)
+	items, err := h.store.LatestItems(u.ID, queryAny(q, "parentId", "ParentId"), splitCSV(queryAny(q, "includeItemTypes", "IncludeItemTypes")), u.EnabledLibraries, u.MaxParentalRating, hidePlayed, limit)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	dtos := p17ClientItemDTOsP17(items, u, h.serverID)
+	writeJSON(w, http.StatusOK, newBaseItemDTOWiresP17(dtos, options))
 }
 
 func (h *Handler) handleResume(w http.ResponseWriter, r *http.Request) {

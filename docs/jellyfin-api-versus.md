@@ -1102,7 +1102,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Items/Latest` | implemented | Q11 | reads parentId/limit/includeItemTypes/isPlayed; uses caller ACL; ignores userId/image/field/userdata/group params |
+| GET | `/Items/Latest` | implemented | Q11 | bare array; startIndex is parsed but ignored; zero limit returns empty while negative/oversized values use the existing default 16; strict Int32/booleans; self/admin path/query userId target ACL with target UserData and library scope; DTO omissions and real store-error mapping; official deep >100 and unknown-user shapes PROBE-NEEDED |
 | GET | `/Items/Root` | implemented | Q1 | — |
 | GET | `/Items/{itemId}` | implemented | Q1 | detail mapping; BaseItemDto covers 55/153 official fields |
 | GET | `/Items/{itemId}/Intros` | implemented | Q1 | returns local Item.Segments of type Intro as virtual BaseItemDto entries and an empty QueryResult when none; separate intro media files are not synthesized and non-empty official wire shape remains unprobed |

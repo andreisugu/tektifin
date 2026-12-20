@@ -552,7 +552,7 @@
    "operationId": "GetLatestMedia",
    "tag": "UserLibrary",
    "status": "implemented",
-   "note": "reads parentId/limit/includeItemTypes/isPlayed; uses caller ACL; ignores userId/image/field/userdata/group params"
+   "note": "bare array; startIndex is parsed but ignored; zero limit returns empty while negative/oversized values use the existing default 16; strict Int32/booleans; self/admin path/query userId target ACL with target UserData and library scope; DTO omissions and real store-error mapping; official deep >100 and unknown-user shapes PROBE-NEEDED"
   },
   {
    "method": "POST",

@@ -250,7 +250,7 @@ func TestP17ResumeLocalLimitBoundAndDeepPage(t *testing.T) {
 }
 
 func TestP17ClientStoreErrorsAreNotSwallowed(t *testing.T) {
-	for _, path := range []string{"/UserItems/Resume", "/Shows/Upcoming"} {
+	for _, path := range []string{"/Items/Latest", "/UserItems/Resume", "/Shows/Upcoming"} {
 		t.Run(path, func(t *testing.T) {
 			e := newBatch1Env(t)
 			sess, user, err := e.st.LookupSession(e.adminTok)
@@ -264,6 +264,8 @@ func TestP17ClientStoreErrorsAreNotSwallowed(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			switch path {
+			case "/Items/Latest":
+				e.h.handleLatest(rec, req)
 			case "/UserItems/Resume":
 				e.h.handleResume(rec, req)
 			case "/Shows/Upcoming":
