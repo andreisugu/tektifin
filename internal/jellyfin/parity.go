@@ -769,7 +769,7 @@ func (h *Handler) handleUpcoming(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ups, err := h.store.ListUpcomingEpisodesPagedP17(u.EnabledLibraries, u.MaxParentalRating, startIndex, limit)
+	ups, err := h.store.ListUpcomingEpisodesPagedP17(u.EffectiveLibraryIDs(), u.MaxParentalRating, startIndex, limit)
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return

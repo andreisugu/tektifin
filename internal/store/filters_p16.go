@@ -66,7 +66,7 @@ func (s *Store) GetQueryFilters(userID, parentID string, includeItemTypes []stri
 			return nil, err
 		}
 		if u != nil {
-			userLibIDs = u.EnabledLibraries
+			userLibIDs = u.EffectiveLibraryIDs()
 			maxParentalRating = u.MaxParentalRating
 		}
 	}

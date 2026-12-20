@@ -1401,7 +1401,7 @@ func (h *Handler) handleLatest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hidePlayed := u.HidePlayedInLatest || (isPlayed != nil && !*isPlayed)
-	items, err := h.store.LatestItems(u.ID, queryAny(q, "parentId", "ParentId"), splitCSV(queryAny(q, "includeItemTypes", "IncludeItemTypes")), u.EnabledLibraries, u.MaxParentalRating, hidePlayed, limit)
+	items, err := h.store.LatestItems(u.ID, queryAny(q, "parentId", "ParentId"), splitCSV(queryAny(q, "includeItemTypes", "IncludeItemTypes")), u.EffectiveLibraryIDs(), u.MaxParentalRating, hidePlayed, limit)
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -1442,7 +1442,7 @@ func (h *Handler) handleResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	includeTotal := enableTotal == nil || *enableTotal
-	items, total, err := h.store.ResumeItemsPagedP17(u.ID, queryAny(q, "parentId", "ParentId"), u.EnabledLibraries, u.MaxParentalRating, startIndex, limit, includeTotal)
+	items, total, err := h.store.ResumeItemsPagedP17(u.ID, queryAny(q, "parentId", "ParentId"), u.EffectiveLibraryIDs(), u.MaxParentalRating, startIndex, limit, includeTotal)
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -1514,7 +1514,7 @@ func (h *Handler) serveNextUp(w http.ResponseWriter, r *http.Request, seriesID s
 	}
 	includeTotal := enableTotal == nil || *enableTotal
 	resumable := enableResumable != nil && *enableResumable
-	items, total, err := h.store.NextUpItemsPagedP17(u.ID, parentID, seriesID, u.EnabledLibraries, u.MaxParentalRating, startIndex, limit, resumable, includeTotal)
+	items, total, err := h.store.NextUpItemsPagedP17(u.ID, parentID, seriesID, u.EffectiveLibraryIDs(), u.MaxParentalRating, startIndex, limit, resumable, includeTotal)
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -1631,7 +1631,7 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 		Years:             years,
 		MinRating:         minRating,
 		OfficialRatings:   splitMulti(queryAny(q, "officialRatings", "OfficialRatings")),
-		AllowedLibraryIDs: u.EnabledLibraries,
+		AllowedLibraryIDs: u.EffectiveLibraryIDs(),
 		MaxParentalRating: u.MaxParentalRating,
 		SortBy:            queryAny(q, "sortBy", "SortBy"),
 		SortOrder:         queryAny(q, "sortOrder", "SortOrder"),
@@ -2005,7 +2005,7 @@ func (h *Handler) handleGenres(w http.ResponseWriter, r *http.Request) {
 		SortOrder:               queryAny(q, "sortOrder", "SortOrder"),
 		StartIndex:              queryInt(q, 0, "startIndex", "StartIndex"),
 		Limit:                   queryInt(q, 0, "limit", "Limit"),
-		AllowedLibraryIDs:       targetUser.EnabledLibraries,
+		AllowedLibraryIDs:       targetUser.EffectiveLibraryIDs(),
 		MaxParentalRating:       targetUser.MaxParentalRating,
 	}
 	enableTotal := strings.EqualFold(queryAny(q, "enableTotalRecordCount", "EnableTotalRecordCount"), "true")
@@ -2055,7 +2055,7 @@ func (h *Handler) handlePersons(w http.ResponseWriter, r *http.Request) {
 		SortOrder:          queryAny(q, "sortOrder", "SortOrder"),
 		StartIndex:         queryInt(q, 0, "startIndex", "StartIndex"),
 		Limit:              queryInt(q, 50, "limit", "Limit"),
-		AllowedLibraryIDs:  targetUser.EnabledLibraries,
+		AllowedLibraryIDs:  targetUser.EffectiveLibraryIDs(),
 		MaxParentalRating:  targetUser.MaxParentalRating,
 	}
 
@@ -2125,7 +2125,7 @@ func (h *Handler) handleStudios(w http.ResponseWriter, r *http.Request) {
 		SortOrder:               queryAny(q, "sortOrder", "SortOrder"),
 		StartIndex:              queryInt(q, 0, "startIndex", "StartIndex"),
 		Limit:                   queryInt(q, 0, "limit", "Limit"),
-		AllowedLibraryIDs:       targetUser.EnabledLibraries,
+		AllowedLibraryIDs:       targetUser.EffectiveLibraryIDs(),
 		MaxParentalRating:       targetUser.MaxParentalRating,
 	}
 	enableTotal := strings.EqualFold(queryAny(q, "enableTotalRecordCount", "EnableTotalRecordCount"), "true")
@@ -2198,7 +2198,7 @@ func (h *Handler) handleSearchHints(w http.ResponseWriter, r *http.Request) {
 		SearchTerm:        term,
 		IncludeKinds:      kinds,
 		ExcludeKinds:      excludeKinds,
-		AllowedLibraryIDs: targetUser.EnabledLibraries,
+		AllowedLibraryIDs: targetUser.EffectiveLibraryIDs(),
 		MaxParentalRating: targetUser.MaxParentalRating,
 		StartIndex:        startIndex,
 		Limit:             limit,
@@ -2275,7 +2275,7 @@ func (h *Handler) handleMovieRecommendations(w http.ResponseWriter, r *http.Requ
 	played, _, _ := h.store.QueryItems(store.ItemFilter{
 		UserID:            u.ID,
 		IncludeKinds:      []string{"Movie", "Series"},
-		AllowedLibraryIDs: u.EnabledLibraries,
+		AllowedLibraryIDs: u.EffectiveLibraryIDs(),
 		MaxParentalRating: u.MaxParentalRating,
 		SortBy:            "DatePlayed",
 		SortOrder:         "Descending",

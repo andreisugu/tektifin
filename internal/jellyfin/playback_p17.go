@@ -365,7 +365,7 @@ func (h *Handler) attachNowPlaying(dto *SessionInfoDto, as ActiveStream) {
 	items, _, err := h.store.QueryItems(store.ItemFilter{
 		UserID:            owner.ID,
 		IncludeIDs:        ids,
-		AllowedLibraryIDs: owner.EnabledLibraries,
+		AllowedLibraryIDs: owner.EffectiveLibraryIDs(),
 		MaxParentalRating: owner.MaxParentalRating,
 		SortBy:            "SortName",
 		SortOrder:         "Ascending",
