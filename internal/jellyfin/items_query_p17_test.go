@@ -2,6 +2,7 @@ package jellyfin
 
 import (
 	"encoding/json"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,10 +14,9 @@ import (
 	"github.com/andreisugu/tektifin/internal/store"
 )
 
-// setupItemsQueryP17Test creates a handler whose fixture mirrors the official
-// 10.10.7 probe: one movie (overview, rating, Imdb+Tmdb, no Tvdb), two series
-// (overviews, ratings, Imdb+Tmdb+Tvdb), plus a bare item with no metadata to
-// exercise the false polarity.
+// setupItemsQueryP17Test creates a handler with complementary metadata
+// presence: one movie (overview, rating, Imdb+Tmdb, no Tvdb), two series
+// (overviews, ratings, Imdb+Tmdb+Tvdb), plus a bare item with no metadata.
 func setupItemsQueryP17Test(t *testing.T) (*Handler, *store.Store, string, string) {
 	st, err := store.Open(":memory:")
 	if err != nil {
@@ -265,12 +265,8 @@ func TestItemsQueryP17InvalidBooleanReturns400(t *testing.T) {
 	}
 }
 
-// TestItemsQueryP17InvalidBooleanContentType verifies the 400 response carries
-// a JSON content type. The shared writeJSON helper emits application/json; the
-// official server uses application/problem+json. That Content-Type discrepancy
-// is pre-existing across all writeWireValidationProblem call sites and is
-// tracked separately — this test asserts the status and body shape, which are
-// the probe-confirmed contract.
+// TestItemsQueryP17InvalidBooleanContentType verifies the exact content type
+// captured from official 10.10.7 for these validation problems.
 func TestItemsQueryP17InvalidBooleanContentType(t *testing.T) {
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
@@ -282,9 +278,12 @@ func TestItemsQueryP17InvalidBooleanContentType(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
-	ct := rec.Header().Get("Content-Type")
-	if !strings.Contains(ct, "json") {
-		t.Fatalf("expected a JSON content type, got %q", ct)
+	ct, _, err := mime.ParseMediaType(rec.Header().Get("Content-Type"))
+	if err != nil {
+		t.Fatalf("parse Content-Type: %v", err)
+	}
+	if ct != "application/json" {
+		t.Fatalf("expected application/json, got %q", ct)
 	}
 }
 
