@@ -338,12 +338,12 @@ The primary DTO diff below is generated from `dto_gaps.json`, which compares JSO
 | PlaybackInfoResponse | 3 / 3 | 0 / 0 | matches |
 | MediaSegmentDto | 5 / 5 | 0 / 0 | matches |
 | TrickplayInfo | 7 / 7 | 0 / 0 | matches |
-| ChapterDto → ChapterInfo | 2 / 5 | 3 / 0 | missing: ImageDateModified, ImagePath, ImageTag |
+| ChapterDto → ChapterInfo | 3 / 5 | 2 / 0 | missing: ImagePath, ImageTag |
 | NameGuidPair | 2 / 2 | 0 / 0 | matches |
 | SearchHintResult | 2 / 2 | 0 / 0 | matches |
 | SearchHint | 13 / 29 | 17 / 1 | missing: Album, AlbumArtist, AlbumId, Artists, BackdropImageItemId, BackdropImageTag, ChannelId, ChannelName, EndDate, EpisodeCount, IsFolder, MatchedTerm, SongCount, StartDate, Status, ThumbImageItemId, ThumbImageTag; extra: SeriesId |
 | RemoteSubtitleInfo | 6 / 16 | 10 / 0 | missing: AiTranslated, Author, Comment, CommunityRating, DateCreated, DownloadCount, Forced, FrameRate, HearingImpaired, MachineTranslated |
-| ImageInfoDto → ImageInfo | 6 / 8 | 2 / 0 | missing: Height, Width |
+| ImageInfoDto → ImageInfo | 8 / 8 | 0 / 0 | matches |
 | CultureDto | 5 / 5 | 0 / 0 | matches |
 | CountryInfo | 4 / 4 | 0 / 0 | matches |
 | ParentalRating | 2 / 2 | 0 / 0 | matches |

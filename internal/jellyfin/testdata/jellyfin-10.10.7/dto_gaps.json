@@ -287,10 +287,9 @@
   {
    "goType": "ChapterDto",
    "schema": "ChapterInfo",
-   "oursFields": 2,
+   "oursFields": 3,
    "officialFields": 5,
    "missing": [
-    "ImageDateModified",
     "ImagePath",
     "ImageTag"
    ],
@@ -367,12 +366,9 @@
   {
    "goType": "ImageInfoDto",
    "schema": "ImageInfo",
-   "oursFields": 6,
+   "oursFields": 8,
    "officialFields": 8,
-   "missing": [
-    "Height",
-    "Width"
-   ],
+   "missing": [],
    "extra": [],
    "requiredMissing": []
   },
