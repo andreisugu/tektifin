@@ -34,13 +34,13 @@ python3 scripts/gen-jellyfin-contract.py --spec /path/to/spec-20250515174440.jso
 
 `golden/tier1.json` is an authentic capture from unmodified
 `docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`
-running in rootful Podman. Its 10 scenarios and 394 steps cover public
+running in rootful Podman. Its 10 scenarios and 406 steps cover public
 discovery/branding/ping, admin and viewer authentication, users/policy/password
 resets, Quick Connect, negative auth/error cases, playlists/collections,
 playstate/ratings/intros, indexed images/UserImage, sessions/devices/tasks,
-Filters2/grouping options, API keys, and 179 P1-7 client paging, targeting,
-presence/boolean-filter, deny-all library-scope, Views, Upcoming, UserData,
-PlaybackInfo, and playback-body cases. Volatile
+Filters2/grouping options, API keys, and 191 P1-7 client paging, targeting,
+presence/boolean/rating-presence-filter, deny-all library-scope, Views, Upcoming,
+UserData, PlaybackInfo, and playback-body cases. Volatile
 tokens, IDs, timestamps and host values are normalized by the redactor recorded
 in the fixture provenance.
 `golden/allowlist.json` lists every known current Tektifin divergence from the
@@ -81,8 +81,15 @@ documented divergences, zero unexpected differences/drift/stale entries,
 21,992 KiB peak RSS, no transcoder descendants, and successful cleanup. The
 v11 final-source expanded run passed all 394 steps: 344 exact matches and 50
 documented divergences, zero unexpected differences/drift/stale entries,
-23,216 KiB peak RSS, no transcoder descendants, and successful cleanup.
-The report is written to `/tmp/p17-v11-live.json` by the verification command.
+23,216 KiB peak RSS, no transcoder descendants, and successful cleanup. The
+v12 rating-filter expanded run (fixture series "Probe Show 1" rated TV-14 via
+tvshow.nfo `<mpaa>`; 12 new hasParentalRating/hasOfficialRating steps covering
+inherited vs direct presence, post-filter activator composition, the isPlayed
+non-activator nuance, and garbage-value 400) passed all 406 steps: 356 exact
+matches and 50 documented divergences, zero unexpected differences/drift/stale
+entries, 23,132 KiB peak RSS, no transcoder descendants, and successful
+cleanup. The v12 report is written to `/tmp/p17-v12-capture-child.json` by the
+verification command.
 
 ## Regenerating the generated doc blocks
 

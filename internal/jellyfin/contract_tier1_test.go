@@ -411,6 +411,15 @@ func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
 	t.Helper()
 	for seriesIndex, seriesName := range []string{"Probe Show 1", "Probe Show 2"} {
 		seriesNumber := seriesIndex + 1
+		// Mirror the capture fixture (scripts/jellyfin-harness.py
+		// generate_tv_fixture): the first series carries a direct TV-14 rating
+		// from its tvshow.nfo <mpaa>. UpsertItem derives parental_level own-wins
+		// with series fallback, so the unrated season and episodes seeded below
+		// inherit it exactly like official 10.10.7 (digest-pinned probe Q1/Q2).
+		seriesRating := ""
+		if seriesName == "Probe Show 1" {
+			seriesRating = "TV-14"
+		}
 		seriesDir := fmt.Sprintf("%s (2024)", seriesName)
 		seriesKey := "TV/" + seriesDir
 		seriesID := store.DeterministicID("series:" + seriesKey)
@@ -419,6 +428,7 @@ func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
 			ID: seriesID, LibraryID: libraryID, ParentID: libraryID, Kind: "Series",
 			Name: seriesName, SortName: store.SortName(seriesName), Year: 2024,
 			Status: "Continuing", Overview: "Disposable parity series.",
+			OfficialRating: seriesRating,
 			ProviderIDs: map[string]string{
 				"Imdb": fmt.Sprintf("tt9999999%d", seriesNumber),
 				"Tmdb": fmt.Sprintf("99999900%d", seriesNumber),

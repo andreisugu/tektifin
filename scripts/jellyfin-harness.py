@@ -44,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v11"
+SCENARIO_VERSION = "tier1-scenarios-v12"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -72,6 +72,14 @@ TV_PROVIDER_IDS = (
     {"Imdb": "tt99999991", "Tmdb": "999999001", "Tvdb": "999999101"},
     {"Imdb": "tt99999992", "Tmdb": "999999002", "Tvdb": "999999102"},
 )
+# Official 10.10.7 rating probe (digest-pinned Q1-Q4): the first fixture series
+# carries a direct TV-14 rating from its tvshow.nfo <mpaa>, applied by the same
+# plain library refresh that scans the rest of the fixture. Its unrated season
+# and episodes INHERIT the rating for standalone hasParentalRating while
+# hasOfficialRating stays direct-only. The second series stays unrated so both
+# filter polarities return discriminating non-empty results.
+TV_RATED_SERIES = TV_SERIES[0]
+TV_SERIES_RATING = "TV-14"
 
 _HEX_ID = re.compile(r"^[0-9a-fA-F]{32}$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
@@ -286,13 +294,15 @@ def generate_tv_fixture(media_root: Path) -> None:
             season_dir = series_dir / "Season 01"
             season_dir.mkdir(parents=True, exist_ok=True)
             provider_ids = TV_PROVIDER_IDS[series_index - 1]
+            mpaa = f"<mpaa>{TV_SERIES_RATING}</mpaa>" if series_name == TV_RATED_SERIES else ""
             (series_dir / "tvshow.nfo").write_text(
                 '<?xml version="1.0" encoding="utf-8"?>\n'
                 f"<tvshow><title>{series_name}</title><plot>Disposable parity series.</plot>"
                 f"<year>{MEDIA_YEAR}</year><status>Continuing</status>"
                 f"<imdbid>{provider_ids['Imdb']}</imdbid><tmdbid>{provider_ids['Tmdb']}</tmdbid><tvdbid>{provider_ids['Tvdb']}</tvdbid>"
                 f"<uniqueid type=\"imdb\" default=\"true\">{provider_ids['Imdb']}</uniqueid>"
-                f"<uniqueid type=\"tmdb\">{provider_ids['Tmdb']}</uniqueid><uniqueid type=\"tvdb\">{provider_ids['Tvdb']}</uniqueid></tvshow>\n"
+                f"<uniqueid type=\"tmdb\">{provider_ids['Tmdb']}</uniqueid><uniqueid type=\"tvdb\">{provider_ids['Tvdb']}</uniqueid>"
+                f"{mpaa}</tvshow>\n"
             )
             for episode, aired in ((1, "2024-01-01"), (2, "2024-01-08"), (3, TV_FUTURE_AIR_DATE)):
                 stem = f"{series_name} - S01E{episode:02d}"
@@ -447,6 +457,13 @@ def ensure_official_media_library(base_url: str) -> None:
     actual_provider_ids = [item.get("ProviderIds") for item in series.get("Items", [])]
     if status != 200 or actual_provider_ids != list(TV_PROVIDER_IDS):
         raise HarnessError(f"TV provider IDs did not persist exactly: status={status}, actual={actual_provider_ids!r}")
+    # The rated fixture series must carry its direct rating from tvshow.nfo
+    # <mpaa> (probe Q1: series DTOs emit their own OfficialRating and Fields is
+    # a no-op for it) while the unrated series omits the key entirely, so both
+    # hasParentalRating polarities discriminate in the captured steps.
+    actual_ratings = [item.get("OfficialRating") for item in series.get("Items", [])]
+    if actual_ratings != [TV_SERIES_RATING, None]:
+        raise HarnessError(f"TV series ratings did not persist exactly: status={status}, actual={actual_ratings!r}")
     status, _, body = http_request(base_url, "GET", "/Shows/Upcoming", headers={"X-Emby-Token": token})
     upcoming = json.loads(body) if body else {}
     if status != 200 or upcoming.get("TotalRecordCount", 0) != 2:
@@ -1083,9 +1100,11 @@ def p17_scenario() -> dict[str, Any]:
         p1_step("p17-presence-movie-absent", "Movie presence filters are absent by default", "GET", "/Items?Recursive=true&IncludeItemTypes=Movie", shapeDepth=1, valueChecks={"path": "TotalRecordCount", "equals": 1}),
         p1_step("p17-presence-series-absent", "Series presence filters are absent by default", "GET", "/Items?Recursive=true&IncludeItemTypes=Series", shapeDepth=1, valueChecks={"path": "TotalRecordCount", "equals": 2}),
     ])
+    # HasOfficialRating is direct-only presence (probe Q2b): the rated fixture
+    # series matches true, the unrated one matches false.
     presence_cases = (
         ("HasOverview", "Movie", 1, 0), ("HasOverview", "Series", 2, 0),
-        ("HasOfficialRating", "Movie", 1, 0), ("HasOfficialRating", "Series", 0, 2),
+        ("HasOfficialRating", "Movie", 1, 0), ("HasOfficialRating", "Series", 1, 1),
         ("HasImdbId", "Movie", 1, 0), ("HasImdbId", "Series", 2, 0),
         ("HasTmdbId", "Movie", 1, 0), ("HasTmdbId", "Series", 2, 0),
         ("HasTvdbId", "Movie", 0, 1), ("HasTvdbId", "Series", 2, 0),
@@ -1112,6 +1131,63 @@ def p17_scenario() -> dict[str, Any]:
                 {"path": f"errors.{field}.0", "equals": "The value 'garbage' is not valid."},
             ],
         ))
+
+    # Official 10.10.7 rating probe (digest-pinned Q1-Q4) on the rated fixture
+    # series (tvshow.nfo <mpaa>TV-14</mpaa>, unrated season/episodes):
+    # standalone hasParentalRating is INHERITED presence — the rated series and
+    # its unrated children match true, the unrated series and its children
+    # match false; hasOfficialRating is DIRECT-only — no child ever matches
+    # true; a post-filter activator param (hasSubtitles here) switches
+    # hasParentalRating to DIRECT presence, excluding the unrated children;
+    # isPlayed is NOT an activator for Episode queries, so inherited semantics
+    # survive it. Multi-item name pins sort by IndexNumber because official's
+    # unsorted order is query-plan dependent (probe q2b returned reversed
+    # groups); single-item results pin names without a sort.
+    parental_cases = (
+        ("series-true", "Series", "hasParentalRating=true", 1,
+         [{"path": "Items.0.Name", "equals": "Probe Show 1"}]),
+        ("series-false", "Series", "hasParentalRating=false", 1,
+         [{"path": "Items.0.Name", "equals": "Probe Show 2"}]),
+        ("season-true", "Season", "hasParentalRating=true", 1,
+         [{"path": "Items.0.SeriesName", "equals": "Probe Show 1"}]),
+        ("season-false", "Season", "hasParentalRating=false", 1,
+         [{"path": "Items.0.SeriesName", "equals": "Probe Show 2"}]),
+        ("episode-true", "Episode", "hasParentalRating=true&SortBy=IndexNumber&SortOrder=Ascending", 3,
+         [{"path": "Items.0.Name", "equals": "P1E1"}, {"path": "Items.1.Name", "equals": "P1E2"},
+          {"path": "Items.2.Name", "equals": "P1E3"}]),
+        ("episode-false", "Episode", "hasParentalRating=false&SortBy=IndexNumber&SortOrder=Ascending", 3,
+         [{"path": "Items.0.Name", "equals": "P2E1"}, {"path": "Items.1.Name", "equals": "P2E2"},
+          {"path": "Items.2.Name", "equals": "P2E3"}]),
+        ("officialrating-episode-true", "Episode", "hasOfficialRating=true", 0, None),
+        ("officialrating-episode-false", "Episode", "hasOfficialRating=false", 6, None),
+        ("composition-episode-true", "Episode", "hasParentalRating=true&hasSubtitles=false", 0, None),
+        ("composition-episode-false", "Episode", "hasParentalRating=false&hasSubtitles=false", 6, None),
+        ("isplayed-nuance-episode-true", "Episode",
+         "hasParentalRating=true&isPlayed=false&SortBy=IndexNumber&SortOrder=Ascending", 3,
+         [{"path": "Items.0.Name", "equals": "P1E1"}, {"path": "Items.1.Name", "equals": "P1E2"},
+          {"path": "Items.2.Name", "equals": "P1E3"}]),
+    )
+    for suffix, kind, query, expected_total, name_checks in parental_cases:
+        checks = [{"path": "TotalRecordCount", "equals": expected_total}]
+        if expected_total == 0:
+            checks.append({"path": "Items", "equals": []})
+        if name_checks:
+            checks.extend(name_checks)
+        steps.append(p1_step(
+            f"p17-parental-{suffix}",
+            f"{kind} {query} applies the official rating-presence semantics",
+            "GET", f"/Items?Recursive=true&IncludeItemTypes={kind}&{query}",
+            shapeDepth=1, valueChecks=checks,
+        ))
+    steps.append(p1_step(
+        "p17-parental-invalid",
+        "hasParentalRating rejects a non-boolean value",
+        "GET", "/Items?hasParentalRating=garbage",
+        shapeDepth=2, valueChecks=[
+            {"path": "status", "equals": 400},
+            {"path": "errors.hasParentalRating.0", "equals": "The value 'garbage' is not valid."},
+        ],
+    ))
 
     steps.extend([
         p1_step("p17-deny-all-policy", "Explicit empty EnabledFolders with EnableAllFolders=false denies every library", "POST", "/Users/{{p17_viewer_id}}/Policy", body=json_body({
