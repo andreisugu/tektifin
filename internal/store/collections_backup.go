@@ -34,7 +34,8 @@ type UpcomingEpisode struct {
 	EpisodeNum int    `json:"episode_num"`
 	Name       string `json:"name"`
 	Overview   string `json:"overview"`
-	AirDate    string `json:"air_date"` // YYYY-MM-DD
+	AirDate    string `json:"air_date"`          // YYYY-MM-DD
+	ItemID     string `json:"item_id,omitempty"` // Hydrated local Episode; not persisted.
 }
 
 // WatchStateExport is a portable JSON dump of one user's watch progress, favorites, and playlists.
@@ -238,7 +239,9 @@ func (s *Store) ListUpcomingEpisodes(allowedLibs []string, limit, maxRating int)
 	}
 	args = append(args, limit)
 	rows, err := s.reader().Query(`
-		SELECT u.series_id, u.series_name, u.season_num, u.episode_num, u.name, u.overview, u.air_date
+		SELECT u.series_id, u.series_name, u.season_num, u.episode_num, u.name, u.overview, u.air_date,
+			(SELECT e.id FROM items e WHERE e.series_id = u.series_id AND e.kind = 'Episode'
+				AND e.season_num = u.season_num AND e.episode_num = u.episode_num ORDER BY e.id LIMIT 1) AS item_id
 		FROM upcoming_episodes u
 		JOIN items i ON i.id = u.series_id
 		WHERE `+strings.Join(where, " AND ")+`
@@ -251,9 +254,11 @@ func (s *Store) ListUpcomingEpisodes(allowedLibs []string, limit, maxRating int)
 	var out []UpcomingEpisode
 	for rows.Next() {
 		var u UpcomingEpisode
-		if err := rows.Scan(&u.SeriesID, &u.SeriesName, &u.SeasonNum, &u.EpisodeNum, &u.Name, &u.Overview, &u.AirDate); err != nil {
+		var itemID sql.NullString
+		if err := rows.Scan(&u.SeriesID, &u.SeriesName, &u.SeasonNum, &u.EpisodeNum, &u.Name, &u.Overview, &u.AirDate, &itemID); err != nil {
 			return nil, err
 		}
+		u.ItemID = itemID.String
 		out = append(out, u)
 	}
 	return out, rows.Err()

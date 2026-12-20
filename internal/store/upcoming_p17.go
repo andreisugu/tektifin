@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"strings"
 	"time"
 )
@@ -35,7 +36,9 @@ func (s *Store) ListUpcomingEpisodesPagedP17(allowedLibs []string, maxRating, st
 	}
 	queryArgs := append(append([]any{}, args...), limit, offset)
 	rows, err := s.reader().Query(`
-		SELECT u.series_id, u.series_name, u.season_num, u.episode_num, u.name, u.overview, u.air_date
+		SELECT u.series_id, u.series_name, u.season_num, u.episode_num, u.name, u.overview, u.air_date,
+			(SELECT e.id FROM items e WHERE e.series_id = u.series_id AND e.kind = 'Episode'
+				AND e.season_num = u.season_num AND e.episode_num = u.episode_num ORDER BY e.id LIMIT 1) AS item_id
 		FROM upcoming_episodes u
 		JOIN items i ON i.id = u.series_id
 		WHERE `+strings.Join(where, " AND ")+`
@@ -48,9 +51,11 @@ func (s *Store) ListUpcomingEpisodesPagedP17(allowedLibs []string, maxRating, st
 	out := make([]UpcomingEpisode, 0)
 	for rows.Next() {
 		var episode UpcomingEpisode
-		if err := rows.Scan(&episode.SeriesID, &episode.SeriesName, &episode.SeasonNum, &episode.EpisodeNum, &episode.Name, &episode.Overview, &episode.AirDate); err != nil {
+		var itemID sql.NullString
+		if err := rows.Scan(&episode.SeriesID, &episode.SeriesName, &episode.SeasonNum, &episode.EpisodeNum, &episode.Name, &episode.Overview, &episode.AirDate, &itemID); err != nil {
 			return nil, err
 		}
+		episode.ItemID = itemID.String
 		out = append(out, episode)
 	}
 	return out, rows.Err()

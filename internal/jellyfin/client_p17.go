@@ -60,6 +60,52 @@ func p17ClientItemDTOsP17(items []*store.Item, user *store.User, serverID string
 	return dtos
 }
 
+// upcomingDTOsP17 hydrates local episodes in one bounded batch. Remote-only
+// schedule rows keep the virtual projection; local rows use the same BaseItemDto
+// projection as NextUp and Resume while the schedule row retains its metadata.
+func (h *Handler) upcomingDTOsP17(ups []store.UpcomingEpisode, user *store.User) ([]BaseItemDto, error) {
+	ids := make([]string, 0, len(ups))
+	for _, upcoming := range ups {
+		if upcoming.ItemID != "" {
+			ids = append(ids, upcoming.ItemID)
+		}
+	}
+	byID := make(map[string]*store.Item, len(ids))
+	if len(ids) > 0 {
+		userID := ""
+		if user != nil {
+			userID = user.ID
+		}
+		items, _, err := h.store.QueryItems(store.ItemFilter{
+			IncludeIDs: ids, UserID: userID, IncludeSeriesInfo: true,
+			Limit: len(ids), SkipTotalCount: true,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			byID[item.ID] = item
+		}
+	}
+
+	dtos := make([]BaseItemDto, 0, len(ups))
+	for _, upcoming := range ups {
+		item := byID[upcoming.ItemID]
+		if item == nil {
+			dtos = append(dtos, toUpcomingEpisodeDto(upcoming, h.serverID))
+			continue
+		}
+		dto := toBaseItemDtoForUser(item, h.serverID, false, user, nil)
+		schedule := toUpcomingEpisodeDto(upcoming, h.serverID)
+		dto.Name = schedule.Name
+		dto.Overview = schedule.Overview
+		dto.PremiereDate = schedule.PremiereDate
+		dto.ProductionYear = schedule.ProductionYear
+		dtos = append(dtos, dto)
+	}
+	return dtos, nil
+}
+
 // requestWithUserIDP17 makes a path user ID authoritative over any query value
 // before the shared self/admin target resolver runs.
 func requestWithUserIDP17(r *http.Request, userID string) *http.Request {

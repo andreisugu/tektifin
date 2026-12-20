@@ -774,9 +774,10 @@ func (h *Handler) handleUpcoming(w http.ResponseWriter, r *http.Request) {
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
-	dtos := make([]BaseItemDto, 0, len(ups))
-	for _, up := range ups {
-		dtos = append(dtos, toUpcomingEpisodeDto(up, h.serverID))
+	dtos, err := h.upcomingDTOsP17(ups, u)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
 	}
 	writeJSON(w, http.StatusOK, newQueryResultWireP17(dtos, len(dtos), startIndex, p17ClientDTOOptionsP17(enableUserData, enableImages)))
 }
