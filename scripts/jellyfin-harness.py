@@ -44,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v12"
+SCENARIO_VERSION = "tier1-scenarios-v13"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -270,6 +270,9 @@ def generate_media_fixture(media_root: Path) -> None:
 """
     (movie_dir / "movie.nfo").write_text(nfo)
     (movie_dir / f"{MEDIA_TITLE} ({MEDIA_YEAR}).nfo").write_text(nfo)
+    # Empty sibling paths used only by the P2-1 disposable-library scenario.
+    for directory in ("P2Extra", "P2ExtraTwo"):
+        (media_root / MEDIA_LIBRARY / directory).mkdir(parents=True, exist_ok=True)
     generate_tv_fixture(media_root)
 
 
@@ -594,7 +597,7 @@ def redact_json(value: Any, key: str | None = None) -> Any:
     return value
 
 
-def normalize_response(status: int, headers: dict[str, str], body: bytes) -> dict[str, Any]:
+def normalize_response(status: int, headers: dict[str, str], body: bytes, path: str = "") -> dict[str, Any]:
     content_type = media_type(headers.get("content-type"))
     if not body:
         return {"status": status, "contentType": content_type, "bodyKind": "empty", "body": None}
@@ -609,6 +612,15 @@ def normalize_response(status: int, headers: dict[str, str], body: bytes) -> dic
             }
         except json.JSONDecodeError:
             pass
+    # Jellyfin fills BitrateTest with random bytes. Preserve its exact size and
+    # binary contract without making the golden fixture depend on random content.
+    if status == 200 and path.split("?", 1)[0] == "/Playback/BitrateTest" and content_type == "application/octet-stream":
+        return {
+            "status": status,
+            "contentType": content_type,
+            "bodyKind": "binary",
+            "body": {"sha256": "<bitrate-test>", "size": len(body)},
+        }
     if content_type and content_type.startswith("image/"):
         return {
             "status": status,
@@ -662,11 +674,19 @@ def execute_fixture_request(
             raise HarnessError(f"step {step['id']} capture {capture_path!r} is not scalar: {type(value).__name__}")
         variables[variable] = str(value)
     for variable, item_name in step.get("captureItems", {}).items():
-        items = parsed.get("Items") if isinstance(parsed, dict) else None
+        if isinstance(parsed, list):
+            items = parsed
+        elif isinstance(parsed, dict):
+            items = parsed.get("Items")
+        else:
+            items = None
         matches = [item for item in items or [] if isinstance(item, dict) and item.get("Name") == item_name]
-        if len(matches) != 1 or not isinstance(matches[0].get("Id"), (str, int, float)):
+        identifier = matches[0].get("Id") if len(matches) == 1 else None
+        if not isinstance(identifier, (str, int, float)) and len(matches) == 1:
+            identifier = matches[0].get("ItemId")
+        if len(matches) != 1 or not isinstance(identifier, (str, int, float)):
             raise HarnessError(f"step {step['id']} expected one item named {item_name!r} for {variable}")
-        variables[variable] = str(matches[0]["Id"])
+        variables[variable] = str(identifier)
     return status, resp_headers, response_body, parsed
 
 
@@ -1302,6 +1322,259 @@ def p17_scenario() -> dict[str, Any]:
     return {
         "id": "p17_client_flow",
         "description": "P1-7 official client paging, target ACL, deny-all library scope, DTO omission, presence and boolean filters, UserData, PlaybackInfo, Sessions and item-body behavior.",
+        "steps": steps,
+    }
+
+
+def p2_json_body(value: Any) -> dict[str, Any]:
+    return {"type": "json", "value": value}
+
+
+def p2_raw_body(value: str, content_type: str = "application/json") -> dict[str, Any]:
+    return {"type": "raw", "value": value, "contentType": content_type}
+
+
+def p2_auth_steps(prefix: str) -> list[dict[str, Any]]:
+    """Start a P2 scenario with admin and an isolated non-admin identity."""
+    name = f"{prefix}viewer"
+    password = f"{prefix}-viewer-password"
+    steps = p1_media_auth_steps()
+    steps.extend([
+        p1_step(
+            f"{prefix}-create-viewer",
+            f"Create the {prefix} non-admin user",
+            "POST",
+            "/Users/New",
+            body=p2_json_body({"Name": name, "Password": password}),
+            capture={f"{prefix}_viewer_id": "Id"},
+            shapeDepth=1,
+        ),
+        p1_step(
+            f"{prefix}-auth-viewer",
+            f"Authenticate the {prefix} non-admin user",
+            "POST",
+            "/Users/AuthenticateByName",
+            token=None,
+            headers={"Authorization": CLIENT_AUTH},
+            body=p2_json_body({"Username": name, "Pw": password}),
+            capture={f"{prefix}_viewer_token": "AccessToken"},
+            shapeDepth=1,
+        ),
+    ])
+    return steps
+
+
+def p21_scenario() -> dict[str, Any]:
+    """P2-1 virtual-folder, options, rename, and media-path lifecycle."""
+    steps = p2_auth_steps("p21")
+    steps.extend([
+        p1_step("p21-virtual-folders-initial", "GET /Library/VirtualFolders before the disposable library", "GET", "/Library/VirtualFolders", shapeDepth=0),
+        p1_step(
+            "p21-physical-paths",
+            "Capture a server-local absolute path for subsequent path mutations",
+            "GET",
+            "/Library/PhysicalPaths",
+            capture={"p21_movies_path": "0"},
+            shapeDepth=0,
+        ),
+        p1_step(
+            "p21-add-library",
+            "POST /Library/VirtualFolders creates a disposable library",
+            "POST",
+            "/Library/VirtualFolders?name=P2Harness&collectionType=movies&paths={{p21_movies_path}}/P2Extra&refreshLibrary=false",
+            body=p2_json_body({"LibraryOptions": {"PathInfos": [{"Path": "{{p21_movies_path}}/P2Extra"}]}}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p21-capture-library",
+            "Capture the disposable virtual folder ItemId by name",
+            "GET",
+            "/Library/VirtualFolders",
+            captureItems={"p21_library_id": "P2Harness"},
+            shapeDepth=0,
+        ),
+        p1_step(
+            "p21-update-options",
+            "POST /Library/VirtualFolders/LibraryOptions updates the disposable library",
+            "POST",
+            "/Library/VirtualFolders/LibraryOptions",
+            body=p2_json_body({"Id": "{{p21_library_id}}", "LibraryOptions": {"PathInfos": [{"Path": "{{p21_movies_path}}/P2Extra"}]}}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p21-rename",
+            "POST /Library/VirtualFolders/Name renames the disposable library",
+            "POST",
+            "/Library/VirtualFolders/Name?name=P2Harness&newName=P2HarnessRenamed&refreshLibrary=false",
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p21-add-path",
+            "POST /Library/VirtualFolders/Paths adds a second existing path",
+            "POST",
+            "/Library/VirtualFolders/Paths?refreshLibrary=false",
+            body=p2_json_body({"Name": "P2HarnessRenamed", "PathInfo": {"Path": "{{p21_movies_path}}/P2ExtraTwo"}}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p21-update-path",
+            "POST /Library/VirtualFolders/Paths/Update updates the media path",
+            "POST",
+            "/Library/VirtualFolders/Paths/Update",
+            body=p2_json_body({"Name": "P2HarnessRenamed", "PathInfo": {"Path": "{{p21_movies_path}}/P2ExtraTwo"}}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p21-remove-first-path",
+            "DELETE /Library/VirtualFolders/Paths removes the first path",
+            "DELETE",
+            "/Library/VirtualFolders/Paths?name=P2HarnessRenamed&path={{p21_movies_path}}/P2Extra&refreshLibrary=false",
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p21-remove-second-path",
+            "DELETE /Library/VirtualFolders/Paths removes the second path",
+            "DELETE",
+            "/Library/VirtualFolders/Paths?name=P2HarnessRenamed&path={{p21_movies_path}}/P2ExtraTwo&refreshLibrary=false",
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p21-delete-library",
+            "DELETE /Library/VirtualFolders removes the disposable library",
+            "DELETE",
+            "/Library/VirtualFolders?name=P2HarnessRenamed&refreshLibrary=false",
+            shapeDepth=1,
+        ),
+        p1_step("p21-virtual-folders-restored", "GET /Library/VirtualFolders after cleanup", "GET", "/Library/VirtualFolders", shapeDepth=0),
+        p1_step(
+            "p21-options-malformed",
+            "Negative: malformed LibraryOptions JSON returns a validation response",
+            "POST",
+            "/Library/VirtualFolders/LibraryOptions",
+            body=p2_raw_body('{"Id":'),
+            shapeDepth=2,
+        ),
+    ])
+    return {
+        "id": "p21_library_structure",
+        "description": "P2-1 official virtual-folder add/options/rename/path update/path remove/delete lifecycle and malformed-body handling.",
+        "steps": steps,
+    }
+
+
+def p22_scenario() -> dict[str, Any]:
+    """P2-2 library options, physical paths, reviews, years, and trailers."""
+    steps = p2_auth_steps("p22")
+    viewer = "{{p22_viewer_token}}"
+    steps.extend([
+        p1_step("p22-available-options", "GET /Libraries/AvailableOptions for movies", "GET", "/Libraries/AvailableOptions?libraryContentType=movies&isNewLibrary=true", shapeDepth=1),
+        p1_step("p22-available-options-viewer-denied", "Negative: non-admin AvailableOptions is forbidden", "GET", "/Libraries/AvailableOptions", token=viewer, shapeDepth=1),
+        p1_step("p22-physical-paths", "GET /Library/PhysicalPaths", "GET", "/Library/PhysicalPaths", shapeDepth=0),
+        p1_step("p22-physical-paths-viewer-denied", "Negative: non-admin PhysicalPaths is forbidden", "GET", "/Library/PhysicalPaths", token=viewer, shapeDepth=1),
+        p1_step("p22-critic-reviews", "GET /Items/{id}/CriticReviews for the fixture movie", "GET", "/Items/{{movie_id}}/CriticReviews", shapeDepth=1),
+        p1_step("p22-critic-reviews-missing", "Negative: reviews for an unknown item", "GET", "/Items/ffffffffffffffffffffffffffffffff/CriticReviews", shapeDepth=2),
+        p1_step("p22-years", "GET /Years with a bounded page", "GET", "/Years?limit=1", shapeDepth=0),
+        p1_step("p22-year", "GET /Years/2024 for the fixture year", "GET", "/Years/2024", shapeDepth=1),
+        p1_step("p22-year-missing", "Negative: unknown year", "GET", "/Years/1999", shapeDepth=2),
+        p1_step("p22-year-invalid", "Negative: malformed year", "GET", "/Years/not-a-year", shapeDepth=2),
+        p1_step("p22-trailers", "GET /Trailers with trailer-only filtering", "GET", "/Trailers?includeItemTypes=Trailer&recursive=true", shapeDepth=1),
+        p1_step("p22-similar-trailers", "GET /Trailers/{id}/Similar for the fixture movie", "GET", "/Trailers/{{movie_id}}/Similar", shapeDepth=1),
+        p1_step("p22-similar-missing", "Negative: similar trailers for an unknown item", "GET", "/Trailers/ffffffffffffffffffffffffffffffff/Similar", shapeDepth=2),
+        p1_step("p22-trailers-invalid", "Negative: malformed trailer limit", "GET", "/Trailers?limit=nope", shapeDepth=2),
+    ])
+    return {
+        "id": "p22_library_options_items",
+        "description": "P2-2 official library options, physical paths, critic reviews, years, trailers, similar trailers, ACL and validation negatives.",
+        "steps": steps,
+    }
+
+
+def p23_scenario() -> dict[str, Any]:
+    """P2-3 metadata editor, content type, and remote image providers."""
+    steps = p2_auth_steps("p23")
+    viewer = "{{p23_viewer_token}}"
+    steps.extend([
+        p1_step("p23-metadata-editor", "GET /Items/{id}/MetadataEditor for the fixture movie", "GET", "/Items/{{movie_id}}/MetadataEditor", shapeDepth=1),
+        p1_step("p23-metadata-editor-viewer-denied", "Negative: non-admin MetadataEditor is forbidden", "GET", "/Items/{{movie_id}}/MetadataEditor", token=viewer, shapeDepth=1),
+        p1_step("p23-metadata-editor-missing", "Negative: MetadataEditor for an unknown item", "GET", "/Items/ffffffffffffffffffffffffffffffff/MetadataEditor", shapeDepth=2),
+        p1_step("p23-content-type-write", "POST /Items/{id}/ContentType preserves the fixture content type", "POST", "/Items/{{movie_id}}/ContentType?contentType=movies", shapeDepth=1),
+        p1_step("p23-content-type-missing", "Negative: ContentType without a value", "POST", "/Items/{{movie_id}}/ContentType", shapeDepth=1),
+        p1_step("p23-remote-providers", "GET /Items/{id}/RemoteImages/Providers", "GET", "/Items/{{movie_id}}/RemoteImages/Providers", shapeDepth=0),
+        p1_step("p23-remote-providers-viewer-denied", "Negative: non-admin remote image providers are forbidden", "GET", "/Items/{{movie_id}}/RemoteImages/Providers", token=viewer, shapeDepth=1),
+        p1_step("p23-remote-providers-missing", "Negative: remote image providers for an unknown item", "GET", "/Items/ffffffffffffffffffffffffffffffff/RemoteImages/Providers", shapeDepth=2),
+    ])
+    return {
+        "id": "p23_metadata_remote",
+        "description": "P2-3 official metadata editor, content-type write, remote image providers, ACL and missing-item negatives.",
+        "steps": steps,
+    }
+
+
+def p24_scenario() -> dict[str, Any]:
+    """P2-4 theme media, theme videos, CSS, and splashscreen lifecycle."""
+    steps = p2_auth_steps("p24")
+    viewer = "{{p24_viewer_token}}"
+    steps.extend([
+        p1_step("p24-theme-media", "GET /Items/{id}/ThemeMedia with deterministic sorting", "GET", "/Items/{{movie_id}}/ThemeMedia?inheritFromParent=false&sortBy=Name&sortOrder=Ascending", shapeDepth=1),
+        p1_step("p24-theme-videos", "GET /Items/{id}/ThemeVideos with deterministic sorting", "GET", "/Items/{{movie_id}}/ThemeVideos?inheritFromParent=false&sortBy=Name&sortOrder=Ascending", shapeDepth=1),
+        p1_step("p24-theme-videos-missing", "Negative: ThemeVideos for an unknown item", "GET", "/Items/ffffffffffffffffffffffffffffffff/ThemeVideos", shapeDepth=2),
+        p1_step("p24-branding-css", "GET /Branding/Css anonymously", "GET", "/Branding/Css", token=None, shapeDepth=1),
+        p1_step("p24-branding-css-alias", "GET /Branding/Css.css anonymously", "GET", "/Branding/Css.css", token=None, shapeDepth=1),
+        p1_step("p24-splash-initial", "GET /Branding/Splashscreen before a custom image exists", "GET", "/Branding/Splashscreen", token=None, shapeDepth=1),
+        p1_step(
+            "p24-splash-invalid",
+            "Negative: splashscreen upload rejects a non-image content type",
+            "POST",
+            "/Branding/Splashscreen",
+            body=p2_raw_body("not an image", "text/plain"),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p24-splash-viewer-denied",
+            "Negative: non-admin splashscreen upload is forbidden",
+            "POST",
+            "/Branding/Splashscreen",
+            token=viewer,
+            body=p1_image_body((0, 0, 255)),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p24-splash-upload",
+            "POST /Branding/Splashscreen with the official base64 PNG payload",
+            "POST",
+            "/Branding/Splashscreen",
+            body=p1_image_body((255, 0, 0)),
+            shapeDepth=1,
+        ),
+        p1_step("p24-splash-get", "GET /Branding/Splashscreen after upload as admin", "GET", "/Branding/Splashscreen", shapeDepth=0),
+        p1_step("p24-splash-delete", "DELETE /Branding/Splashscreen removes the custom image", "DELETE", "/Branding/Splashscreen", shapeDepth=1),
+        p1_step("p24-splash-deleted", "GET /Branding/Splashscreen after deletion", "GET", "/Branding/Splashscreen", token=None, shapeDepth=1),
+    ])
+    return {
+        "id": "p24_themes_branding",
+        "description": "P2-4 official theme media/videos, branding CSS, splashscreen upload/read/delete, and negative flows.",
+        "steps": steps,
+    }
+
+
+def p25_scenario() -> dict[str, Any]:
+    """P2-5 server logs, activity entries, and bitrate test bytes."""
+    steps = p2_auth_steps("p25")
+    viewer = "{{p25_viewer_token}}"
+    steps.extend([
+        p1_step("p25-logs", "GET /System/Logs as admin", "GET", "/System/Logs", shapeDepth=0),
+        p1_step("p25-logs-viewer-denied", "Negative: non-admin System Logs is forbidden", "GET", "/System/Logs", token=viewer, shapeDepth=1),
+        p1_step("p25-log-file-missing", "Negative: missing log file", "GET", "/System/Logs/Log?name=missing.log", shapeDepth=1),
+        p1_step("p25-activity", "GET /System/ActivityLog/Entries with a bounded page", "GET", "/System/ActivityLog/Entries?limit=1", shapeDepth=0),
+        p1_step("p25-activity-viewer-denied", "Negative: non-admin activity entries are forbidden", "GET", "/System/ActivityLog/Entries", token=viewer, shapeDepth=1),
+        p1_step("p25-activity-invalid", "Negative: malformed activity limit", "GET", "/System/ActivityLog/Entries?limit=nope", shapeDepth=2),
+        p1_step("p25-bitrate", "GET /Playback/BitrateTest with an exact small size", "GET", "/Playback/BitrateTest?size=32", token=viewer, shapeDepth=0),
+        p1_step("p25-bitrate-invalid", "Negative: zero bitrate size", "GET", "/Playback/BitrateTest?size=0", token=viewer, shapeDepth=1),
+        p1_step("p25-bitrate-anonymous", "Negative: anonymous bitrate test is unauthorized", "GET", "/Playback/BitrateTest?size=1", token=None, shapeDepth=1),
+    ])
+    return {
+        "id": "p25_diagnostics",
+        "description": "P2-5 official server logs, log-file negative, activity entries, bitrate bytes, ACL and validation negatives.",
         "steps": steps,
     }
 
@@ -2711,6 +2984,12 @@ def tier1_scenarios() -> list[dict[str, Any]]:
         p14_scenario(),
         p16_scenario(),
         p17_scenario(),
+        p22_scenario(),
+        p23_scenario(),
+        p24_scenario(),
+        p25_scenario(),
+        # Keep the disposable library lifecycle last so it cannot affect other P2 reads.
+        p21_scenario(),
     ]
 
 
@@ -2734,7 +3013,7 @@ def capture_fixture(image: str) -> Path:
             steps_out: list[dict[str, Any]] = []
             for step in scenario["steps"]:
                 status, headers, body, _parsed = execute_fixture_request(container.base_url, step, variables)
-                response = normalize_response(status, headers, body)
+                response = normalize_response(status, headers, body, step.get("path", ""))
                 validate_value_checks(step, response["body"])
                 step_out = dict(step)
                 step_out["response"] = response
@@ -3222,7 +3501,7 @@ def tier2_run_scenarios(base_url: str, scenarios: list[dict[str, Any]], tektifin
         for step in scenario["steps"]:
             key = f"{scenario['id']}/{step['id']}"
             status, headers, body, parsed = execute_fixture_request(base_url, step, variables)
-            normalized = normalize_response(status, headers, body)
+            normalized = normalize_response(status, headers, body, step.get("path", ""))
             check_body = parsed if parsed is not None else normalized["body"]
             validate_value_checks(step, check_body)
             results[key] = normalized

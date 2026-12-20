@@ -219,8 +219,16 @@ func TestTier1FixtureProvenanceAndBudget(t *testing.T) {
 		}
 	}
 	// Snapshot the fixture template count so accidental truncation is obvious.
-	if len(fixture.Scenarios) != 10 {
-		t.Fatalf("scenarios = %d, want 10", len(fixture.Scenarios))
+	// Keep the pre-P2 fixture readable while allowing its v13 recapture.
+	wantScenarios, knownVersion := map[string]int{
+		"tier1-scenarios-v12": 10,
+		"tier1-scenarios-v13": 15,
+	}[prov.ScenarioVersion]
+	if !knownVersion {
+		t.Fatalf("unexpected scenario version %q", prov.ScenarioVersion)
+	}
+	if len(fixture.Scenarios) != wantScenarios {
+		t.Fatalf("scenarios = %d, want %d", len(fixture.Scenarios), wantScenarios)
 	}
 }
 
@@ -508,6 +516,13 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 	cfg.DataDir = data
 	cfg.MediaDir = media
 	cfg.Libraries = nil
+	if fixture.Provenance.ScenarioVersion == "tier1-scenarios-v13" {
+		// Mirror the capture server's library config for physical-path capture.
+		cfg.Libraries = []config.LibraryConfig{
+			{Name: "Movies", CollectionType: "movies", Prefix: "Movies"},
+			{Name: "TV", CollectionType: "tvshows", Prefix: "TV"},
+		}
+	}
 	fetcher := metadata.NewFetcher(images, nil)
 	h := NewHandler(cfg, st, local, fetcher, nil, serverID)
 	t.Cleanup(h.Close)
@@ -560,7 +575,7 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 					t.Fatalf("execute: %v", err)
 				}
 				actualContentType := strings.ToLower(tier1MediaType(headers.Get("Content-Type")))
-				_, normalizedValue := tier1NormalizeBody(actualContentType, rawBody, parsed)
+				_, normalizedValue := tier1NormalizeBody(actualContentType, rawBody, parsed, step.Path)
 				checkValue := parsed
 				if checkValue == nil {
 					checkValue = normalizedValue
@@ -597,7 +612,7 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 					}
 					diverged = true
 				}
-				actualBodyKind, actualBody := tier1NormalizeBody(actualContentType, rawBody, parsed)
+				actualBodyKind, actualBody := tier1NormalizeBody(actualContentType, rawBody, parsed, step.Path)
 				if actualBodyKind != step.Response.BodyKind {
 					if !hasRule || !rule.AllowBody {
 						t.Fatalf("body kind = %q (%q), official fixture = %q", actualBodyKind, string(rawBody), step.Response.BodyKind)
@@ -794,13 +809,18 @@ func tier1ExecuteStep(
 		variables[variable] = fmt.Sprint(value)
 	}
 	for variable, itemName := range step.CaptureItems {
-		object, ok := parsed.(map[string]any)
-		if !ok {
-			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: response is not an object", variable)
-		}
-		items, ok := object["Items"].([]any)
-		if !ok {
-			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: Items is not an array", variable)
+		var items []any
+		switch typed := parsed.(type) {
+		case []any:
+			items = typed
+		case map[string]any:
+			var ok bool
+			items, ok = typed["Items"].([]any)
+			if !ok {
+				return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: Items is not an array", variable)
+			}
+		default:
+			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: response is not an object or array", variable)
 		}
 		matches := make([]map[string]any, 0, 1)
 		for _, raw := range items {
@@ -817,8 +837,11 @@ func tier1ExecuteStep(
 			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: found %d items named %q", variable, len(matches), itemName)
 		}
 		id, exists := matches[0]["Id"]
-		if !exists {
-			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: item %q has no Id", variable, itemName)
+		if !exists || id == nil {
+			id, exists = matches[0]["ItemId"]
+		}
+		if !exists || id == nil {
+			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: item %q has no Id or ItemId", variable, itemName)
 		}
 		variables[variable] = fmt.Sprint(id)
 	}
@@ -839,12 +862,24 @@ func tier1ParseJSON(contentType string, raw []byte) (any, bool) {
 	return value, true
 }
 
-func tier1NormalizeBody(contentType string, raw []byte, parsed any) (string, any) {
+func tier1NormalizeBody(contentType string, raw []byte, parsed any, paths ...string) (string, any) {
 	if len(raw) == 0 {
 		return "empty", nil
 	}
 	if parsed != nil {
 		return "json", parsed
+	}
+	path := ""
+	if len(paths) > 0 {
+		path = strings.Split(paths[0], "?")[0]
+	}
+	// BitrateTest responses contain random bytes; retain their binary shape and
+	// exact size without making random content part of the golden fixture.
+	if path == "/Playback/BitrateTest" && contentType == "application/octet-stream" {
+		return "binary", map[string]any{
+			"sha256": "<bitrate-test>",
+			"size":   float64(len(raw)),
+		}
 	}
 	if strings.HasPrefix(contentType, "image/") {
 		sum := sha256.Sum256(raw)
