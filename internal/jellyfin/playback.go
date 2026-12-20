@@ -23,8 +23,8 @@ const maxPlaybackInfoBodyP17Bytes = 16 * 1024
 
 // playbackInfoBodyP17 mirrors the scalar PlaybackInfoDto contract. Fields not
 // used by the direct-play server are still decoded so wrong JSON types are
-// rejected instead of being silently ignored. Body UserId is deliberately not
-// a targeting input.
+// rejected instead of being silently ignored. Body UserId is a targeting
+// fallback only when the query has no userId; the query remains authoritative.
 type playbackInfoBodyP17 struct {
 	AllowAudioStreamCopy                *bool          `json:"AllowAudioStreamCopy"`
 	AllowVideoStreamCopy                *bool          `json:"AllowVideoStreamCopy"`
@@ -69,7 +69,11 @@ func (h *Handler) handlePlaybackInfo(w http.ResponseWriter, r *http.Request, ite
 		writeWireRequestValidationProblem(w)
 		return
 	}
-	u, ok := h.resolveUserDataTargetP17(w, r, "")
+	bodyTargetID := body.UserID
+	if queryAny(r.URL.Query(), "userId", "UserId") != "" {
+		bodyTargetID = ""
+	}
+	u, ok := h.resolveUserDataTargetP17(w, r, bodyTargetID)
 	if !ok {
 		return
 	}

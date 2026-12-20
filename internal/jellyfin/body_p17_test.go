@@ -27,18 +27,24 @@ func TestP17PlaybackInfoBodyValidationAndUserTarget(t *testing.T) {
 		}
 	}
 
-	// Body UserId is ignored for targeting, including an unknown ID.
+	// Without a query target, body UserId is honored and cross-user ACL applies.
 	rec := e.do(http.MethodPost, path, e.viewerTok, []byte(`{"UserId":"`+e.admin.ID+`"}`))
+	assertProductionError(t, rec, http.StatusForbidden)
+	rec = e.do(http.MethodPost, path, e.adminTok, []byte(`{"UserId":"`+e.viewer.ID+`"}`))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("viewer body UserId = %d body=%s, want 200", rec.Code, rec.Body.String())
-	}
-	rec = e.do(http.MethodPost, path, e.adminTok, []byte(`{"UserId":"`+strings.Repeat("a", 32)+`"}`))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("admin unknown body UserId = %d body=%s, want 200", rec.Code, rec.Body.String())
+		t.Fatalf("admin body target = %d body=%s, want 200", rec.Code, rec.Body.String())
 	}
 
 	if err := e.st.UpdateUserPermissions(e.viewer.ID, []string{e.movieLibID}, 0); err != nil {
 		t.Fatalf("restrict viewer: %v", err)
+	}
+	episodePath := "/Items/" + e.epID + "/PlaybackInfo"
+	rec = e.do(http.MethodPost, episodePath, e.adminTok, []byte(`{"UserId":"`+e.viewer.ID+`"}`))
+	assertProductionError(t, rec, http.StatusForbidden)
+	// A query target is authoritative and ignores even an unknown body UserId.
+	rec = e.do(http.MethodPost, episodePath+"?userId="+e.admin.ID, e.adminTok, []byte(`{"UserId":"`+strings.Repeat("a", 32)+`"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("query target with unknown body UserId = %d body=%s, want 200", rec.Code, rec.Body.String())
 	}
 	rec = e.do(http.MethodPost, path+"?userId="+e.viewer.ID, e.adminTok, []byte(`{}`))
 	if rec.Code != http.StatusOK {
