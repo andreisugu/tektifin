@@ -171,6 +171,25 @@ Ready-to-use deployment templates live under [`deploy/`](deploy/):
 - [`deploy/nginx-tektifin.conf`](deploy/nginx-tektifin.conf) — reverse proxy with `/socket` WebSocket upgrade, unbuffered Range streaming, and `/internal/rescan` blocked externally
 - [`scripts/stream-auth.lua`](scripts/stream-auth.lua) — optional `lighttpd` mod_magnet HMAC-SHA256 read-only edge streamer
 
+### Public Internet & Cloudflare Tunnel (`cloudflared`)
+
+For direct public WWW, choose **one** TLS termination path:
+
+- **Native TLS:** set `tls_cert_file` and `tls_key_file` (or `TEKTIFIN_TLS_CERT_FILE` / `TEKTIFIN_TLS_KEY_FILE`) for TLS 1.2+ without Nginx, Caddy, or `cloudflared`.
+- **Caddy:** use [`deploy/Caddyfile.example`](deploy/Caddyfile.example) for automatic Let's Encrypt HTTPS and unbuffered proxying.
+- **Nginx:** use [`deploy/nginx-public.example.conf`](deploy/nginx-public.example.conf) for TLS 1.2/1.3, HTTP/2, redirects, rate limits, and Range streaming.
+- **Cloudflare Tunnel:** use [`deploy/cloudflared-config.example.yml`](deploy/cloudflared-config.example.yml) with a loopback `listen_addr: 127.0.0.1:8096` backend.
+
+The five-point public hardening checklist is:
+
+1. Set `hide_public_users: true`, an HTTPS `public_url`, and restrict `/admin` with `admin_allowed_cidrs` and/or a proxy-level block; always block `/internal/rescan`.
+2. Set `trusted_proxies` to the actual proxy only, and configure `cors_allowed_origins` deliberately (empty retains native-client `*`; explicit origins also check `/socket` Origins).
+3. Retain native security headers, HSTS, login/QuickConnect/password-reset rate limits, `max_concurrent_connections`, and bounded `MaxHeaderBytes`.
+4. Use native TLS, Caddy, Nginx, or `cloudflared` for TLS termination; do not mix an HTTP upstream with a native-TLS listener.
+5. Set `disable_quick_connect: true` when unused. Behind `cloudflared` without a public HTTPS media edge, use `default_stream_mode: proxy`; a `redirect`/`stream_base_url` edge must itself be publicly reachable over HTTPS.
+
+See [`SECURITY.md`](SECURITY.md) for the full operator checklist and [`deploy/config.example.yml`](deploy/config.example.yml) for all keys.
+
 ---
 
 ## Configuration Reference
@@ -180,21 +199,26 @@ Ready-to-use deployment templates live under [`deploy/`](deploy/):
 | Key | Default | Description |
 |---|---|---|
 | `server_name` | `Tektifin` | Display name advertised to Jellyfin clients |
-| `listen_addr` | `127.0.0.1:8096` | HTTP listen address |
-| `public_url` | `http://127.0.0.1:8096` | Public base URL advertised in `/System/Info/Public` |
+| `listen_addr` | `127.0.0.1:8096` | HTTP listen address; keep loopback behind a proxy or tunnel |
+| `public_url` | `http://127.0.0.1:8096` | Public base URL advertised in `/System/Info/Public`; use `https://media.example.com` for public deployment |
 | `data_dir` | `/var/lib/tektifin` | Directory for `tektifin.db` (SQLite WAL) and `images/` cache |
 | `media_dir` | `""` | **Local filesystem root.** When set, switches storage from WebDAV to zero-copy local FS |
 | `secrets_path` | `/etc/tektifin/secrets.yml` | Path to `0600` YAML file for credentials & optional API keys |
 | `stream_secret_path` | `/etc/tektifin/stream.secret` | Path to raw HMAC-SHA256 secret (>=16 chars) for edge `302` signing |
-| `stream_base_url` | `""` | External base URL for HMAC-signed `302` media redirects |
+| `stream_base_url` | `""` | External base URL for HMAC-signed `302` media redirects; must be public HTTPS when used for redirects |
 | `lan_stream_base_url` | `""` | Optional LAN base URL used when client IP matches `lan_cidrs` |
 | `stream_ttl_seconds` | `21600` | Signed redirect URL lifetime in seconds (6 hours) |
-| `default_stream_mode` | `auto` | `auto`, `redirect`, or `proxy` |
+| `default_stream_mode` | `auto` | `auto`, `redirect`, or `proxy`; `proxy` gives HTTP 206 Range streaming behind `cloudflared` when no public HTTPS media edge exists |
 | `scan_interval_minutes` | `30` | Periodic incremental scan interval (`0` disables periodic scans) |
-| `hide_public_users` | `false` | Return `[]` on `/Users/Public` so usernames aren't shown on login screens |
-| `trusted_proxies` | `["127.0.0.1/32", "::1/128"]` | Reverse-proxy CIDRs allowed to supply `X-Real-IP` / `X-Forwarded-For` |
+| `hide_public_users` | `false` | Return `[]` on `/Users/Public` so usernames aren't shown on login screens; set `true` for public WWW |
+| `trusted_proxies` | `["127.0.0.1/32", "::1/128"]` | Proxy CIDRs allowed to supply `CF-Connecting-IP`, `X-Real-IP`, right-to-left untrusted `X-Forwarded-For`, and `X-Forwarded-Proto` |
 | `lan_cidrs` | `["192.168.0.0/16"]` | Client subnets treated as home LAN for `lan_stream_base_url` |
-| `cors_allowed_origins` | `[]` (`*`) | Optional browser CORS origin allowlist; empty keeps `*` for native clients |
+| `cors_allowed_origins` | `[]` (`*`) | Optional browser CORS origin allowlist; empty keeps `*` for native clients and explicit origins also restrict `/socket` WebSocket `Origin` against CSWSH |
+| `admin_allowed_cidrs` | `[]` | Optional CIDRs/IPs allowed to access `/admin` and `/admin/api/*`; empty keeps `/admin` open to authenticated admins from any IP |
+| `disable_quick_connect` | `false` | Set `true` to disable `/QuickConnect/*` entirely on public servers when TV sign-in codes are unused |
+| `tls_cert_file` / `tls_key_file` | `""` | Optional native TLS 1.2+ certificate and private key; env overrides `TEKTIFIN_TLS_CERT_FILE` / `TEKTIFIN_TLS_KEY_FILE` |
+| `hsts_max_age_seconds` | `31536000` | Emits `Strict-Transport-Security: max-age=31536000` on HTTPS or trusted-proxy `X-Forwarded-Proto: https`; `0` disables |
+| `max_concurrent_connections` | `512` | Bounded stdlib connection cap for low-RAM hosts; `-1` disables |
 | `libraries` | Movies/Shows/Anime | List of `{name, collection_type: movies\|tvshows, prefix, is_anime}` |
 
 ### `secrets.yml` & Environment Overrides

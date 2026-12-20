@@ -1,0 +1,33 @@
+# Caddy automatic Let's Encrypt HTTPS for direct public WWW hosting.
+# Replace media.example.com and the documentation CIDR before deployment.
+# Use HTTP to Tektifin on loopback; do not also enable native tls_cert_file.
+
+media.example.com {
+	handle /internal/rescan {
+		respond 404
+	}
+
+	# Optional LAN/Tailscale-only Control Panel. Replace the documentation CIDR
+	# with your actual allowed networks, or rely on admin_allowed_cidrs instead.
+	# @admin path /admin*
+	# @adminAllowed remote_ip 192.0.2.0/24
+	# handle @admin {
+	# 	handle @adminAllowed {
+	# 		reverse_proxy http://127.0.0.1:8096
+	# 	}
+	# 	handle {
+	# 		respond 404
+	# 	}
+	# }
+
+	# Caddy supplies automatic HTTPS and WebSocket upgrade support. flush_interval
+	# -1 disables response buffering for Range requests and /socket streaming.
+	# Caddy maintains X-Forwarded-For; trust only the loopback proxy in Tektifin.
+	handle {
+		reverse_proxy http://127.0.0.1:8096 {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}

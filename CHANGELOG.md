@@ -4,6 +4,12 @@ All notable changes to Tektifin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Public WWW and Cloudflare Tunnel hardening templates for `cloudflared`, Caddy, and Nginx, including native TLS, admin restrictions, internal-route blocking, rate limits, and unbuffered streaming/WebSocket proxy settings.
+- Documented `admin_allowed_cidrs`, `disable_quick_connect`, `tls_cert_file` / `tls_key_file`, `hsts_max_age_seconds`, and `max_concurrent_connections`, with proxy-header, CORS, and public media-edge guidance.
+
 ## [1.7.2] - 2026-12-14
 
 ### Changed

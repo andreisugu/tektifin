@@ -1,6 +1,7 @@
 server_name: Tektifin
+# Keep loopback for Caddy, Nginx, cloudflared, or a TLS-terminating proxy.
 listen_addr: 127.0.0.1:8096
-public_url: http://192.0.2.10:8096
+public_url: https://media.example.com
 data_dir: /var/lib/tektifin
 
 # Storage Option A (Local filesystem): set media_dir to serve files directly via zero-copy sendfile.
@@ -8,23 +9,53 @@ data_dir: /var/lib/tektifin
 # media_dir: /srv/media
 
 # Storage Option B (WebDAV + optional HMAC signed 302 edge): leave media_dir empty and configure secrets.yml.
+# Use documentation placeholders here; replace them with your own public HTTPS edge.
 secrets_path: /etc/tektifin/secrets.yml
 stream_secret_path: /etc/tektifin/stream.secret
-stream_base_url: http://198.51.100.10:8080
-lan_stream_base_url: http://192.168.1.1:8080
+stream_base_url: https://198.51.100.10:8080
+lan_stream_base_url: http://192.0.2.20:8080
 stream_ttl_seconds: 21600
+# auto | redirect | proxy. Behind cloudflared with local media_dir or a private
+# LAN WebDAV server, proxy provides clean HTTP 206 Range streaming. Use redirect
+# only when stream_base_url is itself publicly reachable over HTTPS.
 default_stream_mode: auto
 
 scan_interval_minutes: 30
-hide_public_users: false
+# Strongly recommended for public Internet login screens.
+hide_public_users: true
 
-# Optional network & browser security settings (defaults shown):
-# trusted_proxies:
-#   - 127.0.0.1/32
-#   - "::1/128"
+# Optional network & browser security settings (defaults shown where applicable):
+trusted_proxies: ["127.0.0.1/32", "::1/128"]
+# Trust only the actual proxy. Tektifin honors CF-Connecting-IP, X-Real-IP,
+# right-to-left untrusted X-Forwarded-For entries, and X-Forwarded-Proto.
 # lan_cidrs:
-#   - 192.168.0.0/16
-# cors_allowed_origins: [] # Empty keeps "*" for native Jellyfin mobile/TV clients
+#   - 192.168.0.0/16 # implementation default when unset; replace for your LAN
+# Empty keeps "*" for native Jellyfin mobile/TV clients. Explicit origins also
+# restrict the /socket WebSocket Origin check against CSWSH.
+cors_allowed_origins: []
+# cors_allowed_origins: ["https://media.example.com"]
+
+# Public-WWW hardening. Empty admin_allowed_cidrs keeps /admin open to
+# authenticated admins from any IP; this example allows loopback plus a
+# documentation LAN placeholder—replace it with your actual LAN/Tailscale CIDRs.
+admin_allowed_cidrs: ["127.0.0.1/32", "::1/128", "192.0.2.0/24"]
+# Set true to disable /QuickConnect/* entirely when TV sign-in codes are unused.
+disable_quick_connect: false
+
+# Optional native HTTPS for direct public WWW without Nginx/Caddy/cloudflared.
+# TLS 1.2+; environment overrides are TEKTIFIN_TLS_CERT_FILE/TEKTIFIN_TLS_KEY_FILE.
+# Leave both empty when a reverse proxy terminates TLS.
+tls_cert_file: ""
+tls_key_file: ""
+# tls_cert_file: /etc/tektifin/tls/media.example.com/fullchain.pem
+# tls_key_file: /etc/tektifin/tls/media.example.com/privkey.pem
+
+# Emit Strict-Transport-Security on HTTPS or trusted-proxy X-Forwarded-Proto: https.
+# Set 0 to disable.
+hsts_max_age_seconds: 31536000
+# Bound stdlib connections to protect low-RAM VPS hosts from connection floods;
+# -1 disables the cap.
+max_concurrent_connections: 512
 
 libraries:
   - name: Anime

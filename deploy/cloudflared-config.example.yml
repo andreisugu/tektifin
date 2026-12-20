@@ -1,0 +1,53 @@
+# Cloudflare Tunnel ingress for Tektifin.
+# Replace the tunnel UUID, hostname, and documentation CIDR before deployment.
+# Keep Tektifin on loopback; cloudflared terminates the public HTTPS connection.
+
+tunnel: <TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<TUNNEL_UUID>.json
+
+ingress:
+  # Never expose the loopback rescan webhook through the tunnel.
+  - hostname: media.example.com
+    path: /internal/rescan
+    service: http_status:404
+
+  # Optional defense in depth: keep the Control Panel LAN/Tailscale-only while
+  # streaming remains public. This blocks both /admin and /admin/* externally.
+  # Uncomment the rule and the matching admin_allowed_cidrs setting in config.yml.
+  # - hostname: media.example.com
+  #   path: /admin*
+  #   service: http_status:404
+
+  # All other requests for this hostname go to the local Tektifin HTTP server.
+  # Unbuffered origin settings preserve Range (206) streaming and /socket WS.
+  - hostname: media.example.com
+    service: http://127.0.0.1:8096
+    originRequest:
+      connectTimeout: 10s
+      keepAliveTimeout: 90s
+      keepAliveConnections: 64
+      noTLSVerify: false
+
+  # Do not accidentally route other hostnames to this tunnel.
+  - service: http_status:404
+
+# Cloudflare Dashboard checklist:
+#   - Add a Cache Rule with Cache Level: Bypass Cache for /Videos/*, /Audio/*,
+#     and /Items/*/Download. This avoids large-response/cache problems and keeps
+#     authenticated HTTP 206 Range streaming smooth.
+#   - Enable WebSockets for /socket (including any Jellyfin/Emby socket alias).
+#   - Review Cloudflare Free plan TOS/usage guidance before heavy proxied video.
+#     For a large library, prefer an external direct media edge through
+#     stream_base_url; use default_stream_mode: redirect only when that edge is
+#     itself publicly reachable over HTTPS.
+#
+# Pair this file with Tektifin config.yml (documentation values shown):
+#   listen_addr: 127.0.0.1:8096
+#   public_url: https://media.example.com
+#   trusted_proxies: ["127.0.0.1/32", "::1/128"]
+#   hide_public_users: true
+#   admin_allowed_cidrs: ["127.0.0.1/32", "::1/128", "192.0.2.0/24"]
+#   # Replace the documentation CIDR with your LAN/Tailscale networks, or leave
+#   # admin_allowed_cidrs empty only when authenticated admins may use any IP.
+#   default_stream_mode: proxy  # use proxy when no public HTTPS media edge exists
+#   # disable_quick_connect: true  # optional when TV sign-in codes are unused
