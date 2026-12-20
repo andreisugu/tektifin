@@ -79,16 +79,25 @@ type UserPolicyExtras struct {
 	EnableAllDevices                 bool     `json:"EnableAllDevices"`
 	EnabledChannels                  []string `json:"EnabledChannels"`
 	EnableAllChannels                bool     `json:"EnableAllChannels"`
-	InvalidLoginAttemptCount         int      `json:"InvalidLoginAttemptCount"`
-	LoginAttemptsBeforeLockout       int      `json:"LoginAttemptsBeforeLockout"`
-	MaxActiveSessions                int      `json:"MaxActiveSessions"`
-	EnablePublicSharing              bool     `json:"EnablePublicSharing"`
-	BlockedMediaFolders              []string `json:"BlockedMediaFolders"`
-	BlockedChannels                  []string `json:"BlockedChannels"`
-	RemoteClientBitrateLimit         int      `json:"RemoteClientBitrateLimit"`
-	AuthenticationProviderId         string   `json:"AuthenticationProviderId"`
-	PasswordResetProviderId          string   `json:"PasswordResetProviderId"`
-	SyncPlayAccess                   string   `json:"SyncPlayAccess"`
+	// EnableAllFolders is the explicit folder-access mode recorded from the
+	// Jellyfin policy route. nil means the state was never recorded (legacy):
+	// hydration then falls back to the historical enabled_libraries_json
+	// semantics where an empty list means "all libraries". true means every
+	// library is granted; false means enabled_libraries_json is the
+	// authoritative allowlist, and an explicit empty list is deny-all
+	// (official probe5 rec12: EnableAllFolders=false with EnabledFolders=[]).
+	// It is a *bool so "absent" stays distinguishable from an explicit false.
+	EnableAllFolders           *bool    `json:"EnableAllFolders,omitempty"`
+	InvalidLoginAttemptCount   int      `json:"InvalidLoginAttemptCount"`
+	LoginAttemptsBeforeLockout int      `json:"LoginAttemptsBeforeLockout"`
+	MaxActiveSessions          int      `json:"MaxActiveSessions"`
+	EnablePublicSharing        bool     `json:"EnablePublicSharing"`
+	BlockedMediaFolders        []string `json:"BlockedMediaFolders"`
+	BlockedChannels            []string `json:"BlockedChannels"`
+	RemoteClientBitrateLimit   int      `json:"RemoteClientBitrateLimit"`
+	AuthenticationProviderId   string   `json:"AuthenticationProviderId"`
+	PasswordResetProviderId    string   `json:"PasswordResetProviderId"`
+	SyncPlayAccess             string   `json:"SyncPlayAccess"`
 }
 
 // DefaultUserPolicyExtras returns the Jellyfin 10.10.7 default permissions and

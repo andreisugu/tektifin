@@ -650,9 +650,38 @@ func (s *Store) SetDisplayPrefs(userID, client, prefsID, dataJSON string) error 
 	return err
 }
 
-// CanAccessLibrary returns true when user has access to libraryID.
+// DenyAllLibrariesID is a placeholder library-filter entry that matches no real
+// library (real library IDs normalize to 32 lowercase hex chars). It is returned
+// as the sole entry of EffectiveLibraryIDs for an explicit deny-all policy so
+// that existing len(filter) > 0 SQL filters restrict to zero rows instead of
+// treating an empty list as "all libraries". It is never persisted to
+// enabled_libraries_json and never serialized into a DTO.
+const DenyAllLibrariesID = "__deny_all_libraries__"
+
+// CanAccessLibrary returns true when user has access to libraryID. It honors the
+// explicit folder-access tri-state recorded in Policy.EnableAllFolders:
+//   - true: every library is granted.
+//   - false: EnabledLibraries is the authoritative allowlist; an explicit empty
+//     list is deny-all (no library is granted).
+//   - nil (legacy, never recorded): the historical behavior is kept, where an
+//     empty EnabledLibraries means all libraries.
 func (u *User) CanAccessLibrary(libraryID string) bool {
-	if u == nil || len(u.EnabledLibraries) == 0 {
+	if u == nil {
+		return true
+	}
+	if u.Policy.EnableAllFolders != nil {
+		if *u.Policy.EnableAllFolders {
+			return true
+		}
+		want := NormalizeID(libraryID)
+		for _, id := range u.EnabledLibraries {
+			if NormalizeID(id) == want {
+				return true
+			}
+		}
+		return false
+	}
+	if len(u.EnabledLibraries) == 0 {
 		return true
 	}
 	want := NormalizeID(libraryID)
@@ -662,6 +691,28 @@ func (u *User) CanAccessLibrary(libraryID string) bool {
 		}
 	}
 	return false
+}
+
+// EffectiveLibraryIDs returns the library filter to apply to item and facet
+// queries, preserving the same tri-state as CanAccessLibrary. Callers that pass
+// a user's library list into a store query (which treats an empty list as "no
+// restriction") must use this instead of the raw EnabledLibraries field so an
+// explicit deny-all policy yields zero rows. Legacy users (EnableAllFolders never
+// recorded) keep the historical empty-means-all behavior.
+func (u *User) EffectiveLibraryIDs() []string {
+	if u == nil {
+		return nil
+	}
+	if u.Policy.EnableAllFolders != nil {
+		if *u.Policy.EnableAllFolders {
+			return nil
+		}
+		if len(u.EnabledLibraries) == 0 {
+			return []string{DenyAllLibrariesID}
+		}
+		return u.EnabledLibraries
+	}
+	return u.EnabledLibraries
 }
 
 // RatingLevel maps common MPAA / TV parental ratings to Jellyfin's numeric scale (0=unrated, 1=G/TV-G, 5=PG/TV-PG, 7=PG-13/TV-14, 9=R/TV-MA, 10=NC-17).

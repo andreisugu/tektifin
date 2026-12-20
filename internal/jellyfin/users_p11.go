@@ -434,11 +434,21 @@ func applyUserPolicyPatch(target *store.User, p *userPolicyPatch) store.UserPoli
 	if p.AccessSchedules != nil {
 		vals.AccessSchedules = append([]store.AccessSchedule{}, (*p.AccessSchedules)...)
 	}
-	if p.EnableAllFolders != nil && *p.EnableAllFolders {
-		vals.EnabledLibraries = []string{}
-	}
-	if p.EnabledFolders != nil {
-		vals.EnabledLibraries = append([]string{}, (*p.EnabledFolders)...)
+	// Folder access tri-state (official probe5 rec11/rec12): EnableAllFolders=true
+	// grants every library and ignores EnabledFolders; false makes EnabledFolders
+	// the authoritative allowlist, and an explicit empty EnabledFolders is
+	// deny-all. The mode is recorded in Extras.EnableAllFolders (*bool) so an
+	// explicit deny-all stays distinguishable from a legacy user whose state was
+	// never recorded (nil), which keeps the historical empty-means-all behavior.
+	if p.EnableAllFolders != nil || p.EnabledFolders != nil {
+		all := p.EnableAllFolders != nil && *p.EnableAllFolders
+		mode := all
+		vals.Extras.EnableAllFolders = &mode
+		if all {
+			vals.EnabledLibraries = []string{}
+		} else if p.EnabledFolders != nil {
+			vals.EnabledLibraries = append([]string{}, (*p.EnabledFolders)...)
+		}
 	}
 	extras := &vals.Extras
 	if p.EnableCollectionManagement != nil {

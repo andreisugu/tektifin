@@ -482,6 +482,14 @@ func toUserDto(u *store.User, serverID string, hasCollections bool) UserDto {
 	orderedViews := nonNilStringSlice(u.OrderedViews)
 	excludes := nonNilStringSlice(u.MyMediaExcludes)
 	enFolders := nonNilStringSlice(u.EnabledLibraries)
+	// Folder-access tri-state: an explicit EnableAllFolders recording is emitted
+	// as-is so deny-all (false with an empty EnabledFolders) round-trips truthfully;
+	// a legacy user (never recorded) keeps the historical derivation where an empty
+	// list reads as "all folders".
+	enableAllFolders := len(enFolders) == 0
+	if u.Policy.EnableAllFolders != nil {
+		enableAllFolders = *u.Policy.EnableAllFolders
+	}
 	cfg := u.Config
 	grouped := nonNilStringSlice(cfg.GroupedFolders)
 	latestExcludes := nonNilStringSlice(cfg.LatestItemsExcludes)
@@ -560,7 +568,7 @@ func toUserDto(u *store.User, serverID string, hasCollections bool) UserDto {
 			EnabledChannels:                  nonNilStringSlice(pol.EnabledChannels),
 			EnableAllChannels:                pol.EnableAllChannels,
 			EnabledFolders:                   enFolders,
-			EnableAllFolders:                 len(enFolders) == 0,
+			EnableAllFolders:                 enableAllFolders,
 			InvalidLoginAttemptCount:         pol.InvalidLoginAttemptCount,
 			LoginAttemptsBeforeLockout:       pol.LoginAttemptsBeforeLockout,
 			MaxActiveSessions:                pol.MaxActiveSessions,
