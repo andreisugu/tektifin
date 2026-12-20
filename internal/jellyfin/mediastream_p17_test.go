@@ -11,9 +11,12 @@ import (
 // p17StreamMatrixCase is one captured official stream replayed through
 // buildSingleMediaSource. wantKeys lists the exact expected emitted values for
 // the fields owned by stampMediaStreamDefaultsP17; wantAbsent lists in-scope
-// keys that must stay omitted.
+// keys that must stay omitted. container is the item container for the
+// container-aware IsAVC rule; empty defaults to "mkv" (the
+// buildSingleMediaSource default and the container of the P1-P3 captures).
 type p17StreamMatrixCase struct {
 	name       string
+	container  string
 	stream     store.MediaStream
 	wantKeys   map[string]any
 	wantAbsent []string
@@ -38,8 +41,9 @@ var p17LocalizedKeys = []string{
 }
 
 // p17VideoStreamCase builds the expectation shared by every captured video
-// stream: IsAVC by codec, AudioSpatialFormat="None", IsHearingImpaired=false,
-// no Localized* keys, store-derived VideoRange untouched, no external stream.
+// stream: IsAVC by codec and container, AudioSpatialFormat="None",
+// IsHearingImpaired=false, no Localized* keys, store-derived VideoRange
+// untouched, no external stream.
 func p17VideoStreamCase(name, codec string, isAVC bool, index int) p17StreamMatrixCase {
 	return p17StreamMatrixCase{
 		name: name,
@@ -158,7 +162,7 @@ func TestP17MediaStreamOfficialDefaultsMatrix(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := p17MarshalSingleStream(t, tc.stream)
+			got := tc.marshal(t)
 			for k, want := range tc.wantKeys {
 				v, ok := got[k]
 				if !ok {
@@ -181,14 +185,15 @@ func TestP17MediaStreamOfficialDefaultsMatrix(t *testing.T) {
 // TestP17MediaStreamDefaultsNegativeCases pins the gating rules: unobserved
 // codecs keep AudioSpatialFormat omitted and IsAVC=false, image subtitle
 // codecs keep SupportsExternalStream=false, video streams emit no Localized*
-// keys and keep their store-derived (or omitted) VideoRange, and embedded text
-// subtitles still get SupportsExternalStream=true with IsHearingImpaired
-// omitted.
+// keys and keep their store-derived VideoRange (or the P7 SDR default when
+// the store has none), and embedded text subtitles still get
+// SupportsExternalStream=true with IsHearingImpaired omitted.
 func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 	cases := []p17StreamMatrixCase{
 		// Unknown video codec: IsAVC false (still emitted), AudioSpatialFormat
-		// omitted, and VideoRange stays omitted because the store has no value
-		// (official video-when-unset behavior is unproven).
+		// omitted, and — per the P7 verdict — a video stream whose store has
+		// no VideoRange emits the official color-unknown default SDR/SDR
+		// (previously omitted as PROBE-NEEDED).
 		{
 			name: "unknown codec vp9 video",
 			stream: store.MediaStream{
@@ -197,15 +202,18 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 			wantKeys: map[string]any{
 				"IsAVC":                  false,
 				"IsHearingImpaired":      false,
+				"VideoRange":             "SDR",
+				"VideoRangeType":         "SDR",
 				"SupportsExternalStream": false,
 			},
 			wantAbsent: append([]string{
-				"AudioSpatialFormat", "VideoRange", "VideoRangeType",
+				"AudioSpatialFormat",
 			}, p17LocalizedKeys...),
 		},
-		// Video stream with store-known HDR range: emitted untouched.
+		// Video stream with store-known HDR range: emitted untouched (P7
+		// tagged capture keeps the store value; only the unset case defaults).
 		{
-			name: "h264 video store HDR range untouched",
+			name: "tagged video store HDR range kept (P7)",
 			stream: store.MediaStream{
 				StreamIndex: 0, StreamType: "Video", Codec: "h264",
 				VideoRange: "HDR", VideoRangeType: "HDR10", Width: 3840, Height: 2160,
@@ -221,11 +229,13 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 			wantAbsent: p17LocalizedKeys,
 		},
 		// Unknown audio codec: AudioSpatialFormat omitted (PROBE-NEEDED), but
-		// the type-constant fields still apply.
+		// the type-constant fields still apply. ac3 stays unproven — the
+		// P4-P9 capture proved eac3 (a different codec) emits "None", and
+		// truehd joined the proven set there too.
 		{
-			name: "unknown codec truehd audio",
+			name: "unknown codec ac3 audio",
 			stream: store.MediaStream{
-				StreamIndex: 1, StreamType: "Audio", Codec: "truehd", Channels: 8, ChannelLayout: "7.1",
+				StreamIndex: 1, StreamType: "Audio", Codec: "ac3", Channels: 6, ChannelLayout: "5.1",
 			},
 			wantKeys: map[string]any{
 				"IsAVC":                  false,
@@ -341,7 +351,214 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := p17MarshalSingleStream(t, tc.stream)
+			got := tc.marshal(t)
+			for k, want := range tc.wantKeys {
+				v, ok := got[k]
+				if !ok {
+					t.Errorf("key %s missing, want %v; emitted: %v", k, want, got)
+					continue
+				}
+				if !reflect.DeepEqual(v, want) {
+					t.Errorf("key %s = %v, want %v", k, v, want)
+				}
+			}
+			for _, k := range tc.wantAbsent {
+				if v, ok := got[k]; ok {
+					t.Errorf("key %s must be omitted, got %v", k, v)
+				}
+			}
+		})
+	}
+}
+
+// TestP17MediaStreamP4P9ProbeCorrections replays the P4-P9 official probe
+// captures that corrected the integrated P1-P3 rules: TS-container h264
+// (IsAVC false, Annex-B) vs the proven-AVCC containers, unproven containers
+// (m4v) staying false, the webvtt codec key, the extended
+// AudioSpatialFormat="None" gate (eac3/dts/flac/opus/truehd), and the P7
+// video-when-unset SDR default. Expected values derive from the P4-P9 capture
+// matrices (/tmp/p17-media-p4-p9-evidence); paths are synthetic.
+func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
+	cases := []p17StreamMatrixCase{
+		// P-residual verdict: TS-container h264 emits IsAVC=false with
+		// NalLengthSize="0" (Annex-B packaging), unlike MP4/MKV AVCC
+		// (IsAVC=true, NalLengthSize="4"). NalLengthSize itself stays
+		// unimplemented — it is not a MediaStreamDto field (persistence
+		// owner), so its absence is structural.
+		{
+			name:      "codecs2/Probe TS H264 video h264 in ts container",
+			container: "ts",
+			stream: store.MediaStream{
+				StreamIndex: 0, StreamType: "Video", Codec: "h264",
+				VideoRange: "SDR", VideoRangeType: "SDR", Width: 64, Height: 64,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                  false,
+				"AudioSpatialFormat":     "None",
+				"IsHearingImpaired":      false,
+				"VideoRange":             "SDR",
+				"VideoRangeType":         "SDR",
+				"SupportsExternalStream": false,
+			},
+			wantAbsent: p17LocalizedKeys,
+		},
+		// m4v is UNPROVEN either way (PROBE-NEEDED, see p17AVCCContainers):
+		// IsAVC stays false rather than fabricated true, even though the
+		// local MP4 prober also handles .m4v files.
+		{
+			name:      "m4v h264 video IsAVC false (PROBE-NEEDED container)",
+			container: "m4v",
+			stream: store.MediaStream{
+				StreamIndex: 0, StreamType: "Video", Codec: "h264",
+				VideoRange: "SDR", VideoRangeType: "SDR", Width: 64, Height: 64,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                  false,
+				"AudioSpatialFormat":     "None",
+				"IsHearingImpaired":      false,
+				"VideoRange":             "SDR",
+				"VideoRangeType":         "SDR",
+				"SupportsExternalStream": false,
+			},
+			wantAbsent: p17LocalizedKeys,
+		},
+		// Proven-AVCC controls: MP4 keeps IsAVC=true for h264, and the
+		// container match is case-insensitive.
+		{
+			name:      "mp4 h264 video IsAVC true (AVCC control)",
+			container: "mp4",
+			stream: store.MediaStream{
+				StreamIndex: 0, StreamType: "Video", Codec: "h264",
+				VideoRange: "SDR", VideoRangeType: "SDR", Width: 64, Height: 64,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                  true,
+				"AudioSpatialFormat":     "None",
+				"IsHearingImpaired":      false,
+				"VideoRange":             "SDR",
+				"VideoRangeType":         "SDR",
+				"SupportsExternalStream": false,
+			},
+			wantAbsent: p17LocalizedKeys,
+		},
+		{
+			name:      "case-insensitive container MP4 h264 IsAVC true",
+			container: "MP4",
+			stream: store.MediaStream{
+				StreamIndex: 0, StreamType: "Video", Codec: "h264",
+				VideoRange: "SDR", VideoRangeType: "SDR", Width: 64, Height: 64,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                  true,
+				"AudioSpatialFormat":     "None",
+				"IsHearingImpaired":      false,
+				"VideoRange":             "SDR",
+				"VideoRangeType":         "SDR",
+				"SupportsExternalStream": false,
+			},
+			wantAbsent: p17LocalizedKeys,
+		},
+		// P4-P9 verdict: embedded WebVTT-in-MKV emits Codec="webvtt" (the
+		// ffprobe name, NOT "vtt") with IsTextSubtitleStream=true and
+		// SupportsExternalStream=true. AudioSpatialFormat stays omitted: the
+		// capture shows "None" on webvtt/ass too, but extending the spatial
+		// gate to those subtitle codecs is deliberately out of scope for
+		// this correction (p17ObservedNoneSpatialCodecs holds the proven
+		// set); ColorRange/ColorSpace/ColorTransfer/ColorPrimaries are not
+		// MediaStreamDto fields (persistence owner).
+		{
+			name: "codecs2/Probe Subs ASS VTT embedded webvtt subtitle",
+			stream: store.MediaStream{
+				StreamIndex: 3, StreamType: "Subtitle", Codec: "webvtt",
+				Language: "spa", IsForced: true,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                    false,
+				"IsTextSubtitleStream":     true,
+				"VideoRange":               "Unknown",
+				"VideoRangeType":           "Unknown",
+				"SupportsExternalStream":   true,
+				"LocalizedDefault":         "Default",
+				"LocalizedExternal":        "External",
+				"LocalizedForced":          "Forced",
+				"LocalizedHearingImpaired": "Hearing Impaired",
+				"LocalizedUndefined":       "Undefined",
+			},
+			wantAbsent: []string{"AudioSpatialFormat", "IsHearingImpaired"},
+		},
+		// Embedded ass is already covered by the existing keys ("ass" is in
+		// both p17TextSubtitleCodecs and the dto.go IsTextSubtitleStream
+		// rule); this case verifies both proven fields stay true.
+		{
+			name: "codecs2/Probe Subs ASS VTT embedded ass subtitle",
+			stream: store.MediaStream{
+				StreamIndex: 2, StreamType: "Subtitle", Codec: "ass",
+				Language: "eng", IsDefault: true,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                    false,
+				"IsTextSubtitleStream":     true,
+				"VideoRange":               "Unknown",
+				"VideoRangeType":           "Unknown",
+				"SupportsExternalStream":   true,
+				"LocalizedDefault":         "Default",
+				"LocalizedExternal":        "External",
+				"LocalizedForced":          "Forced",
+				"LocalizedHearingImpaired": "Hearing Impaired",
+				"LocalizedUndefined":       "Undefined",
+			},
+			wantAbsent: []string{"AudioSpatialFormat", "IsHearingImpaired"},
+		},
+		// P7 verdict: an untagged video (store has no VideoRange) emits
+		// VideoRange/VideoRangeType="SDR"/"SDR" — the official default when
+		// color is unknown — NOT "Unknown" and NOT omission. This resolves
+		// the previous PROBE-NEEDED deferral. The tagged counterpart (store
+		// value kept) is pinned in TestP17MediaStreamDefaultsNegativeCases.
+		{
+			name:      "video_meta/Probe Untagged MP4 video h264 store range empty defaults SDR",
+			container: "mp4",
+			stream: store.MediaStream{
+				StreamIndex: 0, StreamType: "Video", Codec: "h264", Width: 64, Height: 64,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                  true,
+				"AudioSpatialFormat":     "None",
+				"IsHearingImpaired":      false,
+				"VideoRange":             "SDR",
+				"VideoRangeType":         "SDR",
+				"SupportsExternalStream": false,
+			},
+			wantAbsent: p17LocalizedKeys,
+		},
+	}
+	// P4-P9 residual-codec verdict: all five audio codecs emit
+	// AudioSpatialFormat="None" (plain stereo TrueHD carries no Atmos
+	// metadata). Atmos/DTS:X spatial variants remain unproven.
+	for _, codec := range []string{"eac3", "dts", "flac", "opus", "truehd"} {
+		cases = append(cases, p17StreamMatrixCase{
+			name: "codecs2/Probe Audio Codecs audio " + codec + " spatial None",
+			stream: store.MediaStream{
+				StreamIndex: 1, StreamType: "Audio", Codec: codec,
+				Channels: 2, ChannelLayout: "stereo", SampleRate: 48000,
+			},
+			wantKeys: map[string]any{
+				"IsAVC":                  false,
+				"AudioSpatialFormat":     "None",
+				"IsHearingImpaired":      false,
+				"VideoRange":             "Unknown",
+				"VideoRangeType":         "Unknown",
+				"SupportsExternalStream": false,
+				"LocalizedDefault":       "Default",
+				"LocalizedExternal":      "External",
+			},
+			wantAbsent: []string{
+				"LocalizedForced", "LocalizedHearingImpaired", "LocalizedUndefined",
+			},
+		})
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.marshal(t)
 			for k, want := range tc.wantKeys {
 				v, ok := got[k]
 				if !ok {
@@ -396,13 +613,27 @@ func TestP17MediaStreamContractKinds(t *testing.T) {
 	}
 }
 
-// p17MarshalSingleStream maps one store stream through buildSingleMediaSource
-// and returns the emitted JSON object of the resulting MediaStreamDto.
-func p17MarshalSingleStream(t *testing.T, s store.MediaStream) map[string]any {
+// marshal runs the case through buildSingleMediaSource; an empty container
+// defaults to "mkv" (the buildSingleMediaSource default and the container of
+// every P1-P3 matrix capture).
+func (tc p17StreamMatrixCase) marshal(t *testing.T) map[string]any {
+	t.Helper()
+	container := tc.container
+	if container == "" {
+		container = "mkv"
+	}
+	return p17MarshalSingleStreamInContainer(t, tc.stream, container)
+}
+
+// p17MarshalSingleStreamInContainer maps one store stream through
+// buildSingleMediaSource with an explicit item container (the IsAVC rule is
+// container-aware) and returns the emitted JSON object of the resulting
+// MediaStreamDto.
+func p17MarshalSingleStreamInContainer(t *testing.T, s store.MediaStream, container string) map[string]any {
 	t.Helper()
 	msi := buildSingleMediaSource(
-		"item1", "item1", "Fixture", "Movies/Fixture (2024)/Fixture (2024).mkv",
-		"mkv", 8_000_000, 1700000000, 10_000_000,
+		"item1", "item1", "Fixture", "Movies/Fixture (2024)/Fixture (2024)."+container,
+		container, 8_000_000, 1700000000, 10_000_000,
 		[]store.MediaStream{s}, nil, nil,
 	)
 	if len(msi.MediaStreams) != 1 {

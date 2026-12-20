@@ -1040,7 +1040,10 @@ func buildSingleMediaSource(itemID, sourceID, fallbackName, relPath, container s
 			sd.SampleRate = &sr
 		}
 		if s.StreamType == "Subtitle" {
-			sd.IsTextSubtitleStream = s.Codec == "subrip" || s.Codec == "ass" || s.Codec == "vtt" || s.Codec == "mov_text"
+			// Official emits Codec="webvtt" (the ffprobe name) for WebVTT-in-MKV
+			// while the local probe normalizes it to "vtt"; both spellings count
+			// as text subtitles.
+			sd.IsTextSubtitleStream = s.Codec == "subrip" || s.Codec == "ass" || s.Codec == "vtt" || s.Codec == "webvtt" || s.Codec == "mov_text"
 			if s.IsExternal {
 				ext := strings.TrimPrefix(strings.ToLower(path.Ext(s.ExternalRelPath)), ".")
 				if ext == "" {
@@ -1053,7 +1056,7 @@ func buildSingleMediaSource(itemID, sourceID, fallbackName, relPath, container s
 				sd.DeliveryMethod = "Embed"
 			}
 		}
-		stampMediaStreamDefaultsP17(&sd, s)
+		stampMediaStreamDefaultsP17(&sd, s, container)
 		msDtos = append(msDtos, sd)
 	}
 
