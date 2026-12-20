@@ -399,6 +399,15 @@ type MediaSourceInfo struct {
 	DefaultAudioStreamIndex    *int             `json:"DefaultAudioStreamIndex,omitempty"`
 	DefaultSubtitleStreamIndex *int             `json:"DefaultSubtitleStreamIndex,omitempty"`
 	DirectStreamUrl            string           `json:"DirectStreamUrl,omitempty"`
+
+	// HasSegments, UseMostCompatibleTranscodingProfile and RequiredHttpHeaders are
+	// always present on official 10.10.7 direct-play File sources (checked-in
+	// golden p17_client_flow PlaybackInfo captures emit them on every capture).
+	// stampDirectPlaySourceFieldsP17 sets values that are true for Tektifin:
+	// it never serves HLS segments, never transcodes and needs no source headers.
+	HasSegments                         bool              `json:"HasSegments"`
+	UseMostCompatibleTranscodingProfile bool              `json:"UseMostCompatibleTranscodingProfile"`
+	RequiredHttpHeaders                 map[string]string `json:"RequiredHttpHeaders"`
 }
 
 // MediaStreamDto matches Jellyfin 10.10 MediaStream.
@@ -1068,6 +1077,7 @@ func buildSingleMediaSource(itemID, sourceID, fallbackName, relPath, container s
 		rt := runtimeTicks
 		msi.RunTimeTicks = &rt
 	}
+	stampDirectPlaySourceFieldsP17(&msi)
 	return msi
 }
 
