@@ -191,40 +191,40 @@
    "path": "/Auth/Keys",
    "operationId": "GetKeys",
    "tag": "ApiKey",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only list with stable positive SQLite rowid and joined user/app metadata; raw AccessToken is never listed (official raw-token/Id=0 divergence is allowlisted)"
   },
   {
    "method": "POST",
    "path": "/Auth/Keys",
    "operationId": "CreateKey",
    "tag": "ApiKey",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only bounded app/label validation; creates a session-backed API key and returns the raw secret once with stable rowid (official 204-empty divergence is allowlisted)"
   },
   {
    "method": "DELETE",
    "path": "/Auth/Keys/{key}",
    "operationId": "RevokeKey",
    "tag": "ApiKey",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only revoke by published stable positive rowid with TokenID/raw-token fallback; 204; official numeric-0 no-op/raw-token semantics divergence is allowlisted"
   },
   {
    "method": "GET",
    "path": "/Auth/PasswordResetProviders",
    "operationId": "GetPasswordResetProviders",
    "tag": "Session",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "returns Default Password Reset Provider with the official provider ID; no outbound calls"
   },
   {
    "method": "GET",
    "path": "/Auth/Providers",
    "operationId": "GetAuthProviders",
    "tag": "Session",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "returns the configured default authentication provider NameIdPair (Default and official provider ID); no outbound calls"
   },
   {
    "method": "GET",
@@ -351,8 +351,8 @@
    "path": "/Devices",
    "operationId": "GetDevices",
    "tag": "Devices",
-   "status": "partial",
-   "note": "derived from stored sessions; DeviceInfo missing CustomName/AccessToken/Capabilities/IconUrl"
+   "status": "implemented",
+   "note": "admin-only; ignores admin userId like official; groups sessions by (user,device), includes custom names/capabilities and never exposes AccessToken; non-admin 403 empty"
   },
   {
    "method": "DELETE",
@@ -367,24 +367,24 @@
    "path": "/Devices/Info",
    "operationId": "GetDeviceInfo",
    "tag": "Devices",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only lookup by device ID with user/device aggregation, custom name and capabilities; unknown ID 404; AccessToken never exposed"
   },
   {
    "method": "GET",
    "path": "/Devices/Options",
    "operationId": "GetDeviceOptions",
    "tag": "Devices",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only per-device options; missing row returns official ProblemDetails 404; returns numeric Id/DeviceId/CustomName"
   },
   {
    "method": "POST",
    "path": "/Devices/Options",
    "operationId": "UpdateDeviceOptions",
    "tag": "Devices",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only bounded 16 KiB CustomName persistence for an existing device; 204; unknown device 404"
   },
   {
    "method": "GET",
@@ -503,8 +503,8 @@
    "path": "/GetUtcTime",
    "operationId": "GetUtcTime",
    "tag": "TimeSync",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "returns RequestReceptionTime/ResponseTransmissionTime as ISO-8601 UTC timestamps; no timer or goroutine"
   },
   {
    "method": "GET",
@@ -543,8 +543,8 @@
    "path": "/Items/Filters2",
    "operationId": "GetQueryFilters",
    "tag": "Filter",
-   "status": "partial",
-   "note": "returns QueryFiltersLegacy (string Genres + OfficialRatings/Years); official QueryFilters is NameGuidPair Genres + Tags; reads only parentId"
+   "status": "implemented",
+   "note": "QueryFilters Genres NameGuidPair[]/Tags string[] with user/library/parentId/includeItemTypes scoping and indexed facet SQL; boolean params without local semantics ignored; official NFO Tags=[] versus local [fixture] divergence is allowlisted"
   },
   {
    "method": "GET",
@@ -759,32 +759,32 @@
    "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
    "operationId": "GetItemImageByIndex",
    "tag": "Image",
-   "status": "partial",
-   "note": "ignores imageIndex; returns type image at /{imageType}"
+   "status": "implemented",
+   "note": "serves indexed original bytes with ETag/304/Range and detected JPEG/PNG type; Primary/Logo/Thumb use one slot and Backdrop is indexed; missing images use official JSON string/ProblemDetails shapes"
   },
   {
    "method": "POST",
    "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
    "operationId": "SetItemImageByIndex",
    "tag": "Image",
-   "status": "partial",
-   "note": "ignores imageIndex; overwrites type image"
+   "status": "implemented",
+   "note": "admin raw/base64 upload capped at 4 MiB with bounded decode and disk metadata; Primary/Logo/Thumb nonzero maps to index 0 like official; Backdrop indexes preserved; legacy index 0 synchronized"
   },
   {
    "method": "DELETE",
    "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}",
    "operationId": "DeleteItemImageByIndex",
    "tag": "Image",
-   "status": "partial",
-   "note": "ignores imageIndex; deletes whole image type"
+   "status": "implemented",
+   "note": "admin delete with official single-slot nonzero no-op and transactional Backdrop compaction; index 0 clears the legacy slot/files; 204"
   },
   {
    "method": "POST",
    "path": "/Items/{itemId}/Images/{imageType}/{imageIndex}/Index",
    "operationId": "UpdateItemImageIndex",
    "tag": "Image",
-   "status": "missing",
-   "note": "shadowed by upload branch; never reorders/sets imageIndex"
+   "status": "implemented",
+   "note": "admin Backdrop reorder with contiguous-index validation, transactional row shift and content-addressed files; Primary/Logo/Thumb reorder returns official 400 text; 204 on success"
   },
   {
    "method": "GET",
@@ -807,8 +807,8 @@
    "path": "/Items/{itemId}/Intros",
    "operationId": "GetIntros",
    "tag": "UserLibrary",
-   "status": "stub",
-   "note": "always empty QueryResult"
+   "status": "implemented",
+   "note": "returns local Item.Segments of type Intro as virtual BaseItemDto entries and an empty QueryResult when none; separate intro media files are not synthesized and non-empty official wire shape remains unprobed"
   },
   {
    "method": "GET",
@@ -1591,24 +1591,24 @@
    "path": "/PlayingItems/{itemId}",
    "operationId": "OnPlaybackStart",
    "tag": "Playstate",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "direct-play alias through the existing playback pipeline; maps playSessionId/mediaSourceId/positionTicks/playMethod/canSeek/isPaused/isMuted/stream-index query fields; 204"
   },
   {
    "method": "DELETE",
    "path": "/PlayingItems/{itemId}",
    "operationId": "OnPlaybackStopped",
    "tag": "Playstate",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "stopped alias through the existing playback pipeline; exact repeated stop is deduped so play count/history/scrobble/UserDataChanged are not duplicated; 204"
   },
   {
    "method": "POST",
    "path": "/PlayingItems/{itemId}/Progress",
    "operationId": "OnPlaybackProgress",
    "tag": "Playstate",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "progress alias through the existing playback pipeline; maps position/pause/mute/seek/stream-index query fields; 204"
   },
   {
    "method": "POST",
@@ -1847,40 +1847,40 @@
    "path": "/ScheduledTasks",
    "operationId": "GetTasks",
    "tag": "ScheduledTasks",
-   "status": "partial",
-   "note": "one virtual scan task; TaskInfo missing CurrentProgressPercentage/LastExecutionResult, adds IsEnabled"
+   "status": "implemented",
+   "note": "real RefreshLibrary scan task only (official lists 19; no fabricated maintenance/transcode tasks); isHidden/isEnabled filters; TaskInfo state/triggers and in-process LastExecutionResult when available"
   },
   {
    "method": "POST",
    "path": "/ScheduledTasks/Running/{taskId}",
    "operationId": "StartTask",
    "tag": "ScheduledTasks",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only official RefreshLibrary ID; triggers the existing asynchronous library scanner; 204; unknown task 404"
   },
   {
    "method": "DELETE",
    "path": "/ScheduledTasks/Running/{taskId}",
    "operationId": "StopTask",
    "tag": "ScheduledTasks",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only official RefreshLibrary ID; cancels the active asynchronous scanner when supported and idle stop is idempotent 204; unknown task 404"
   },
   {
    "method": "GET",
    "path": "/ScheduledTasks/{taskId}",
    "operationId": "GetTask",
    "tag": "ScheduledTasks",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only real RefreshLibrary task by stable official ID; state/triggers/description and in-process LastExecutionResult when available; unknown task 404"
   },
   {
    "method": "POST",
    "path": "/ScheduledTasks/{taskId}/Triggers",
    "operationId": "UpdateTask",
    "tag": "ScheduledTasks",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "admin-only bounded 16 KiB Interval/Daily/Weekly trigger validation and persistence for the real scan task; 204; unknown task 404"
   },
   {
    "method": "GET",
@@ -1896,23 +1896,23 @@
    "operationId": "GetSessions",
    "tag": "Session",
    "status": "implemented",
-   "note": "SessionInfoDto maps 15/29 fields; caller session plus admin active streams"
+   "note": "SessionInfoDto maps 18/29 fields; persists Capabilities/SupportedCommands/PlayableMediaTypes and NowViewingItem; caller session plus admin active streams; remote queues/check-in/custom-name and other deferred fields remain listed in dto_gaps.json"
   },
   {
    "method": "POST",
    "path": "/Sessions/Capabilities",
    "operationId": "PostCapabilities",
    "tag": "Session",
-   "status": "stub",
-   "note": "no-op 204; ignores query/body"
+   "status": "implemented",
+   "note": "persists bounded 4 KiB per-session PlayableMediaTypes/SupportedCommands/SupportsMediaControl/SupportsPersistentIdentifier from repeated/CSV query or JSON and reflects them in Sessions; cross-session id rejected; DeviceProfile/transcode not enabled"
   },
   {
    "method": "POST",
    "path": "/Sessions/Capabilities/Full",
    "operationId": "PostFullCapabilities",
    "tag": "Session",
-   "status": "stub",
-   "note": "no-op 204; ignores query/body"
+   "status": "implemented",
+   "note": "accepts full JSON capabilities with official GeneralCommandType enum validation and the 4 KiB store bound; reflects them in Sessions; cross-session id rejected; DeviceProfile/transcode not enabled"
   },
   {
    "method": "POST",
@@ -1959,8 +1959,8 @@
    "path": "/Sessions/Viewing",
    "operationId": "ReportViewing",
    "tag": "Session",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "persists the current session NowViewingItem after item ACL and reflects it in Sessions/WebSocket snapshots; mismatched sessionId rejected; admin cross-session target not implemented"
   },
   {
    "method": "POST",
@@ -2391,8 +2391,8 @@
    "path": "/System/Endpoint",
    "operationId": "GetEndpointInfo",
    "tag": "System",
-   "status": "partial",
-   "note": "static IsLocal=false/IsInNetwork=true; does not reflect peer address"
+   "status": "implemented",
+   "note": "derives IsLocal/IsInNetwork from trusted-proxy client IP and configured LAN CIDRs instead of a static response"
   },
   {
    "method": "GET",
@@ -2511,24 +2511,24 @@
    "path": "/UserImage",
    "operationId": "GetUserImage",
    "tag": "Image",
-   "status": "missing",
-   "note": "official path absent; custom /Users/{userId}/Images/* handlers exist"
+   "status": "implemented",
+   "note": "official /UserImage route serves the selected avatar bytes with detected content type and official ProblemDetails 404 when absent"
   },
   {
    "method": "POST",
    "path": "/UserImage",
    "operationId": "PostUserImage",
    "tag": "Image",
-   "status": "missing",
-   "note": "official path absent; custom /Users/{userId}/Images/* handlers exist"
+   "status": "implemented",
+   "note": "official /UserImage raw/base64 avatar upload capped at 4 MiB; persists the same avatar store as legacy user-image routes; 204"
   },
   {
    "method": "DELETE",
    "path": "/UserImage",
    "operationId": "DeleteUserImage",
    "tag": "Image",
-   "status": "missing",
-   "note": "official path absent; custom /Users/{userId}/Images/* handlers exist"
+   "status": "implemented",
+   "note": "official /UserImage deletion from the shared user-image store; 204; subsequent GET returns ProblemDetails 404"
   },
   {
    "method": "GET",
@@ -2543,16 +2543,16 @@
    "path": "/UserItems/{itemId}/Rating",
    "operationId": "UpdateUserItemRating",
    "tag": "UserLibrary",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "self/admin userId ACL; likes=true maps to Likes=true/Rating=10, false to Likes=false/Rating=1, omitted clears both; invalid likes 400 ProblemDetails; returns UserItemDataDto"
   },
   {
    "method": "DELETE",
    "path": "/UserItems/{itemId}/Rating",
    "operationId": "DeleteUserItemRating",
    "tag": "UserLibrary",
-   "status": "missing",
-   "note": ""
+   "status": "implemented",
+   "note": "self/admin userId ACL; clears Likes/Rating while preserving other user data; returns UserItemDataDto"
   },
   {
    "method": "GET",
@@ -2599,8 +2599,8 @@
    "path": "/UserViews/GroupingOptions",
    "operationId": "GetGroupingOptions",
    "tag": "UserViews",
-   "status": "missing",
-   "note": "official path absent; controller-only /Users/{userId}/GroupingOptions alias returns []"
+   "status": "implemented",
+   "note": "returns the target user accessible library root views as SpecialViewOptionDto Id/Name; self/admin ACL; controller alias shares the implementation"
   },
   {
    "method": "GET",

@@ -7,11 +7,11 @@
 ## 1. Planning baseline
 
 <!-- BEGIN GENERATED:roadmap-baseline -->
-The audit finds **111 implemented / 12 partial / 11 stub / 228 missing** across 362 official OpenAPI operations (**134 touched, 37.0%**). Of the **251 open operations** (partial + stub + missing), this roadmap schedules **122** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
+The audit finds **145 implemented / 5 partial / 8 stub / 204 missing** across 362 official OpenAPI operations (**158 touched, 43.6%**). Of the **217 open operations** (partial + stub + missing), this roadmap schedules **88** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
 
 | Bucket | Open operations | Missing | Partial | Stub |
 |---|---|---|---|---|
-| Phase 1 — Core client parity | 34 | 24 | 7 | 3 |
+| Phase 1 — Core client parity | 0 | 0 | 0 | 0 |
 | Phase 2 — Library/admin completeness | 54 | 47 | 4 | 3 |
 | Phase 3 — Remote control & long-tail | 13 | 13 | 0 | 0 |
 | Phase 4 — SyncPlay | 21 | 21 | 0 | 0 |
@@ -115,11 +115,13 @@ Each phase ends with: updated Tier 0 inventory, new Tier 1 captures for every ch
 | **P0-4** | Implement opt-in Tier 2 differential harness skeleton (rootful Podman runner, loopback ports, cleanup trap, ID redaction map, allowlist reason codes, report artifact) | `JELLYFIN_DIFF=1 make test-differential` runs on a host with rootful Podman; default CI stays offline; cleanup verified; anti-goal process check works | Test-host only; Tektifin under test stays within phase caps |
 | **P0-5** | Regenerate versus/roadmap docs from the compact inventory and add a doc consistency test/CI check | Docs cannot drift from checked-in status/inventory; historical parity banner links authoritative docs | 0 runtime |
 
-### Phase 1 — Core client parity (34 scheduled open operations)
+### Phase 1 — Core client parity (0 scheduled open operations)
 
-**Goal:** close all P1 partial/stub/missing operations plus the highest-value query/DTO/body debt for existing routes. Target after phase: **≥145 / 362 implemented** (111 after P1-2; 34 Phase 1 operations remain) and all remaining open route gaps correctly triaged.
+**Goal:** the Phase 1 route-flow target is met: **145 / 362 implemented** and zero open P1 route operations. P1-1 through P1-6 are complete; P1-7 remains cross-cutting query/DTO/body work on routes that are already implemented.
 
-| ID | Scope (open ops) | Work and acceptance criteria | Frugality budget |
+The P1-1 through P1-6 rows below retain their original scope and acceptance criteria as a completion record. The integrated P1-3 through P1-6 slices are covered by the 9-scenario/215-step Tier 1 fixture and the live Tier 2 differential (200 exact matches, 15 documented divergences, zero unexpected differences).
+
+| ID | Scope (original route ops) | Work and acceptance criteria | Frugality budget |
 |---|---|---|---|
 | **P1-1** | Users & policy (7): `POST /Users/Configuration` partial, `/Users/New` partial, `/Users/Password` partial, `/Users/{userId}/Policy` partial; `POST /Users`, `/Users/ForgotPassword`, `/Users/ForgotPassword/Pin` missing | Honor `userId` query semantics for `/Users/Password` and role rules; accept optional empty password on create; accept full `UpdateUserPassword`/`UserConfiguration`/`UserPolicy` fields, persisting policy/configuration without enabling transcode; implement legacy `POST /Users` and forgot-password/PIN flows matching official provider-disabled/status behavior; Tier 1 cases for admin/viewer/self and invalid role | +≤0.25 MiB steady; bounded rows; no background worker unless resets require bounded expiry (reuse session prune pattern); 0% idle |
 | **P1-2** | Playlists & collections (8): `POST /Playlists`, `POST /Playlists/{playlistId}` partial; `GET /Playlists/{playlistId}`, 4 playlist-user endpoints, `POST /Collections` partial | Implement full `CreatePlaylistDto`/`UpdatePlaylistDto` fields (`Name`, `Ids`, `UserId`, `MediaType`, `Users`, `IsPublic`), `PlaylistDto` (`OpenAccess`, `Shares`, `ItemIds`), playlist user get/add/update/remove with owner/admin ACL, collection `parentId`/`isLocked` and `CollectionManagement` policy behavior, replace 204/shape mismatches per official; golden tests for user shares and ACL denial | +≤0.25 MiB steady; indexed joins/queries only; no per-playlist goroutines |
@@ -194,12 +196,12 @@ These operations remain missing/stub/partial by design. For client compatibility
 <!-- BEGIN GENERATED:roadmap-ledger -->
 ## 6. Full disposition ledger by official tag (all 60 tags, 362 operations)
 
-Every operation is accounted for: implemented (111), Phase 1 (34), Phase 2 (54), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
+Every operation is accounted for: implemented (145), Phase 1 (0), Phase 2 (54), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
 
 | Tag | Total | Implemented | Open | Disposition of open operations |
 |---|---|---|---|---|
 | ActivityLog | 1 | 0 | 1 | Phase 2 1 |
-| ApiKey | 3 | 0 | 3 | Phase 1 3 |
+| ApiKey | 3 | 3 | 0 | complete / no route gaps |
 | Artists | 3 | 0 | 3 | Deferred music/books 3 |
 | Audio | 2 | 2 | 0 | complete / no route gaps |
 | Branding | 3 | 1 | 2 | Phase 2 2 |
@@ -208,14 +210,14 @@ Every operation is accounted for: implemented (111), Phase 1 (34), Phase 2 (54),
 | Collection | 3 | 3 | 0 | complete / no route gaps |
 | Configuration | 5 | 0 | 5 | Anti-goal 5 |
 | Dashboard | 2 | 0 | 2 | Anti-goal 2 |
-| Devices | 5 | 1 | 4 | Phase 1 4 |
+| Devices | 5 | 5 | 0 | complete / no route gaps |
 | DisplayPreferences | 2 | 2 | 0 | complete / no route gaps |
 | DynamicHls | 7 | 0 | 7 | Anti-goal 7 |
 | Environment | 6 | 0 | 6 | Anti-goal 6 |
-| Filter | 2 | 1 | 1 | Phase 1 1 |
+| Filter | 2 | 2 | 0 | complete / no route gaps |
 | Genres | 2 | 2 | 0 | complete / no route gaps |
 | HlsSegment | 5 | 0 | 5 | Anti-goal 5 |
-| Image | 24 | 4 | 20 | Phase 1 7, Phase 2 9, Anti-goal 1, Deferred music/books 3 |
+| Image | 24 | 11 | 13 | Phase 2 9, Anti-goal 1, Deferred music/books 3 |
 | InstantMix | 8 | 0 | 8 | Deferred music/books 8 |
 | ItemLookup | 11 | 4 | 7 | Phase 2 3, Deferred music/books 4 |
 | ItemRefresh | 1 | 1 | 0 | complete / no route gaps |
@@ -233,28 +235,28 @@ Every operation is accounted for: implemented (111), Phase 1 (34), Phase 2 (54),
 | Package | 6 | 0 | 6 | Anti-goal 6 |
 | Persons | 2 | 2 | 0 | complete / no route gaps |
 | Playlists | 11 | 11 | 0 | complete / no route gaps |
-| Playstate | 9 | 6 | 3 | Phase 1 3 |
+| Playstate | 9 | 9 | 0 | complete / no route gaps |
 | Plugins | 9 | 0 | 9 | Anti-goal 9 |
 | QuickConnect | 4 | 4 | 0 | complete / no route gaps |
 | RemoteImage | 3 | 0 | 3 | Phase 2 3 |
-| ScheduledTasks | 5 | 0 | 5 | Phase 1 5 |
+| ScheduledTasks | 5 | 5 | 0 | complete / no route gaps |
 | Search | 1 | 1 | 0 | complete / no route gaps |
-| Session | 16 | 2 | 14 | Phase 1 5, Phase 3 9 |
+| Session | 16 | 7 | 9 | Phase 3 9 |
 | Startup | 7 | 0 | 7 | Anti-goal 7 |
 | Studios | 2 | 2 | 0 | complete / no route gaps |
 | Subtitle | 10 | 2 | 8 | Phase 2 5, Phase 3 2, Anti-goal 1 |
 | Suggestions | 1 | 1 | 0 | complete / no route gaps |
 | SyncPlay | 21 | 0 | 21 | Phase 4 21 |
-| System | 10 | 4 | 6 | Phase 1 1, Phase 2 2, Anti-goal 3 |
-| TimeSync | 1 | 0 | 1 | Phase 1 1 |
+| System | 10 | 5 | 5 | Phase 2 2, Anti-goal 3 |
+| TimeSync | 1 | 1 | 0 | complete / no route gaps |
 | Tmdb | 1 | 0 | 1 | Phase 3 1 |
 | Trailers | 1 | 0 | 1 | Phase 2 1 |
 | Trickplay | 2 | 2 | 0 | complete / no route gaps |
 | TvShows | 4 | 4 | 0 | complete / no route gaps |
 | UniversalAudio | 1 | 0 | 1 | Anti-goal 1 |
 | User | 14 | 14 | 0 | complete / no route gaps |
-| UserLibrary | 10 | 7 | 3 | Phase 1 3 |
-| UserViews | 2 | 1 | 1 | Phase 1 1 |
+| UserLibrary | 10 | 10 | 0 | complete / no route gaps |
+| UserViews | 2 | 2 | 0 | complete / no route gaps |
 | VideoAttachments | 1 | 0 | 1 | Phase 3 1 |
 | Videos | 5 | 2 | 3 | Phase 2 3 |
 | Years | 2 | 0 | 2 | Phase 2 2 |
@@ -276,4 +278,4 @@ Each phase promotion also requires a short live resource proof (steady RSS, peak
 
 ## 8. Reconciliation with historical parity docs
 
-`docs/jellyfin-parity.md` is the historical P0–P4 capability checklist last tallied for `tekt 1.6.2` ("44 of 46 items"). That tally measures checklist items, not Jellyfin operations: several items marked complete are satisfied by partial/stub routes (for example ThemeMedia/ThemeVideos, image variants, user policy subsets), and it does not enumerate the 228 missing OpenAPI operations. It is retained as history with a banner pointing here and to the versus audit; this roadmap and the versus audit are authoritative for route status, whereas the audit's status counts remain the single source of truth for progress.
+`docs/jellyfin-parity.md` is the historical P0–P4 capability checklist last tallied for `tekt 1.6.2` ("44 of 46 items"). That tally measures checklist items, not Jellyfin operations: several items marked complete are satisfied by partial/stub routes (for example ThemeMedia/ThemeVideos, image variants, user policy subsets), and it does not enumerate the 204 missing OpenAPI operations. It is retained as history with a banner pointing here and to the versus audit; this roadmap and the versus audit are authoritative for route status, whereas the audit's status counts remain the single source of truth for progress.

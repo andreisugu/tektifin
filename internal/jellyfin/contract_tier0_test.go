@@ -328,14 +328,14 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 	if len(coverageByKey) != len(contractOps) {
 		t.Fatalf("coverage covers %d operations, contract has %d", len(coverageByKey), len(contractOps))
 	}
-	wantCounts := map[string]int{"implemented": 111, "partial": 12, "stub": 11, "missing": 228}
+	wantCounts := map[string]int{"implemented": 145, "partial": 5, "stub": 8, "missing": 204}
 	if !reflect.DeepEqual(statusCounts, wantCounts) {
 		t.Fatalf("coverage status counts = %v, want %v", statusCounts, wantCounts)
 	}
 	wantMethodStatus := map[string]map[string]int{
-		"GET":    {"implemented": 65, "partial": 9, "stub": 8, "missing": 119},
-		"POST":   {"implemented": 38, "partial": 1, "stub": 2, "missing": 88},
-		"DELETE": {"implemented": 8, "partial": 2, "stub": 1, "missing": 21},
+		"GET":    {"implemented": 80, "partial": 4, "stub": 7, "missing": 110},
+		"POST":   {"implemented": 51, "missing": 78},
+		"DELETE": {"implemented": 14, "partial": 1, "stub": 1, "missing": 16},
 	}
 	if !reflect.DeepEqual(methodStatus, wantMethodStatus) {
 		t.Fatalf("coverage method/status counts = %v, want %v", methodStatus, wantMethodStatus)
@@ -344,11 +344,6 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 		"DELETE /Items",
 		"POST /Library/VirtualFolders",
 		"DELETE /Library/VirtualFolders",
-		"GET /UserImage",
-		"POST /UserImage",
-		"DELETE /UserImage",
-		"GET /UserViews/GroupingOptions",
-		"POST /Items/{itemId}/Images/{imageType}/{imageIndex}/Index",
 		"GET /Videos/{itemId}/{mediaSourceId}/Subtitles/{index}/subtitles.m3u8",
 	}
 	for _, key := range shadowed {
@@ -365,11 +360,11 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 	}
 	doc := string(docBytes)
 	for _, fragment := range []string{
-		"| **implemented** | 111 | 30.7% |",
-		"| **partial** | 12 | 3.3% |",
-		"| **stub** | 11 | 3.0% |",
-		"| **missing** | 228 | 63.0% |",
-		"| **Touched (implemented + partial + stub)** | **134** | **37.0%** |",
+		"| **implemented** | 145 | 40.1% |",
+		"| **partial** | 5 | 1.4% |",
+		"| **stub** | 8 | 2.2% |",
+		"| **missing** | 204 | 56.4% |",
+		"| **Touched (implemented + partial + stub)** | **158** | **43.6%** |",
 	} {
 		if !strings.Contains(doc, fragment) {
 			t.Fatalf("versus doc missing summary fragment %q", fragment)
@@ -419,7 +414,7 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 				key, row.status, row.contract, row.note, op.Status, tier0ContractLabel(contractOp), wantNote)
 		}
 	}
-	statusLine := "**111 implemented / 12 partial / 11 stub / 228 missing**"
+	statusLine := "**145 implemented / 5 partial / 8 stub / 204 missing**"
 	for _, rel := range []string{
 		filepath.Join("..", "..", "docs", "jellyfin-api-roadmap.md"),
 		filepath.Join("..", "..", "docs", "jellyfin-parity.md"),

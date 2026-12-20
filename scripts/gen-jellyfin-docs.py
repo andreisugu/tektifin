@@ -421,6 +421,7 @@ def compute_model(data: dict[str, Any]) -> dict[str, Any]:
         "impl_notes": sum(1 for op in operations if op["status"] == "implemented" and op["note"]),
         "impl_clean": impl - sum(1 for op in operations if op["status"] == "implemented" and op["note"]),
         "tier1_steps": sum(len(scenario["steps"]) for scenario in data["golden"]["scenarios"]),
+        "tier1_scenarios": len(data["golden"]["scenarios"]),
         "allowlist_count": len(data["allowlist"]["divergences"]),
     }
 
@@ -480,7 +481,7 @@ def versus_executive_summary(m: dict[str, Any]) -> str:
 - **@@IMPL@@ operations are implemented cleanly enough to count as `implemented`**, but **@@IMPLNOTES@@ of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
 - The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **@@BID@@** official fields, `MediaStream` **@@MS@@**, `MediaSourceInfo` **@@MSI@@**, `SessionInfoDto` **@@SID@@**, and `UserPolicy` **@@UP@@**.
 - Query-parameter debt is concentrated in a few high-fanout operations: `GET /Items` has **86** official query params, and the top 20 operations account for @@TOP20PARAMS@@ of the @@QPARAMS@@ query params (@@TOP20SHARE@@), while the four direct-play stream routes expose **@@STREAMMIN@@–@@STREAMMAX@@** each. The stream handlers intentionally accept direct-play only.
-- **@@PART@@ partial** and **@@STUB@@ stub** operations are concentrated in images, themes, users/config/policy, playlists/collections, devices, scheduled tasks, and session capability endpoints. **@@MISSREASONS@@** missing operations have an exact collision/shadowing explanation rather than a plain 404.
+- **@@PART@@ partial** and **@@STUB@@ stub** operations remain in library/item lifecycle, image transforms, themes, subtitles, branding, and explicit discovery/no-op surfaces. **@@MISSREASONS@@** missing operations have an exact collision/shadowing explanation rather than a plain 404.
 - **@@ANTI@@ open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **@@DEFER@@** belong to the deferred optional Music/Books module. The roadmap accounts for all **@@OPEN@@ non-implemented operations** (`@@PART@@ partial + @@STUB@@ stub + @@MISS@@ missing`)."""
     replacements = {
         "@@IMPL@@": m["impl"], "@@PART@@": m["part"], "@@STUB@@": m["stub"], "@@MISS@@": m["miss"],
@@ -608,10 +609,17 @@ def apply_inline_rules(text: str, m: dict[str, Any], *, roadmap: bool) -> str:
                 raise SystemExit(f"roadmap: missing phase heading for {bucket}")
             text = pattern.sub(f"### Phase {bucket[1]} — {title} ({count} scheduled open operations)", text, count=1)
     else:
-        words = NUMBER_WORDS.get(m["allowlist_count"], str(m["allowlist_count"]))
         text = re.sub(r"It replays \d+ steps", f"It replays {m['tier1_steps']} steps", text)
-        text = re.sub(r"The remaining [a-z0-9]+ non-error differences",
-                      f"The remaining {words} non-error differences", text)
+        text = re.sub(
+            r"The current (?:v\d+ )?capture replays \d+ steps(?: across \d+ scenarios)?",
+            f"The current capture replays {m['tier1_steps']} steps across {m['tier1_scenarios']} scenarios",
+            text,
+        )
+        text = re.sub(
+            r"The remaining [a-z0-9]+ non-error (?:differences|allowlist entries)",
+            f"The remaining {m['allowlist_count']} non-error allowlist entries",
+            text,
+        )
     return text
 
 
