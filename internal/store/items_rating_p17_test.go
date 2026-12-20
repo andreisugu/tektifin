@@ -188,3 +188,123 @@ func TestBackfillInheritedParentalLevelsDirectOnly(t *testing.T) {
 		t.Fatalf("leveled row level = %d, want untouched %d", lvl, RatingLevel("PG"))
 	}
 }
+
+// ratingFilterFixture builds the probe-mirroring shape for filter tests: a
+// TV-14 series with an unrated episode (inherits level 7) and an own-TV-PG
+// episode (own level 5), an unrated control series with an unrated episode
+// (level 0), and a directly-rated control movie.
+type ratingFilterFixture struct {
+	st        *Store
+	serID     string
+	unratedEp string
+	ownEp     string
+	ctrlSerID string
+	ctrlEp    string
+	movieID   string
+}
+
+func newRatingFilterFixture(t *testing.T) *ratingFilterFixture {
+	t.Helper()
+	st, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	libID := DeterministicID("library:Shows")
+	if err := st.SyncLibraries([]Library{{ID: libID, Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"}}); err != nil {
+		t.Fatal(err)
+	}
+	f := &ratingFilterFixture{st: st}
+	f.serID = DeterministicID("series:Shows/Probe")
+	f.unratedEp = DeterministicID("episode:Shows/Probe/S01E01.mkv")
+	f.ownEp = DeterministicID("episode:Shows/Probe/S01E02.mkv")
+	f.ctrlSerID = DeterministicID("series:Shows/Plain")
+	f.ctrlEp = DeterministicID("episode:Shows/Plain/S01E01.mkv")
+	f.movieID = DeterministicID("movie:Shows/Probe Movie")
+	for _, it := range []*Item{
+		{ID: f.serID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Probe", OfficialRating: "TV-14"},
+		{ID: f.unratedEp, LibraryID: libID, ParentID: f.serID, SeriesID: f.serID, Kind: "Episode", Name: "Unrated", SeasonNum: 1, EpisodeNum: 1},
+		{ID: f.ownEp, LibraryID: libID, ParentID: f.serID, SeriesID: f.serID, Kind: "Episode", Name: "Own", OfficialRating: "TV-PG", SeasonNum: 1, EpisodeNum: 2},
+		{ID: f.ctrlSerID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Plain"},
+		{ID: f.ctrlEp, LibraryID: libID, ParentID: f.ctrlSerID, SeriesID: f.ctrlSerID, Kind: "Episode", Name: "Ctrl", SeasonNum: 1, EpisodeNum: 1},
+		{ID: f.movieID, LibraryID: libID, ParentID: libID, Kind: "Movie", Name: "Probe Movie", OfficialRating: "PG-13"},
+	} {
+		if err := st.UpsertItem(it); err != nil {
+			t.Fatalf("upsert %s: %v", it.Name, err)
+		}
+	}
+	if err := st.PropagateSeriesParentalRating(f.serID, "TV-14"); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func (f *ratingFilterFixture) queryIDs(t *testing.T, filter ItemFilter) map[string]bool {
+	t.Helper()
+	filter.Limit = 50
+	items, _, err := f.st.QueryItems(filter)
+	if err != nil {
+		t.Fatalf("query: %v", err)
+	}
+	out := map[string]bool{}
+	for _, it := range items {
+		out[it.ID] = true
+	}
+	return out
+}
+
+// TestHasParentalRatingStandaloneVsDirect pins the dual semantics from the
+// official probes (Q2c standalone inherited presence, Q4 post-filter direct
+// presence): standalone true matches both the own-rated episode and the
+// inheriting unrated sibling; direct true matches only the own-rated one.
+func TestHasParentalRatingStandaloneVsDirect(t *testing.T) {
+	f := newRatingFilterFixture(t)
+	tru, fals := true, false
+
+	// Standalone (no activator): inherited presence on parental_level.
+	got := f.queryIDs(t, ItemFilter{IncludeKinds: []string{"Episode"}, HasParentalRating: &tru})
+	if !got[f.unratedEp] || !got[f.ownEp] || got[f.ctrlEp] || len(got) != 2 {
+		t.Fatalf("standalone true = %v, want {unrated, own} (inherited presence)", got)
+	}
+	got = f.queryIDs(t, ItemFilter{IncludeKinds: []string{"Episode"}, HasParentalRating: &fals})
+	if got[f.unratedEp] || got[f.ownEp] || !got[f.ctrlEp] || len(got) != 1 {
+		t.Fatalf("standalone false = %v, want {ctrl} only", got)
+	}
+
+	// Post-filter active: direct presence on official_rating.
+	got = f.queryIDs(t, ItemFilter{IncludeKinds: []string{"Episode"}, HasParentalRating: &tru, PostFilterActive: true})
+	if got[f.unratedEp] || !got[f.ownEp] || got[f.ctrlEp] || len(got) != 1 {
+		t.Fatalf("direct true = %v, want {own} only (direct presence)", got)
+	}
+	got = f.queryIDs(t, ItemFilter{IncludeKinds: []string{"Episode"}, HasParentalRating: &fals, PostFilterActive: true})
+	if !got[f.unratedEp] || got[f.ownEp] || !got[f.ctrlEp] || len(got) != 2 {
+		t.Fatalf("direct false = %v, want {unrated, ctrl}", got)
+	}
+
+	// The control movie is directly rated, so both modes agree on it.
+	for _, active := range []bool{false, true} {
+		got = f.queryIDs(t, ItemFilter{IncludeKinds: []string{"Movie"}, HasParentalRating: &tru, PostFilterActive: active})
+		if !got[f.movieID] || len(got) != 1 {
+			t.Fatalf("movie true (active=%v) = %v, want {movie}", active, got)
+		}
+	}
+}
+
+// TestHasOfficialRatingDirectOnlyBothModes pins probe Q2b: hasOfficialRating is
+// direct-only standalone AND post-filter active — PostFilterActive must not
+// change its result set.
+func TestHasOfficialRatingDirectOnlyBothModes(t *testing.T) {
+	f := newRatingFilterFixture(t)
+	tru, fals := true, false
+
+	for _, active := range []bool{false, true} {
+		got := f.queryIDs(t, ItemFilter{IncludeKinds: []string{"Episode"}, HasOfficialRating: &tru, PostFilterActive: active})
+		if !got[f.ownEp] || got[f.unratedEp] || got[f.ctrlEp] || len(got) != 1 {
+			t.Fatalf("hasOfficialRating=true (active=%v) = %v, want {own} only", active, got)
+		}
+		got = f.queryIDs(t, ItemFilter{IncludeKinds: []string{"Episode"}, HasOfficialRating: &fals, PostFilterActive: active})
+		if got[f.ownEp] || !got[f.unratedEp] || !got[f.ctrlEp] || len(got) != 2 {
+			t.Fatalf("hasOfficialRating=false (active=%v) = %v, want {unrated, ctrl}", active, got)
+		}
+	}
+}

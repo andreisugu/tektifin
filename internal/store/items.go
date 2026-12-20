@@ -149,6 +149,16 @@ type ItemFilter struct {
 	HasSubtitles      *bool
 	HasOverview       *bool
 	HasOfficialRating *bool
+	// HasParentalRating is dual-semantics (official 10.10.7 probes Q2/Q4):
+	// standalone it filters on INHERITED presence (parental_level, which
+	// already encodes own-wins with ancestor fallback); when PostFilterActive
+	// is set it filters on DIRECT presence (official_rating) instead.
+	HasParentalRating *bool
+	// PostFilterActive mirrors official Folder.RequiresPostFiltering: the
+	// handler sets it when any post-filter activator param is present in the
+	// query (hasOfficialRating, hasSubtitles, hasTrailer, is3D, ...; isPlayed
+	// only for includeItemTypes=Series exactly).
+	PostFilterActive  bool
 	HasImdbID         *bool
 	HasTmdbID         *bool
 	HasTvdbID         *bool
@@ -755,6 +765,31 @@ func (s *Store) QueryItems(f ItemFilter) ([]*Item, int, error) {
 			where = append(where, "LENGTH(TRIM(i.official_rating)) > 0")
 		} else {
 			where = append(where, "LENGTH(TRIM(i.official_rating)) = 0")
+		}
+	}
+	// HasParentalRating dual semantics (digest-pinned probes Q2/Q4): standalone
+	// it is INHERITED presence — parental_level already encodes own-wins with
+	// ancestor fallback, so > 0 includes both own-rated items and children
+	// inheriting a series rating (probe Q2c: standalone true returned the
+	// own-rated episode AND its inheriting siblings). With PostFilterActive it
+	// is DIRECT presence — official UserViewBuilder.cs:696 post-filters on
+	// CustomRating ?? OfficialRating; local has no CustomRating column (no probe
+	// evidence exercises it), so official_rating alone. HasOfficialRating above
+	// is direct-only in BOTH modes (probe Q2b), so it needs no switch.
+	if f.HasParentalRating != nil {
+		direct := f.PostFilterActive
+		if *f.HasParentalRating {
+			if direct {
+				where = append(where, "LENGTH(TRIM(i.official_rating)) > 0")
+			} else {
+				where = append(where, "i.parental_level > 0")
+			}
+		} else {
+			if direct {
+				where = append(where, "LENGTH(TRIM(i.official_rating)) = 0")
+			} else {
+				where = append(where, "i.parental_level = 0")
+			}
 		}
 	}
 	// Provider-ID presence reads the provider_ids_json document with SQLite's

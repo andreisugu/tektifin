@@ -40,6 +40,38 @@ func p17BoolParamP17(w http.ResponseWriter, q map[string][]string, key string) (
 	return &value, true
 }
 
+// p17PostFilterActivatorP17 reports whether the query carries any parameter
+// that makes official 10.10.7 Folder.RequiresPostFiltering (pinned
+// Folder-v10.10.7.cs:805-903) run, which switches HasParentalRating from
+// inherited (parental_level) to direct (official_rating) semantics.
+//
+// Presence of the param is what counts, not its value or whether Tektifin
+// implements the param's own filter: hasTrailer, is3D, isPlaceHolder,
+// hasSpecialFeature, hasThemeSong, hasThemeVideo, videoTypes, adjacentTo,
+// seriesStatus, airedDuringSeason and collapseBoxSetItems are NOT implemented
+// locally, so their own filtering stays ignored as today, but their PRESENCE
+// still activates the direct path for hasParentalRating exactly like official
+// (digest-pinned probe Q4: hasTrailer=false switched hasParentalRating to
+// direct semantics). That half-implemented activation is a documented
+// divergence. isPlayed activates only when includeItemTypes is exactly
+// [Series] (Folder.cs:896-902); for Episode or multi-type queries it is not an
+// activator (probe Q4: isPlayed=false left the result identical to baseline).
+func p17PostFilterActivatorP17(q map[string][]string, kinds []string) bool {
+	for _, key := range []string{
+		"hasOfficialRating", "hasSubtitles", "hasTrailer", "is3D", "isPlaceHolder",
+		"hasSpecialFeature", "hasThemeSong", "hasThemeVideo", "videoTypes",
+		"adjacentTo", "seriesStatus", "airedDuringSeason", "collapseBoxSetItems",
+	} {
+		if queryAny(q, key) != "" {
+			return true
+		}
+	}
+	if queryAny(q, "isPlayed") != "" && len(kinds) == 1 && strings.EqualFold(kinds[0], "Series") {
+		return true
+	}
+	return false
+}
+
 func p17ClientDTOOptionsP17(enableUserData, enableImages *bool) dtoWireOptionsP17 {
 	omitUserData := enableUserData != nil && !*enableUserData
 	omitImages := enableImages != nil && !*enableImages

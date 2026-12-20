@@ -1693,6 +1693,18 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.HasTvdbID = hasTvdbID
+	// Official 10.10.7 probe Q2/Q4: hasParentalRating is a nullable tri-state
+	// filter with dual semantics — standalone it matches INHERITED presence
+	// (parental_level > 0, which includes children inheriting a series rating),
+	// while any post-filter activator param present in the query switches it to
+	// DIRECT presence (own official_rating only). Garbage returns 400 with the
+	// same field-specific ProblemDetails shape as the other has* params.
+	hasParentalRating, ok := p17BoolParamP17(w, q, "hasParentalRating")
+	if !ok {
+		return
+	}
+	f.HasParentalRating = hasParentalRating
+	f.PostFilterActive = p17PostFilterActivatorP17(q, kinds)
 	isPlayed, ok := p17BoolParamP17(w, q, "isPlayed")
 	if !ok {
 		return

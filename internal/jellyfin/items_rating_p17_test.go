@@ -215,3 +215,228 @@ func TestRatingP17ChildDTPOmitsOfficialRating(t *testing.T) {
 		t.Fatalf("control movie OfficialRating = %v (present=%v), want \"PG-13\"", v, present)
 	}
 }
+
+// requireItemIDsP17 asserts the exact ID set of a query result.
+func requireItemIDsP17(t *testing.T, qr QueryResult, want ...string) {
+	t.Helper()
+	got := map[string]bool{}
+	for _, it := range qr.Items {
+		got[it.Id] = true
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d items %v, want exact set %v", len(got), got, want)
+	}
+	for _, id := range want {
+		if !got[id] {
+			t.Fatalf("missing item %s in %v, want exact set %v", id, got, want)
+		}
+	}
+	if qr.TotalRecordCount != len(want) {
+		t.Fatalf("TotalRecordCount = %d, want %d", qr.TotalRecordCount, len(want))
+	}
+}
+
+// TestItemsQueryP17HasParentalRatingStandalone pins the standalone inherited
+// semantics from probe Q2c: true matches own-rated items AND children
+// inheriting a series rating (parental_level > 0); false matches items with no
+// rating anywhere (parental_level = 0).
+func TestItemsQueryP17HasParentalRatingStandalone(t *testing.T) {
+	f := setupRatingP17Test(t)
+
+	// Episodes: the four probe episodes all carry a level (three inherit
+	// TV-14, RPE2 owns TV-PG); the plain/odd control episodes sit at 0.
+	qr := getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasParentalRating=true")
+	requireItemIDsP17(t, qr, f.rpe1ID, f.rpe2ID, f.rpe3ID, f.rpe4ID)
+
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasParentalRating=false")
+	requireItemIDsP17(t, qr, f.plainEpID, f.oddEpID)
+
+	// Series: only the TV-14 show has a level; the unrated control and the
+	// unrecognized-rating show sit at 0.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Series&recursive=true&hasParentalRating=true")
+	requireItemIDsP17(t, qr, f.probeSeriesID)
+
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Series&recursive=true&hasParentalRating=false")
+	requireItemIDsP17(t, qr, f.plainSeriesID, f.oddSeriesID)
+
+	// Seasons: only the probe show's season inherits a level.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Season&recursive=true&hasParentalRating=true")
+	requireItemIDsP17(t, qr, f.probeSeasonID)
+
+	// Control movie: directly rated, so true matches and false does not.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Movie&recursive=true&hasParentalRating=true")
+	requireItemIDsP17(t, qr, f.movieID)
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Movie&recursive=true&hasParentalRating=false")
+	requireItemIDsP17(t, qr)
+
+	// All types together (probe Q4 baseline shape): movie + rated series + its
+	// season + its four episodes = 7.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Movie,Series,Season,Episode&recursive=true&hasParentalRating=true")
+	requireItemIDsP17(t, qr, f.movieID, f.probeSeriesID, f.probeSeasonID, f.rpe1ID, f.rpe2ID, f.rpe3ID, f.rpe4ID)
+}
+
+// TestItemsQueryP17HasParentalRatingPostFilterActivators pins probe Q4: any
+// post-filter activator param present switches hasParentalRating to DIRECT
+// presence (own official_rating only), while isPlayed on an Episode query is
+// NOT an activator and leaves the inherited semantics in place.
+func TestItemsQueryP17HasParentalRatingPostFilterActivators(t *testing.T) {
+	f := setupRatingP17Test(t)
+
+	// hasSubtitles=false activates (probe Q4) AND filters: episodes are video
+	// kinds without subtitle streams, so the subtitle clause passes all of
+	// them and only the direct-semantics clause discriminates.
+	qr := getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasParentalRating=true&hasSubtitles=false")
+	requireItemIDsP17(t, qr, f.rpe2ID)
+
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasParentalRating=false&hasSubtitles=false")
+	requireItemIDsP17(t, qr, f.rpe1ID, f.rpe3ID, f.rpe4ID, f.plainEpID, f.oddEpID)
+
+	// hasTrailer=false activates direct semantics (probe Q4) while hasTrailer
+	// itself stays unimplemented/ignored locally: no trailer clause filters
+	// anything, so the result is purely the direct hasParentalRating set.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasParentalRating=true&hasTrailer=false")
+	requireItemIDsP17(t, qr, f.rpe2ID)
+
+	// All-types with hasTrailer=false: only directly-rated items remain
+	// (probe Q4 row: Fixture, Rating Probe Show, Rating Probe Movie shape).
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Movie,Series,Season,Episode&recursive=true&hasParentalRating=true&hasTrailer=false")
+	requireItemIDsP17(t, qr, f.movieID, f.probeSeriesID, f.oddSeriesID, f.rpe2ID)
+
+	// isPlayed=false on an Episode query is NOT an activator (probe Q4:
+	// result identical to baseline) — inherited semantics keep all four.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasParentalRating=true&isPlayed=false")
+	requireItemIDsP17(t, qr, f.rpe1ID, f.rpe2ID, f.rpe3ID, f.rpe4ID)
+
+	// Probe Q4 control: hasOfficialRating=false activates direct mode, where
+	// hasParentalRating=true contradicts it — empty result.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasParentalRating=true&hasOfficialRating=false")
+	requireItemIDsP17(t, qr)
+}
+
+// TestItemsQueryP17IsPlayedActivatorOnlyForSeries pins the Folder.cs:896-902
+// nuance: isPlayed activates post-filtering only when includeItemTypes is
+// exactly [Series]. The Odd Show (own rating string the local scale does not
+// recognize: direct rating present, parental_level 0) makes the switch
+// observable on Series queries.
+func TestItemsQueryP17IsPlayedActivatorOnlyForSeries(t *testing.T) {
+	f := setupRatingP17Test(t)
+
+	// Standalone Series query: inherited semantics — Odd Show sits at level 0
+	// despite its direct rating string, so it is excluded.
+	qr := getItemsP17(t, f.h, f.token, "includeItemTypes=Series&recursive=true&hasParentalRating=true")
+	requireItemIDsP17(t, qr, f.probeSeriesID)
+
+	// isPlayed=false with includeItemTypes exactly [Series]: activator —
+	// direct semantics now include Odd Show (own rating present). Both series
+	// have unplayed episodes, so the isPlayed clause itself passes them.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Series&recursive=true&hasParentalRating=true&isPlayed=false")
+	requireItemIDsP17(t, qr, f.probeSeriesID, f.oddSeriesID)
+
+	// Multi-type query: isPlayed is NOT an activator (not exactly [Series]),
+	// so inherited semantics keep Odd Show and the level-0 episodes out.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Series,Episode&recursive=true&hasParentalRating=true&isPlayed=false")
+	requireItemIDsP17(t, qr, f.probeSeriesID, f.rpe1ID, f.rpe2ID, f.rpe3ID, f.rpe4ID)
+}
+
+// TestP17PostFilterActivatorDetection unit-pins the activator param matrix.
+func TestP17PostFilterActivatorDetection(t *testing.T) {
+	q := func(pairs ...string) map[string][]string {
+		out := map[string][]string{}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			out[pairs[i]] = []string{pairs[i+1]}
+		}
+		return out
+	}
+	series := []string{"Series"}
+	episodes := []string{"Episode"}
+	mixed := []string{"Series", "Episode"}
+
+	cases := []struct {
+		name  string
+		q     map[string][]string
+		kinds []string
+		want  bool
+	}{
+		{"empty query", q(), nil, false},
+		{"hasOfficialRating present", q("hasOfficialRating", "false"), episodes, true},
+		{"hasSubtitles present", q("hasSubtitles", "true"), episodes, true},
+		{"hasTrailer present (unimplemented param still activates)", q("hasTrailer", "false"), episodes, true},
+		{"is3D present", q("is3D", "true"), episodes, true},
+		{"isPlaceHolder present", q("isPlaceHolder", "false"), episodes, true},
+		{"hasSpecialFeature present", q("hasSpecialFeature", "true"), episodes, true},
+		{"hasThemeSong present", q("hasThemeSong", "false"), episodes, true},
+		{"hasThemeVideo present", q("hasThemeVideo", "true"), episodes, true},
+		{"videoTypes present", q("videoTypes", "BluRay"), episodes, true},
+		{"adjacentTo present", q("adjacentTo", "abc"), episodes, true},
+		{"seriesStatus present", q("seriesStatus", "Continuing"), episodes, true},
+		{"airedDuringSeason present", q("airedDuringSeason", "1"), episodes, true},
+		{"collapseBoxSetItems present", q("collapseBoxSetItems", "false"), episodes, true},
+		{"case-insensitive key", q("HASOFFICIALRATING", "true"), episodes, true},
+		{"isPlayed on Series exactly", q("isPlayed", "false"), series, true},
+		{"isPlayed on Episode", q("isPlayed", "false"), episodes, false},
+		{"isPlayed on multi-type", q("isPlayed", "false"), mixed, false},
+		{"isPlayed with no kinds", q("isPlayed", "false"), nil, false},
+		{"isPlayed value empty is not presence", q("isPlayed", ""), series, false},
+		{"non-activator hasOverview", q("hasOverview", "true"), episodes, false},
+		{"non-activator isHd", q("isHd", "true"), episodes, false},
+		{"non-activator isFavorite", q("isFavorite", "true"), episodes, false},
+		{"non-activator hasImdbId", q("hasImdbId", "true"), episodes, false},
+	}
+	for _, c := range cases {
+		if got := p17PostFilterActivatorP17(c.q, c.kinds); got != c.want {
+			t.Errorf("%s: p17PostFilterActivatorP17 = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestItemsQueryP17HasParentalRatingInvalidReturns400 pins the strict
+// tri-state convention: garbage returns the official 400 ProblemDetails shape
+// with the field-specific errors.hasParentalRating key.
+func TestItemsQueryP17HasParentalRatingInvalidReturns400(t *testing.T) {
+	f := setupRatingP17Test(t)
+
+	code, body := getItemsRawP17(t, f.h, f.token, "hasParentalRating=garbage")
+	if code != http.StatusBadRequest {
+		t.Fatalf("hasParentalRating=garbage: expected 400, got %d: %s", code, body)
+	}
+	var problem struct {
+		Status int                 `json:"status"`
+		Errors map[string][]string `json:"errors"`
+	}
+	if err := json.Unmarshal([]byte(body), &problem); err != nil {
+		t.Fatalf("body is not ProblemDetails JSON: %v: %s", err, body)
+	}
+	if problem.Status != http.StatusBadRequest {
+		t.Fatalf("expected status 400 in body, got %d", problem.Status)
+	}
+	msgs, ok := problem.Errors["hasParentalRating"]
+	if !ok || len(msgs) == 0 {
+		t.Fatalf("expected errors.hasParentalRating key, got %v", problem.Errors)
+	}
+	if want := "The value 'garbage' is not valid."; msgs[0] != want {
+		t.Fatalf("expected %q, got %q", want, msgs[0])
+	}
+}
+
+// TestItemsQueryP17HasOfficialRatingDirectOnlyBothModes pins probe Q2b at the
+// handler level: hasOfficialRating is direct-only standalone and post-filter
+// active — an activator param must not change its result set.
+func TestItemsQueryP17HasOfficialRatingDirectOnlyBothModes(t *testing.T) {
+	f := setupRatingP17Test(t)
+
+	// Standalone: only RPE2 carries a direct episode rating.
+	qr := getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasOfficialRating=true")
+	requireItemIDsP17(t, qr, f.rpe2ID)
+
+	// Post-filter active (hasTrailer present, itself ignored): same set.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true&hasOfficialRating=true&hasTrailer=false")
+	requireItemIDsP17(t, qr, f.rpe2ID)
+
+	// Series: direct-only means the unrecognized "XYZ" rating still counts
+	// even though its parental_level is 0.
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Series&recursive=true&hasOfficialRating=true")
+	requireItemIDsP17(t, qr, f.probeSeriesID, f.oddSeriesID)
+
+	qr = getItemsP17(t, f.h, f.token, "includeItemTypes=Series&recursive=true&hasOfficialRating=true&hasTrailer=false")
+	requireItemIDsP17(t, qr, f.probeSeriesID, f.oddSeriesID)
+}
