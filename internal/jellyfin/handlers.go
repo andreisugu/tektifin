@@ -777,9 +777,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case isUserDataRoute(lowSegs):
 		// Reads serve the stored state; POSTs push it (Trakt/Infuse/Kodi sync).
 		if r.Method == http.MethodPost && (len(lowSegs) == 3 || len(lowSegs) == 5) {
-			targetUID := u.ID
+			targetUID := ""
 			if len(lowSegs) == 5 {
-				targetUID = store.NormalizeID(segs[1])
+				targetUID = segs[1]
 			}
 			h.handleUpdateUserData(w, r, targetUID, segs[len(segs)-2])
 			return

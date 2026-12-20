@@ -838,32 +838,31 @@ func isUserDataRoute(lowSegs []string) bool {
 // handleItemUserData serves /UserItems/ItemUserData?itemId=, /UserItems/{id}/UserData
 // and /Users/{uid}/Items/{id}/UserData.
 func (h *Handler) handleItemUserData(w http.ResponseWriter, r *http.Request, segs, lowSegs []string) {
-	caller := currentUser(r)
-	userID := caller.ID
+	pathUserID := ""
 	itemID := ""
 	switch {
 	case len(lowSegs) == 5:
-		userID = store.NormalizeID(segs[1])
-		if userID != caller.ID && !caller.IsAdmin {
-			writeWireException(w, wireExceptionSecurity)
-			return
-		}
+		pathUserID = segs[1]
 		itemID = segs[3]
 	case len(lowSegs) == 3:
 		itemID = segs[1]
 	default:
 		itemID = queryAny(r.URL.Query(), "itemId", "ItemId")
 	}
+	target, ok := h.resolveUserDataTargetP17(w, r, pathUserID)
+	if !ok {
+		return
+	}
 	if itemID == "" {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	it, err := h.store.GetItem(itemID, userID, false)
+	it, err := h.store.GetItem(itemID, target.ID, false)
 	if err != nil {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	if !h.canAccessItem(caller, it) {
+	if !h.canAccessItem(target, it) {
 		writeWireException(w, wireExceptionSecurity)
 		return
 	}
@@ -874,34 +873,22 @@ func (h *Handler) handleItemUserData(w http.ResponseWriter, r *http.Request, seg
 // POST /Users/{userId}/Items/{itemId}/UserData for clients that push playback
 // state (Trakt scrobblers, Infuse, Kodi) instead of using /Sessions/Playing.
 func (h *Handler) handleUpdateUserData(w http.ResponseWriter, r *http.Request, userID, itemID string) {
-	caller := currentUser(r)
-	userID = store.NormalizeID(userID)
-	if userID == "" {
-		userID = caller.ID
-	}
-	if userID != caller.ID && !caller.IsAdmin {
-		writeWireException(w, wireExceptionSecurity)
+	target, ok := h.resolveUserDataTargetP17(w, r, userID)
+	if !ok {
 		return
 	}
-	it, err := h.store.GetItem(itemID, userID, false)
+	it, err := h.store.GetItem(itemID, target.ID, false)
 	if err != nil {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	if !h.canAccessItem(caller, it) {
+	if !h.canAccessItem(target, it) {
 		writeWireException(w, wireExceptionSecurity)
 		return
 	}
 
-	var body struct {
-		PlaybackPositionTicks *int64  `json:"PlaybackPositionTicks"`
-		Played                *bool   `json:"Played"`
-		IsFavorite            *bool   `json:"IsFavorite"`
-		PlayCount             *int    `json:"PlayCount"`
-		LastPlayedDate        *string `json:"LastPlayedDate"`
-	}
-	dec := json.NewDecoder(io.LimitReader(r.Body, 16*1024))
-	if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+	var body userDataBodyP17
+	if err := decodeP17StrictBody(r, maxUserDataBodyP17Bytes, &body); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
 	}
@@ -913,12 +900,27 @@ func (h *Handler) handleUpdateUserData(w http.ResponseWriter, r *http.Request, u
 		}
 	}
 
-	ud, err := h.store.UpdateUserData(userID, it.ID, body.PlaybackPositionTicks, body.Played, body.IsFavorite, body.PlayCount, lastPlayed)
+	ud, err := h.store.UpdateUserDataP17(target.ID, it.ID, store.UserDataUpdateP17{
+		PlaybackPositionTicks: body.PlaybackPositionTicks,
+		Played:                body.Played,
+		IsFavorite:            body.IsFavorite,
+		PlayCount:             body.PlayCount,
+		LastPlayedAt:          lastPlayed,
+		Likes:                 body.Likes,
+		Rating:                body.Rating,
+	})
 	if err != nil {
-		writeWireException(w, wireExceptionResourceNotFound)
+		switch {
+		case errors.Is(err, store.ErrInvalidRatingP17):
+			writeWireException(w, wireExceptionArgument)
+		case errors.Is(err, store.ErrNotFound):
+			writeWireException(w, wireExceptionResourceNotFound)
+		default:
+			writeWireException(w, wireExceptionInternal)
+		}
 		return
 	}
-	h.pushUserDataChanged(userID, ud, it.ID, it.Kind)
+	h.pushUserDataChanged(target.ID, ud, it.ID, it.Kind)
 	writeJSON(w, http.StatusOK, toUserDataDto(&store.Item{ID: it.ID, Kind: it.Kind, UserData: ud}))
 }
 

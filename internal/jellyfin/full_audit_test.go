@@ -1641,9 +1641,9 @@ func TestFullAuditWatchLifecycle(t *testing.T) {
 		if !ud.IsFavorite || ud.PlaybackPositionTicks != 120000000 {
 			t.Fatalf("userdata post = %+v", ud)
 		}
-		// Empty body is a no-op read-back, not a 400.
-		if rec := f.do(http.MethodPost, "/Users/"+f.admin.ID+"/Items/"+f.familyMovie.ID+"/UserData", f.tok, ""); rec.Code != http.StatusOK {
-			t.Fatalf("empty userdata post = %d, want 200", rec.Code)
+		// Official 10.10.7 rejects an empty body with a validation problem.
+		if rec := f.do(http.MethodPost, "/Users/"+f.admin.ID+"/Items/"+f.familyMovie.ID+"/UserData", f.tok, ""); rec.Code != http.StatusBadRequest {
+			t.Fatalf("empty userdata post = %d, want 400", rec.Code)
 		}
 		if rec := f.do(http.MethodPost, "/Users/"+f.admin.ID+"/Items/"+f.familyMovie.ID+"/UserData", f.tok, `{"Played":`); rec.Code != http.StatusBadRequest {
 			t.Fatalf("malformed userdata post = %d, want 400", rec.Code)

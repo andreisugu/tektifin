@@ -1293,8 +1293,13 @@ func toUserDataDto(it *store.Item) UserItemDataDto {
 	dto.PlaybackPositionTicks = ud.PositionTicks
 	dto.PlayCount = ud.PlayCount
 	dto.IsFavorite = ud.IsFavorite
-	dto.Likes = ud.Likes
 	dto.Rating = ud.Rating
+	// Jellyfin's Likes getter is derived from Rating, including for legacy rows
+	// whose independently stored likes value is stale.
+	if ud.Rating != nil {
+		likes := *ud.Rating >= 6.5
+		dto.Likes = &likes
+	}
 	dto.Played = ud.Played
 	dto.PlayedPercentage = ud.PlayedPercentage
 	if it.Kind == "Series" || it.Kind == "Season" {
