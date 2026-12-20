@@ -11,3 +11,6 @@ secrets.yml
 stream.secret
 *.local.yml
 .DS_Store
+
+__pycache__/
+*.pyc
