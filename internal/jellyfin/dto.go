@@ -49,18 +49,20 @@ type SystemInfo struct {
 
 // UserDto matches Jellyfin 10.10 UserDto.
 type UserDto struct {
-	Name                  string            `json:"Name"`
-	ServerId              string            `json:"ServerId"`
-	Id                    string            `json:"Id"`
-	PrimaryImageTag       string            `json:"PrimaryImageTag,omitempty"`
-	HasPassword           bool              `json:"HasPassword"`
-	HasConfiguredPassword bool              `json:"HasConfiguredPassword"`
-	HasConfiguredEasyPass bool              `json:"HasConfiguredEasyPassword"`
-	EnableAutoLogin       bool              `json:"EnableAutoLogin"`
-	LastLoginDate         *string           `json:"LastLoginDate,omitempty"`
-	LastActivityDate      *string           `json:"LastActivityDate,omitempty"`
-	Configuration         UserConfiguration `json:"Configuration"`
-	Policy                UserPolicy        `json:"Policy"`
+	Name                    string            `json:"Name"`
+	ServerId                string            `json:"ServerId"`
+	Id                      string            `json:"Id"`
+	PrimaryImageTag         string            `json:"PrimaryImageTag,omitempty"`
+	PrimaryImageAspectRatio *float64          `json:"PrimaryImageAspectRatio,omitempty"`
+	ServerName              string            `json:"ServerName,omitempty"`
+	HasPassword             bool              `json:"HasPassword"`
+	HasConfiguredPassword   bool              `json:"HasConfiguredPassword"`
+	HasConfiguredEasyPass   bool              `json:"HasConfiguredEasyPassword"`
+	EnableAutoLogin         bool              `json:"EnableAutoLogin"`
+	LastLoginDate           *string           `json:"LastLoginDate,omitempty"`
+	LastActivityDate        *string           `json:"LastActivityDate,omitempty"`
+	Configuration           UserConfiguration `json:"Configuration"`
+	Policy                  UserPolicy        `json:"Policy"`
 }
 
 type UserConfiguration struct {
@@ -147,35 +149,80 @@ type PinRedeemResult struct {
 	UsersReset []string `json:"UsersReset"`
 }
 
+// SessionUserInfo identifies an additional user attached to a session.
+type SessionUserInfo struct {
+	UserId   string `json:"UserId"`
+	UserName string `json:"UserName,omitempty"`
+}
+
+// QueueItem identifies one item in a session's now-playing queue.
+type QueueItem struct {
+	Id             string `json:"Id"`
+	PlaylistItemId string `json:"PlaylistItemId,omitempty"`
+}
+
+// TranscodingInfo describes transcoding state when a server actually provides it.
+// Tektifin currently leaves this pointer nil because it does not transcode.
+type TranscodingInfo struct {
+	AudioChannels            *int     `json:"AudioChannels,omitempty"`
+	AudioCodec               string   `json:"AudioCodec,omitempty"`
+	Bitrate                  *int     `json:"Bitrate,omitempty"`
+	CompletionPercentage     *float64 `json:"CompletionPercentage,omitempty"`
+	Container                string   `json:"Container,omitempty"`
+	Framerate                *float64 `json:"Framerate,omitempty"`
+	HardwareAccelerationType string   `json:"HardwareAccelerationType,omitempty"`
+	Height                   *int     `json:"Height,omitempty"`
+	IsAudioDirect            bool     `json:"IsAudioDirect"`
+	IsVideoDirect            bool     `json:"IsVideoDirect"`
+	TranscodeReasons         []string `json:"TranscodeReasons"`
+	VideoCodec               string   `json:"VideoCodec,omitempty"`
+	Width                    *int     `json:"Width,omitempty"`
+}
+
 // SessionInfoDto matches Jellyfin 10.10 SessionInfoDto.
 type SessionInfoDto struct {
-	Id                    string                 `json:"Id"`
-	UserId                string                 `json:"UserId"`
-	UserName              string                 `json:"UserName"`
-	Client                string                 `json:"Client"`
-	LastActivityDate      string                 `json:"LastActivityDate"`
-	DeviceName            string                 `json:"DeviceName"`
-	DeviceId              string                 `json:"DeviceId"`
-	ApplicationVersion    string                 `json:"ApplicationVersion"`
-	IsActive              bool                   `json:"IsActive"`
-	SupportsMediaControl  bool                   `json:"SupportsMediaControl"`
-	SupportsRemoteControl bool                   `json:"SupportsRemoteControl"`
-	PlayableMediaTypes    []string               `json:"PlayableMediaTypes"`
-	SupportedCommands     []string               `json:"SupportedCommands"`
-	Capabilities          *ClientCapabilitiesDto `json:"Capabilities,omitempty"`
-	ServerId              string                 `json:"ServerId"`
-	NowPlayingItem        *BaseItemDto           `json:"NowPlayingItem,omitempty"`
-	NowViewingItem        *BaseItemDto           `json:"NowViewingItem,omitempty"`
-	PlayState             *PlayerStateInfo       `json:"PlayState,omitempty"`
+	Id                       string                 `json:"Id"`
+	UserId                   string                 `json:"UserId"`
+	UserName                 string                 `json:"UserName"`
+	AdditionalUsers          []SessionUserInfo      `json:"AdditionalUsers"`
+	Client                   string                 `json:"Client"`
+	LastActivityDate         string                 `json:"LastActivityDate"`
+	LastPausedDate           *string                `json:"LastPausedDate,omitempty"`
+	LastPlaybackCheckIn      string                 `json:"LastPlaybackCheckIn"`
+	DeviceName               string                 `json:"DeviceName"`
+	DeviceType               string                 `json:"DeviceType,omitempty"`
+	DeviceId                 string                 `json:"DeviceId"`
+	HasCustomDeviceName      bool                   `json:"HasCustomDeviceName"`
+	ApplicationVersion       string                 `json:"ApplicationVersion"`
+	IsActive                 bool                   `json:"IsActive"`
+	SupportsMediaControl     bool                   `json:"SupportsMediaControl"`
+	SupportsRemoteControl    bool                   `json:"SupportsRemoteControl"`
+	PlayableMediaTypes       []string               `json:"PlayableMediaTypes"`
+	SupportedCommands        []string               `json:"SupportedCommands"`
+	Capabilities             *ClientCapabilitiesDto `json:"Capabilities,omitempty"`
+	ServerId                 string                 `json:"ServerId"`
+	NowPlayingItem           *BaseItemDto           `json:"NowPlayingItem,omitempty"`
+	NowPlayingQueue          []QueueItem            `json:"NowPlayingQueue"`
+	NowPlayingQueueFullItems []BaseItemDto          `json:"NowPlayingQueueFullItems"`
+	NowViewingItem           *BaseItemDto           `json:"NowViewingItem,omitempty"`
+	PlayState                *PlayerStateInfo       `json:"PlayState,omitempty"`
+	PlaylistItemId           string                 `json:"PlaylistItemId,omitempty"`
+	RemoteEndPoint           string                 `json:"RemoteEndPoint,omitempty"`
+	TranscodingInfo          *TranscodingInfo       `json:"TranscodingInfo,omitempty"`
+	UserPrimaryImageTag      string                 `json:"UserPrimaryImageTag,omitempty"`
 }
 
 // PlayerStateInfo matches Jellyfin 10.10 PlayerStateInfo for /Sessions.
 type PlayerStateInfo struct {
-	PositionTicks       int64  `json:"PositionTicks"`
+	PositionTicks       int64  `json:"PositionTicks,omitempty"`
 	CanSeek             bool   `json:"CanSeek"`
 	IsPaused            bool   `json:"IsPaused"`
 	IsMuted             bool   `json:"IsMuted"`
-	PlayMethod          string `json:"PlayMethod"`
+	LiveStreamId        string `json:"LiveStreamId,omitempty"`
+	PlayMethod          string `json:"PlayMethod,omitempty"`
+	PlaybackOrder       string `json:"PlaybackOrder"`
+	RepeatMode          string `json:"RepeatMode"`
+	VolumeLevel         *int   `json:"VolumeLevel,omitempty"`
 	MediaSourceId       string `json:"MediaSourceId,omitempty"`
 	AudioStreamIndex    *int   `json:"AudioStreamIndex,omitempty"`
 	SubtitleStreamIndex *int   `json:"SubtitleStreamIndex,omitempty"`
@@ -388,6 +435,7 @@ type MediaStreamDto struct {
 type PlaybackInfoResponse struct {
 	MediaSources  []MediaSourceInfo `json:"MediaSources"`
 	PlaySessionId string            `json:"PlaySessionId"`
+	ErrorCode     string            `json:"ErrorCode,omitempty"`
 }
 
 // SearchHintResult matches GET /Search/Hints.
@@ -563,21 +611,33 @@ func toSessionDto(sess *store.Session, u *store.User, serverID string) SessionIn
 	if ver == "" {
 		ver = "1.0"
 	}
+	// store.Session has no additional-user, queue, remote-endpoint, device-type,
+	// pause, playlist, or transcode state; keep those fields empty here.
+	lastSeen := formatISO(sess.LastSeenAt)
 	return SessionInfoDto{
-		Id:                   sess.Token[:32],
-		UserId:               u.ID,
-		UserName:             u.Username,
-		Client:               client,
-		LastActivityDate:     formatISO(sess.LastSeenAt),
-		DeviceName:           dev,
-		DeviceId:             devID,
-		ApplicationVersion:   ver,
-		IsActive:             true,
-		SupportsMediaControl: false,
-		PlayableMediaTypes:   []string{},
-		SupportedCommands:    []string{},
-		Capabilities:         defaultP14aClientCapabilities(),
-		ServerId:             serverID,
+		Id:                       sess.Token[:32],
+		UserId:                   u.ID,
+		UserName:                 u.Username,
+		AdditionalUsers:          []SessionUserInfo{},
+		Client:                   client,
+		LastActivityDate:         lastSeen,
+		LastPlaybackCheckIn:      lastSeen,
+		DeviceName:               dev,
+		DeviceId:                 devID,
+		ApplicationVersion:       ver,
+		IsActive:                 true,
+		SupportsMediaControl:     false,
+		PlayableMediaTypes:       []string{},
+		SupportedCommands:        []string{},
+		Capabilities:             defaultP14aClientCapabilities(),
+		ServerId:                 serverID,
+		NowPlayingQueue:          []QueueItem{},
+		NowPlayingQueueFullItems: []BaseItemDto{},
+		PlayState: &PlayerStateInfo{
+			PlaybackOrder: "Default",
+			RepeatMode:    "RepeatNone",
+		},
+		UserPrimaryImageTag: u.AvatarTag,
 	}
 }
 
