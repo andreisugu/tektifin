@@ -214,6 +214,9 @@ func (h *Handler) passwordResetFilePath(userID string) string {
 // existing user receive a PinCode written to a per-user reset file; unknown
 // users and remote requests receive InNetworkRequired, matching Jellyfin.
 func (h *Handler) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
+	if !h.rateLimitCheck(w, r, h.auth) {
+		return
+	}
 	var body struct {
 		EnteredUsername string `json:"EnteredUsername"`
 	}
@@ -274,6 +277,9 @@ func (h *Handler) handleForgotPassword(w http.ResponseWriter, r *http.Request) {
 // the password becomes the submitted PIN (without removing hyphens from the
 // password itself), and no match/invalid PIN returns ResourceNotFound 404.
 func (h *Handler) handleForgotPasswordPin(w http.ResponseWriter, r *http.Request) {
+	if !h.rateLimitCheck(w, r, h.auth) {
+		return
+	}
 	var body struct {
 		Pin string `json:"Pin"`
 	}

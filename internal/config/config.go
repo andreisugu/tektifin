@@ -49,6 +49,22 @@ type Config struct {
 	// native mobile/TV clients and the web UI keep working unchanged.
 	CORSAllowedOrigins []string `yaml:"cors_allowed_origins,omitempty" json:"cors_allowed_origins,omitempty"`
 
+	// AdminAllowedCIDRs optionally restricts /admin and /admin/api/* to specific
+	// CIDR/IP ranges. Empty preserves existing behavior (any IP with a valid
+	// admin session).
+	AdminAllowedCIDRs []string `yaml:"admin_allowed_cidrs,omitempty" json:"admin_allowed_cidrs,omitempty"`
+	// DisableQuickConnect disables QuickConnect endpoints when true.
+	DisableQuickConnect bool `yaml:"disable_quick_connect,omitempty" json:"disable_quick_connect,omitempty"`
+	// TLSCertFile and TLSKeyFile enable native HTTPS when both are set.
+	TLSCertFile string `yaml:"tls_cert_file,omitempty" json:"tls_cert_file,omitempty"`
+	TLSKeyFile  string `yaml:"tls_key_file,omitempty" json:"tls_key_file,omitempty"`
+	// HSTSMaxAgeSeconds controls the Strict-Transport-Security max-age. nil
+	// defaults to 31536000 (1 year); 0 or negative disables HSTS.
+	HSTSMaxAgeSeconds *int `yaml:"hsts_max_age_seconds,omitempty" json:"hsts_max_age_seconds,omitempty"`
+	// MaxConcurrentConnections caps concurrent connections. 0 defaults to 512;
+	// < 0 disables the cap; > 0 sets the cap.
+	MaxConcurrentConnections int `yaml:"max_concurrent_connections,omitempty" json:"max_concurrent_connections,omitempty"`
+
 	// Runtime-loaded secrets (never serialized into config.yml).
 	Secrets Secrets `yaml:"-" json:"-"`
 
@@ -179,7 +195,19 @@ func Load(path string) (*Config, error) {
 	if v := os.Getenv("TEKTIFIN_MEDIA_DIR"); v != "" {
 		cfg.MediaDir = strings.TrimSpace(v)
 	}
+	if v := os.Getenv("TEKTIFIN_TLS_CERT_FILE"); v != "" {
+		cfg.TLSCertFile = strings.TrimSpace(v)
+	}
+	if v := os.Getenv("TEKTIFIN_TLS_KEY_FILE"); v != "" {
+		cfg.TLSKeyFile = strings.TrimSpace(v)
+	}
 	cfg.Secrets.WebDAVURL = strings.TrimRight(cfg.Secrets.WebDAVURL, "/")
+
+	// TLS cert and key must come in pairs: never silently fall back to plain HTTP
+	// when only one is configured.
+	if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
+		return nil, fmt.Errorf("tls_cert_file and tls_key_file must both be set (or both empty)")
+	}
 
 	return cfg, nil
 }
@@ -352,6 +380,62 @@ func (c *Config) GetMediaDir() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return strings.TrimSpace(c.MediaDir)
+}
+
+// GetAdminAllowedCIDRs returns the configured admin IP allowlist, empty when
+// any IP with a valid admin session may access /admin.
+func (c *Config) GetAdminAllowedCIDRs() []string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	out := make([]string, 0, len(c.AdminAllowedCIDRs))
+	for _, v := range c.AdminAllowedCIDRs {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// IsQuickConnectDisabled reports whether QuickConnect endpoints are disabled.
+func (c *Config) IsQuickConnectDisabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.DisableQuickConnect
+}
+
+// GetTLSFiles returns the TLS certificate and key file paths.
+func (c *Config) GetTLSFiles() (certFile, keyFile string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return strings.TrimSpace(c.TLSCertFile), strings.TrimSpace(c.TLSKeyFile)
+}
+
+// TLSEnabled reports whether native HTTPS is configured.
+func (c *Config) TLSEnabled() bool {
+	cert, key := c.GetTLSFiles()
+	return cert != "" && key != ""
+}
+
+// GetHSTSMaxAgeSeconds returns the HSTS max-age in seconds. nil defaults to
+// 31536000 (1 year); 0 or negative disables HSTS.
+func (c *Config) GetHSTSMaxAgeSeconds() int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.HSTSMaxAgeSeconds == nil {
+		return 31536000
+	}
+	return *c.HSTSMaxAgeSeconds
+}
+
+// GetMaxConcurrentConnections returns the connection cap: 0 defaults to 512,
+// < 0 disables the cap, > 0 sets the cap.
+func (c *Config) GetMaxConcurrentConnections() int {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.MaxConcurrentConnections == 0 {
+		return 512
+	}
+	return c.MaxConcurrentConnections
 }
 
 // nonEmptyCIDRs copies a configured CIDR list, substituting the default when the

@@ -855,11 +855,17 @@ func TestUnboundedMapAudit(t *testing.T) {
 	base := env.srv.URL
 
 	// --- QuickConnectStore: unauthenticated POST /QuickConnect/Initiate flood.
+	// Use distinct X-Real-IP per request so the per-IP rate limiter does not
+	// kick in; this test targets the 64-entry store cap, not rate limiting.
 	runtime.GC()
 	beforeQC := stressHeapAlloc()
 	for i := 0; i < 500; i++ {
+		ip := fmt.Sprintf("198.51.100.%d", i%250+1)
 		code, _, _, err := stressDo(client, http.MethodPost, base+"/QuickConnect/Initiate", "", nil,
-			map[string]string{"X-Emby-Authorization": `MediaBrowser Client="Stress", Device="Spam", DeviceId="flood"`})
+			map[string]string{
+				"X-Emby-Authorization": `MediaBrowser Client="Stress", Device="Spam", DeviceId="flood"`,
+				"X-Real-IP":            ip,
+			})
 		if err != nil {
 			t.Fatalf("quickconnect initiate %d: %v", i, err)
 		}

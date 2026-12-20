@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -275,6 +276,223 @@ func TestMediaDirEnvOverride(t *testing.T) {
 	}
 	if got := cfg.GetMediaDir(); got != media {
 		t.Fatalf("GetMediaDir() = %q, want %q", got, media)
+	}
+}
+
+// TestSecurityConfigDefaults verifies the new security-related config fields
+// have sensible defaults.
+func TestSecurityConfigDefaults(t *testing.T) {
+	cfg := DefaultConfig()
+	if got := cfg.GetAdminAllowedCIDRs(); len(got) != 0 {
+		t.Fatalf("GetAdminAllowedCIDRs() = %v, want empty", got)
+	}
+	if cfg.IsQuickConnectDisabled() {
+		t.Fatal("IsQuickConnectDisabled() = true, want false by default")
+	}
+	if cfg.TLSEnabled() {
+		t.Fatal("TLSEnabled() = true, want false by default")
+	}
+	cert, key := cfg.GetTLSFiles()
+	if cert != "" || key != "" {
+		t.Fatalf("GetTLSFiles() = %q, %q, want empty", cert, key)
+	}
+	if got := cfg.GetHSTSMaxAgeSeconds(); got != 31536000 {
+		t.Fatalf("GetHSTSMaxAgeSeconds() = %d, want 31536000", got)
+	}
+	if got := cfg.GetMaxConcurrentConnections(); got != 512 {
+		t.Fatalf("GetMaxConcurrentConnections() = %d, want 512", got)
+	}
+}
+
+// TestTLSConfigValidation verifies that only one of TLSCertFile/TLSKeyFile
+// set returns a clear error.
+func TestTLSConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yml")
+
+	// Only cert file set - should fail
+	cfgYAML := "server_name: Test\n" +
+		"tls_cert_file: /path/to/cert.pem\n"
+	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0640); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Load(cfgPath)
+	if err == nil {
+		t.Fatal("Load should fail when only tls_cert_file is set")
+	}
+	if !strings.Contains(err.Error(), "tls_cert_file and tls_key_file must both be set") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Only key file set - should fail
+	cfgYAML = "server_name: Test\n" +
+		"tls_key_file: /path/to/key.pem\n"
+	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0640); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Load(cfgPath)
+	if err == nil {
+		t.Fatal("Load should fail when only tls_key_file is set")
+	}
+	if !strings.Contains(err.Error(), "tls_cert_file and tls_key_file must both be set") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Both set - should succeed
+	cfgYAML = "server_name: Test\n" +
+		"tls_cert_file: /path/to/cert.pem\n" +
+		"tls_key_file: /path/to/key.pem\n"
+	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0640); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if !cfg.TLSEnabled() {
+		t.Fatal("TLSEnabled() = false, want true")
+	}
+	cert, key := cfg.GetTLSFiles()
+	if cert != "/path/to/cert.pem" || key != "/path/to/key.pem" {
+		t.Fatalf("GetTLSFiles() = %q, %q", cert, key)
+	}
+}
+
+// TestTLSEnvOverrides verifies TEKTIFIN_TLS_CERT_FILE and TEKTIFIN_TLS_KEY_FILE
+// env overrides work.
+func TestTLSEnvOverrides(t *testing.T) {
+	cfgPath := envTestConfig(t)
+	t.Setenv("TEKTIFIN_TLS_CERT_FILE", "  /env/cert.pem  ")
+	t.Setenv("TEKTIFIN_TLS_KEY_FILE", "  /env/key.pem  ")
+
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if !cfg.TLSEnabled() {
+		t.Fatal("TLSEnabled() = false, want true")
+	}
+	cert, key := cfg.GetTLSFiles()
+	if cert != "/env/cert.pem" || key != "/env/key.pem" {
+		t.Fatalf("GetTLSFiles() = %q, %q, want /env/cert.pem /env/key.pem", cert, key)
+	}
+}
+
+// TestHSTSConfig verifies HSTS max-age configuration.
+func TestHSTSConfig(t *testing.T) {
+	// nil defaults to 31536000
+	cfg := DefaultConfig()
+	if got := cfg.GetHSTSMaxAgeSeconds(); got != 31536000 {
+		t.Fatalf("default GetHSTSMaxAgeSeconds() = %d, want 31536000", got)
+	}
+
+	// Explicit value
+	val := 86400
+	cfg.HSTSMaxAgeSeconds = &val
+	if got := cfg.GetHSTSMaxAgeSeconds(); got != 86400 {
+		t.Fatalf("GetHSTSMaxAgeSeconds() = %d, want 86400", got)
+	}
+
+	// 0 disables HSTS
+	zero := 0
+	cfg.HSTSMaxAgeSeconds = &zero
+	if got := cfg.GetHSTSMaxAgeSeconds(); got != 0 {
+		t.Fatalf("GetHSTSMaxAgeSeconds() = %d, want 0", got)
+	}
+
+	// Negative disables HSTS
+	neg := -1
+	cfg.HSTSMaxAgeSeconds = &neg
+	if got := cfg.GetHSTSMaxAgeSeconds(); got != -1 {
+		t.Fatalf("GetHSTSMaxAgeSeconds() = %d, want -1", got)
+	}
+}
+
+// TestMaxConcurrentConnectionsConfig verifies connection cap configuration.
+func TestMaxConcurrentConnectionsConfig(t *testing.T) {
+	cfg := DefaultConfig()
+	if got := cfg.GetMaxConcurrentConnections(); got != 512 {
+		t.Fatalf("default GetMaxConcurrentConnections() = %d, want 512", got)
+	}
+
+	cfg.MaxConcurrentConnections = 1024
+	if got := cfg.GetMaxConcurrentConnections(); got != 1024 {
+		t.Fatalf("GetMaxConcurrentConnections() = %d, want 1024", got)
+	}
+
+	cfg.MaxConcurrentConnections = -1
+	if got := cfg.GetMaxConcurrentConnections(); got != -1 {
+		t.Fatalf("GetMaxConcurrentConnections() = %d, want -1 (disabled)", got)
+	}
+}
+
+// TestAdminAllowedCIDRsConfig verifies admin CIDR allowlist configuration.
+func TestAdminAllowedCIDRsConfig(t *testing.T) {
+	cfg := DefaultConfig()
+	if got := cfg.GetAdminAllowedCIDRs(); len(got) != 0 {
+		t.Fatalf("default GetAdminAllowedCIDRs() = %v, want empty", got)
+	}
+
+	cfg.AdminAllowedCIDRs = []string{"  192.168.1.0/24  ", "10.0.0.5", ""}
+	got := cfg.GetAdminAllowedCIDRs()
+	if len(got) != 2 || got[0] != "192.168.1.0/24" || got[1] != "10.0.0.5" {
+		t.Fatalf("GetAdminAllowedCIDRs() = %v, want [192.168.1.0/24 10.0.0.5]", got)
+	}
+}
+
+// TestDisableQuickConnectConfig verifies QuickConnect disable flag.
+func TestDisableQuickConnectConfig(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.IsQuickConnectDisabled() {
+		t.Fatal("default IsQuickConnectDisabled() = true, want false")
+	}
+
+	cfg.DisableQuickConnect = true
+	if !cfg.IsQuickConnectDisabled() {
+		t.Fatal("IsQuickConnectDisabled() = false, want true")
+	}
+}
+
+// TestSecurityConfigYAMLRoundTrip verifies the new security settings survive
+// a YAML write/read cycle.
+func TestSecurityConfigYAMLRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yml")
+	cfg := DefaultConfig()
+	cfg.configPath = cfgPath
+	cfg.AdminAllowedCIDRs = []string{"192.168.1.0/24"}
+	cfg.DisableQuickConnect = true
+	cfg.TLSCertFile = "/etc/tektifin/cert.pem"
+	cfg.TLSKeyFile = "/etc/tektifin/key.pem"
+	hsts := 86400
+	cfg.HSTSMaxAgeSeconds = &hsts
+	cfg.MaxConcurrentConnections = 256
+
+	if err := cfg.SetDefaultStreamMode("proxy"); err != nil {
+		t.Fatalf("persist config: %v", err)
+	}
+	reloaded, err := Load(cfgPath)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if got := reloaded.GetAdminAllowedCIDRs(); len(got) != 1 || got[0] != "192.168.1.0/24" {
+		t.Fatalf("admin_allowed_cidrs = %v", got)
+	}
+	if !reloaded.IsQuickConnectDisabled() {
+		t.Fatal("disable_quick_connect not persisted")
+	}
+	if !reloaded.TLSEnabled() {
+		t.Fatal("TLS not enabled after round-trip")
+	}
+	cert, key := reloaded.GetTLSFiles()
+	if cert != "/etc/tektifin/cert.pem" || key != "/etc/tektifin/key.pem" {
+		t.Fatalf("tls files = %q, %q", cert, key)
+	}
+	if got := reloaded.GetHSTSMaxAgeSeconds(); got != 86400 {
+		t.Fatalf("hsts_max_age_seconds = %d, want 86400", got)
+	}
+	if got := reloaded.GetMaxConcurrentConnections(); got != 256 {
+		t.Fatalf("max_concurrent_connections = %d, want 256", got)
 	}
 }
 

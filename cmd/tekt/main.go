@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -165,12 +166,9 @@ func runServe(args []string) {
 		}
 	})
 
-	srv := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           root,
-		ReadHeaderTimeout: 15 * time.Second,
-		IdleTimeout:       90 * time.Second,
-	}
+	trustedProxies := jellyfin.ParseIPNets(cfg.GetTrustedProxies())
+	rootWithHeaders := securityHeadersMiddleware(root, cfg, trustedProxies)
+	srv := hardenedServerConfig(cfg.ListenAddr, rootWithHeaders)
 
 	// Auto-backfill BlurHashes for already-cached artwork on disk (<0.5s, zero network)
 	go func() {
@@ -202,10 +200,18 @@ func runServe(args []string) {
 	}
 
 	go func() {
-		log.Printf("[tektifin] %s listening on %s (server_id=%s signed_302=%v tmdb=%v)",
-			version, cfg.ListenAddr, serverID, dav.CanSignStream(), cfg.GetTMDBKey() != "")
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Printf("[tektifin] %s listening on %s (server_id=%s signed_302=%v tmdb=%v tls=%v)",
+			version, cfg.ListenAddr, serverID, dav.CanSignStream(), cfg.GetTMDBKey() != "", cfg.TLSEnabled())
+		ln, err := net.Listen("tcp", cfg.ListenAddr)
+		if err != nil {
 			log.Fatalf("listen: %v", err)
+		}
+		maxConns := cfg.GetMaxConcurrentConnections()
+		if maxConns > 0 {
+			ln = newLimitedListener(ln, maxConns)
+		}
+		if err := serveWithTLS(srv, ln, cfg); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("serve: %v", err)
 		}
 	}()
 
@@ -302,7 +308,11 @@ func daemonBaseURL(cfg *config.Config, override string) string {
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]" // a bare IPv6 literal needs brackets in a URL
 	}
-	return "http://" + host + ":" + port
+	scheme := "http"
+	if cfg.TLSEnabled() {
+		scheme = "https"
+	}
+	return scheme + "://" + host + ":" + port
 }
 
 // tryDaemonScan hands the scan to a running daemon over /internal/rescan and
@@ -341,13 +351,20 @@ func tryDaemonScan(cfg *config.Config, o scanOptions) bool {
 	if o.async {
 		timeout = 15 * time.Second
 	}
+	transport := &http.Transport{
+		// A closed port must fail in seconds, not stall behind the OS SYN
+		// retry budget, because the fallback below only runs on error.
+		DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
+	}
+	// When the daemon uses native TLS, loopback self-calls need InsecureSkipVerify
+	// because public certs are issued for the domain name, not 127.0.0.1.
+	// Never skip verification for non-loopback -url overrides.
+	if cfg.TLSEnabled() && o.serverURL == "" {
+		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // loopback only
+	}
 	client := &http.Client{
-		Timeout: timeout,
-		Transport: &http.Transport{
-			// A closed port must fail in seconds, not stall behind the OS SYN
-			// retry budget, because the fallback below only runs on error.
-			DialContext: (&net.Dialer{Timeout: 2 * time.Second}).DialContext,
-		},
+		Timeout:   timeout,
+		Transport: transport,
 	}
 	resp, err := client.Do(req)
 	if err != nil {

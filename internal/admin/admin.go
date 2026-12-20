@@ -34,17 +34,23 @@ type Handler struct {
 	qc       *jellyfin.QuickConnectStore
 	active   *jellyfin.ActiveSessionTracker
 	serverID string
+
+	// Network policy, parsed once so no request pays for CIDR parsing.
+	trustedProxies   []*net.IPNet
+	adminAllowedNets []*net.IPNet
 }
 
 func NewHandler(cfg *config.Config, st *store.Store, dav storage.Backend, sc *metadata.Scanner, qc *jellyfin.QuickConnectStore, active *jellyfin.ActiveSessionTracker, serverID string) *Handler {
 	return &Handler{
-		cfg:      cfg,
-		store:    st,
-		dav:      dav,
-		scanner:  sc,
-		qc:       qc,
-		active:   active,
-		serverID: serverID,
+		cfg:              cfg,
+		store:            st,
+		dav:              dav,
+		scanner:          sc,
+		qc:               qc,
+		active:           active,
+		serverID:         serverID,
+		trustedProxies:   jellyfin.ParseIPNets(cfg.GetTrustedProxies()),
+		adminAllowedNets: jellyfin.ParseIPNets(cfg.GetAdminAllowedCIDRs()),
 	}
 }
 
@@ -75,9 +81,18 @@ func (h *Handler) HandleInternalRescan(w http.ResponseWriter, r *http.Request) {
 			host = r.RemoteAddr
 		}
 		ip := net.ParseIP(host)
-		if ip == nil || !ip.IsLoopback() || r.Header.Get("X-Forwarded-For") != "" {
+		if ip == nil || !ip.IsLoopback() {
 			http.Error(w, "loopback only", http.StatusForbidden)
 			return
+		}
+		// When no internal token is set (loopback-only mode), reject any request
+		// that carries forwarding headers: a proxy in front could be spoofing the
+		// loopback peer address.
+		for _, hdr := range []string{"X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP", "Forwarded", "X-Forwarded-Host", "X-Forwarded-Proto"} {
+			if r.Header.Get(hdr) != "" {
+				http.Error(w, "forwarding headers not allowed", http.StatusForbidden)
+				return
+			}
 		}
 	}
 	var req rescanRequest
@@ -213,6 +228,20 @@ func rescanPaths(r *http.Request, req rescanRequest) []string {
 
 // ServeHTTP handles /admin UI and /admin/api/* management endpoints.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// Admin IP allowlist: if configured, only allow requests from allowed CIDRs.
+	if len(h.adminAllowedNets) > 0 {
+		clientIP := jellyfin.ClientIPForRequest(r, h.trustedProxies)
+		if !jellyfin.IPInNets(clientIP, h.adminAllowedNets) {
+			http.Error(w, "admin access restricted", http.StatusForbidden)
+			return
+		}
+	}
+
+	// All /admin/api/* responses must never be cached.
+	if strings.HasPrefix(r.URL.Path, "/admin/api/") && w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
+
 	p := strings.TrimRight(r.URL.Path, "/")
 	if p == "" || p == "/admin" || p == "/" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

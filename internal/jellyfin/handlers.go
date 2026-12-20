@@ -25,17 +25,19 @@ import (
 
 // Handler serves the Jellyfin 10.10 REST API surface for Fladder, Findroid, Infuse, Kodi, and Seerr.
 type Handler struct {
-	cfg      *config.Config
-	store    *store.Store
-	dav      storage.Backend
-	fetcher  *metadata.Fetcher
-	scanner  *metadata.Scanner
-	subs     *subtitles.Client
-	qc       *QuickConnectStore
-	active   *ActiveSessionTracker
-	auth     *authRateLimiter
-	ws       *WSHub
-	serverID string
+	cfg       *config.Config
+	store     *store.Store
+	dav       storage.Backend
+	fetcher   *metadata.Fetcher
+	scanner   *metadata.Scanner
+	subs      *subtitles.Client
+	qc        *QuickConnectStore
+	active    *ActiveSessionTracker
+	auth      *authRateLimiter
+	qcInit    *authRateLimiter // per-IP limit for /QuickConnect/Initiate
+	qcConnect *authRateLimiter // per-IP limit for /QuickConnect/Connect
+	ws        *WSHub
+	serverID  string
 
 	// Network policy, parsed once from config so no request pays for CIDR parsing.
 	trustedProxies []*net.IPNet
@@ -78,6 +80,8 @@ func NewHandler(cfg *config.Config, st *store.Store, dav storage.Backend, fetche
 		qc:             NewQuickConnectStore(),
 		active:         NewActiveSessionTracker(),
 		auth:           newAuthRateLimiter(),
+		qcInit:         newRateLimiter(qcInitiateRateLimitMax, qcRateLimitWindow, qcRateLimitMaxKeys),
+		qcConnect:      newRateLimiter(qcConnectRateLimitMax, qcRateLimitWindow, qcRateLimitMaxKeys),
 		ws:             NewWSHub(),
 		serverID:       serverID,
 		trickCache:     make(map[string]trickplayCacheEntry),
@@ -223,7 +227,13 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 	// --- Public Unauthenticated Endpoints ---
 	switch {
-	case lowerTrim == "/healthz":
+	case lowerTrim == "/health" || lowerTrim == "/healthz":
+		if lowerTrim == "/health" {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("Healthy"))
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "server": h.cfg.ServerName})
 		return
 	case lowerTrim == "/system/info/public":
@@ -240,27 +250,67 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	case lowerTrim == "/quickconnect/enabled":
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if h.cfg.IsQuickConnectDisabled() {
+			writeJSON(w, http.StatusOK, false)
+			return
+		}
 		writeJSON(w, http.StatusOK, true)
 		return
 	case lowerTrim == "/quickconnect/initiate" && (r.Method == http.MethodPost || r.Method == http.MethodGet):
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if h.cfg.IsQuickConnectDisabled() {
+			writeWireException(w, wireExceptionAuthentication)
+			return
+		}
 		h.handleQuickConnectInitiate(w, r)
 		return
 	case lowerTrim == "/quickconnect/connect" && r.Method == http.MethodGet:
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if h.cfg.IsQuickConnectDisabled() {
+			writeWireException(w, wireExceptionAuthentication)
+			return
+		}
 		h.handleQuickConnectConnect(w, r)
 		return
 	case lowerTrim == "/users/authenticatewithquickconnect" && r.Method == http.MethodPost:
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		if h.cfg.IsQuickConnectDisabled() {
+			writeWireException(w, wireExceptionAuthentication)
+			return
+		}
 		h.handleAuthenticateWithQuickConnect(w, r)
 		return
 	case lowerTrim == "/users/public":
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		h.handleUsersPublic(w, r)
 		return
 	case lowerTrim == "/users/authenticatebyname" && r.Method == http.MethodPost:
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		h.handleAuthenticateByName(w, r)
 		return
 	case lowerTrim == "/users/forgotpassword" && r.Method == http.MethodPost:
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		h.handleForgotPassword(w, r)
 		return
 	case lowerTrim == "/users/forgotpassword/pin" && r.Method == http.MethodPost:
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		h.handleForgotPasswordPin(w, r)
 		return
 	// Public artwork reads only: POST/DELETE fall through to the authenticated
@@ -287,6 +337,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r = withAuth(r, u, sess, cm)
+
+	// Authenticated API responses must never be cached by Cloudflare or any CDN.
+	// Set no-store unless an explicit Cache-Control was already written (e.g. images).
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 
 	// --- Authenticated Endpoints ---
 	switch {
@@ -803,7 +859,23 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 // --- Quick Connect Handlers ---
 
+// rateLimitCheck applies a per-IP sliding-window rate limit. On failure it writes
+// 429 with Retry-After and returns false.
+func (h *Handler) rateLimitCheck(w http.ResponseWriter, r *http.Request, limiter *authRateLimiter) bool {
+	ip := h.clientIP(r)
+	if ok, retryAfter := limiter.allow(ip, time.Now()); !ok {
+		seconds := int((retryAfter + time.Second - 1) / time.Second)
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		writeWireStatus(w, http.StatusTooManyRequests)
+		return false
+	}
+	return true
+}
+
 func (h *Handler) handleQuickConnectInitiate(w http.ResponseWriter, r *http.Request) {
+	if !h.rateLimitCheck(w, r, h.qcInit) {
+		return
+	}
 	cm := ParseMediaBrowserAuth(r)
 	e := h.qc.Initiate(cm)
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -819,6 +891,9 @@ func (h *Handler) handleQuickConnectInitiate(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *Handler) handleQuickConnectConnect(w http.ResponseWriter, r *http.Request) {
+	if !h.rateLimitCheck(w, r, h.qcConnect) {
+		return
+	}
 	secret := queryAny(r.URL.Query(), "secret", "Secret")
 	if strings.TrimSpace(secret) == "" {
 		writeWireValidationProblem(w, "secret", "The secret field is required.")
@@ -861,6 +936,9 @@ func (h *Handler) handleQuickConnectAuthorize(w http.ResponseWriter, r *http.Req
 }
 
 func (h *Handler) handleAuthenticateWithQuickConnect(w http.ResponseWriter, r *http.Request) {
+	if !h.rateLimitCheck(w, r, h.auth) {
+		return
+	}
 	var body struct {
 		Secret string `json:"Secret"`
 	}
@@ -1074,13 +1152,10 @@ func (h *Handler) handleUpdateUserConfig(w http.ResponseWriter, r *http.Request,
 }
 
 func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Request) {
-	ip := h.clientIP(r)
-	if ok, retryAfter := h.auth.allow(ip, time.Now()); !ok {
-		seconds := int((retryAfter + time.Second - 1) / time.Second)
-		w.Header().Set("Retry-After", strconv.Itoa(seconds))
-		writeWireStatus(w, http.StatusTooManyRequests)
+	if !h.rateLimitCheck(w, r, h.auth) {
 		return
 	}
+	ip := h.clientIP(r)
 	var body struct {
 		Username string `json:"Username"`
 		Pw       string `json:"Pw"`

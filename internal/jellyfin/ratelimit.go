@@ -12,6 +12,13 @@ const (
 	authRateLimitMax     = 15
 	authRateLimitMaxKeys = 1024
 	authRateLimitWindow  = 5 * time.Minute
+
+	// QuickConnect rate limits: per-IP sliding-window limiters to prevent
+	// internet scanners from evicting legitimate TV codes from the 64-entry store.
+	qcInitiateRateLimitMax = 15  // per 5m: initiate new codes
+	qcConnectRateLimitMax  = 120 // per 5m: poll for status (1 poll per 2.5s)
+	qcRateLimitMaxKeys     = 1024
+	qcRateLimitWindow      = 5 * time.Minute
 )
 
 // authRateLimiter is a bounded in-memory sliding-window limiter. The map never
@@ -29,11 +36,16 @@ type authAttempts struct {
 }
 
 func newAuthRateLimiter() *authRateLimiter {
+	return newRateLimiter(authRateLimitMax, authRateLimitWindow, authRateLimitMaxKeys)
+}
+
+// newRateLimiter creates a bounded sliding-window limiter with custom parameters.
+func newRateLimiter(max int, window time.Duration, maxKeys int) *authRateLimiter {
 	return &authRateLimiter{
 		entries: make(map[string]*authAttempts),
-		window:  authRateLimitWindow,
-		max:     authRateLimitMax,
-		maxKeys: authRateLimitMaxKeys,
+		window:  window,
+		max:     max,
+		maxKeys: maxKeys,
 	}
 }
 
@@ -111,10 +123,10 @@ func (l *authRateLimiter) evictLocked(now time.Time) {
 	}
 }
 
-// requestClientIP extracts the caller address from the reverse proxy headers this
-// deployment sets. It deliberately does not decide whether those headers may be
-// believed: callers go through Handler.clientIP, which honors them only for a
-// trusted direct peer.
+// requestClientIP extracts the caller address from proxy headers WITHOUT
+// trusted-proxy gating. Deprecated: use ClientIPForRequest instead, which
+// only honors forwarding headers when the direct peer is a trusted proxy.
+// Kept for backward compatibility with existing tests.
 func requestClientIP(r *http.Request) string {
 	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
 		return ip

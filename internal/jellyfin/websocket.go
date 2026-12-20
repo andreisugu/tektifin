@@ -567,6 +567,24 @@ func (c *wsClient) dispatch(payload []byte, opcode byte) {
 // the hub. Authentication already happened in serve(), so an unauthenticated
 // caller never reaches this function.
 func (h *Handler) handleWebSocket(w http.ResponseWriter, r *http.Request) {
+	// CSWSH (Cross-Site WebSocket Hijacking) protection: when an Origin header
+	// is present and a CORS allowlist is configured, only allow the upgrade if
+	// the origin is in the allowlist or matches the request's own origin.
+	// Native mobile/TV clients (no Origin header) and wildcard CORS are unaffected.
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && h != nil && !h.corsAllowAll {
+		originLower := strings.ToLower(origin)
+		_, inAllowlist := h.corsOrigins[originLower]
+		// Also allow the request's own origin (scheme://host).
+		scheme := "http"
+		if IsHTTPSRequest(r, h.trustedProxies) {
+			scheme = "https"
+		}
+		ownOrigin := scheme + "://" + r.Host
+		if !inAllowlist && originLower != strings.ToLower(ownOrigin) {
+			writeWireStatus(w, http.StatusForbidden)
+			return
+		}
+	}
 	if r.Method != http.MethodGet ||
 		!wsHeaderContains(r.Header, "Connection", "upgrade") ||
 		!wsHeaderContains(r.Header, "Upgrade", "websocket") ||
