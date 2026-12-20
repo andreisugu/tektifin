@@ -408,6 +408,11 @@ func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
 			ID: seriesID, LibraryID: libraryID, ParentID: libraryID, Kind: "Series",
 			Name: seriesName, SortName: store.SortName(seriesName), Year: 2024,
 			Status: "Continuing", Overview: "Disposable parity series.",
+			ProviderIDs: map[string]string{
+				"Imdb": fmt.Sprintf("tt9999999%d", seriesNumber),
+				"Tmdb": fmt.Sprintf("99999900%d", seriesNumber),
+				"Tvdb": fmt.Sprintf("99999910%d", seriesNumber),
+			},
 		}); err != nil {
 			t.Fatalf("seed series %s: %v", seriesName, err)
 		}
@@ -502,6 +507,7 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 		Kind: "Movie", Name: "Fixture", OriginalTitle: "Fixture", RelPath: "Movies/Fixture (2024)/Fixture (2024).mp4",
 		Year: 2024, OfficialRating: "PG-13", Genres: []string{"Action", "Drama"},
 		Tags: []string{"fixture"}, Overview: "Synthetic parity fixture.",
+		ProviderIDs:  map[string]string{"Imdb": "tt99999990", "Tmdb": "999999900"},
 		RuntimeTicks: 10_000_000, Container: "mp4", SizeBytes: 1024,
 	}); err != nil {
 		t.Fatalf("seed movie: %v", err)

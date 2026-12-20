@@ -44,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v8"
+SCENARIO_VERSION = "tier1-scenarios-v9"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -65,6 +65,13 @@ TV_LIBRARY = "TV"
 TV_SERIES = ("Probe Show 1", "Probe Show 2")
 TV_RUNTIME_SECONDS = 310
 TV_FUTURE_AIR_DATE = "2099-01-01"
+# Deliberately nonexistent provider IDs keep the NFO fixture offline and
+# deterministic while exercising presence filters in both polarities.
+MOVIE_PROVIDER_IDS = {"Imdb": "tt99999990", "Tmdb": "999999900"}
+TV_PROVIDER_IDS = (
+    {"Imdb": "tt99999991", "Tmdb": "999999001", "Tvdb": "999999101"},
+    {"Imdb": "tt99999992", "Tmdb": "999999002", "Tvdb": "999999102"},
+)
 
 _HEX_ID = re.compile(r"^[0-9a-fA-F]{32}$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
@@ -251,7 +258,7 @@ def generate_media_fixture(media_root: Path) -> None:
     if proc.returncode != 0:
         raise HarnessError(f"failed to generate disposable capture movie: {proc.stderr.strip()}")
     nfo = f"""<?xml version=\"1.0\" encoding=\"utf-8\"?>
-<movie><title>{MEDIA_TITLE}</title><originaltitle>{MEDIA_TITLE}</originaltitle><plot>{MEDIA_OVERVIEW}</plot><year>{MEDIA_YEAR}</year><genre>{MEDIA_GENRES[0]}</genre><genre>{MEDIA_GENRES[1]}</genre><mpaa>{MEDIA_RATING}</mpaa><tag>{MEDIA_TAGS[0]}</tag></movie>
+<movie><title>{MEDIA_TITLE}</title><originaltitle>{MEDIA_TITLE}</originaltitle><plot>{MEDIA_OVERVIEW}</plot><year>{MEDIA_YEAR}</year><genre>{MEDIA_GENRES[0]}</genre><genre>{MEDIA_GENRES[1]}</genre><mpaa>{MEDIA_RATING}</mpaa><tag>{MEDIA_TAGS[0]}</tag><imdbid>{MOVIE_PROVIDER_IDS['Imdb']}</imdbid><tmdbid>{MOVIE_PROVIDER_IDS['Tmdb']}</tmdbid><uniqueid type="imdb" default="true">{MOVIE_PROVIDER_IDS['Imdb']}</uniqueid><uniqueid type="tmdb">{MOVIE_PROVIDER_IDS['Tmdb']}</uniqueid></movie>
 """
     (movie_dir / "movie.nfo").write_text(nfo)
     (movie_dir / f"{MEDIA_TITLE} ({MEDIA_YEAR}).nfo").write_text(nfo)
@@ -278,10 +285,14 @@ def generate_tv_fixture(media_root: Path) -> None:
             series_dir = media_root / TV_LIBRARY / f"{series_name} ({MEDIA_YEAR})"
             season_dir = series_dir / "Season 01"
             season_dir.mkdir(parents=True, exist_ok=True)
+            provider_ids = TV_PROVIDER_IDS[series_index - 1]
             (series_dir / "tvshow.nfo").write_text(
                 '<?xml version="1.0" encoding="utf-8"?>\n'
                 f"<tvshow><title>{series_name}</title><plot>Disposable parity series.</plot>"
-                f"<year>{MEDIA_YEAR}</year><status>Continuing</status></tvshow>\n"
+                f"<year>{MEDIA_YEAR}</year><status>Continuing</status>"
+                f"<imdbid>{provider_ids['Imdb']}</imdbid><tmdbid>{provider_ids['Tmdb']}</tmdbid><tvdbid>{provider_ids['Tvdb']}</tvdbid>"
+                f"<uniqueid type=\"imdb\" default=\"true\">{provider_ids['Imdb']}</uniqueid>"
+                f"<uniqueid type=\"tmdb\">{provider_ids['Tmdb']}</uniqueid><uniqueid type=\"tvdb\">{provider_ids['Tvdb']}</uniqueid></tvshow>\n"
             )
             for episode, aired in ((1, "2024-01-01"), (2, "2024-01-08"), (3, TV_FUTURE_AIR_DATE)):
                 stem = f"{series_name} - S01E{episode:02d}"
@@ -358,9 +369,9 @@ def ensure_official_media_library(base_url: str) -> None:
         key: item[key]
         for key in ("Id", "Name", "ProductionYear", "OfficialRating", "Genres", "Tags", "Overview")
     }
-    # Keep the fixture offline and deterministic even if a previous scan found
-    # an external provider match. No real provider ID is part of this fixture.
-    editable["ProviderIds"] = {}
+    # Preserve only the deliberately nonexistent NFO IDs. This keeps the
+    # fixture offline and deterministic while exercising provider-presence filters.
+    editable["ProviderIds"] = dict(MOVIE_PROVIDER_IDS)
     update_status, _, update_body = http_request(
         base_url,
         "POST",
@@ -383,6 +394,7 @@ def ensure_official_media_library(base_url: str) -> None:
         "Genres": MEDIA_GENRES,
         "Tags": MEDIA_TAGS,
         "Overview": MEDIA_OVERVIEW,
+        "ProviderIds": MOVIE_PROVIDER_IDS,
     }
     actual = {key: stored.get(key) for key in expected}
     if actual != expected:
@@ -425,6 +437,16 @@ def ensure_official_media_library(base_url: str) -> None:
     for episode in episodes:
         if episode.get("RunTimeTicks", 0) <= 300 * 10_000_000:
             raise HarnessError(f"TV fixture runtime is too short for Resume: {episode.get('RunTimeTicks')!r}")
+    status, _, body = http_request(
+        base_url,
+        "GET",
+        "/Items?Recursive=true&IncludeItemTypes=Series&Fields=ProviderIds",
+        headers={"X-Emby-Token": token},
+    )
+    series = json.loads(body) if body else {}
+    actual_provider_ids = [item.get("ProviderIds") for item in series.get("Items", [])]
+    if status != 200 or actual_provider_ids != list(TV_PROVIDER_IDS):
+        raise HarnessError(f"TV provider IDs did not persist exactly: status={status}, actual={actual_provider_ids!r}")
     status, _, body = http_request(base_url, "GET", "/Shows/Upcoming", headers={"X-Emby-Token": token})
     upcoming = json.loads(body) if body else {}
     if status != 200 or upcoming.get("TotalRecordCount", 0) != 2:
@@ -1028,7 +1050,11 @@ def p17_scenario() -> dict[str, Any]:
         p1_step("p17-userdata-rating-invalid", "Out-of-range rating is rejected", "POST", "/UserItems/{{movie_id}}/UserData", token=viewer, body=json_body({"Rating": 99}), shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
         p1_step("p17-userdata-rating-preserved", "Rejected rating preserves the prior value", "GET", "/UserItems/{{movie_id}}/UserData", token=viewer, shapeDepth=1, valueChecks={"path": "Rating", "equals": 10}),
 
-        p1_step("p17-playbackinfo-empty", "PlaybackInfo accepts an empty body", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=raw_body(""), shapeDepth=1),
+        p1_step("p17-playbackinfo-empty", "PlaybackInfo accepts an empty body and stamps direct-play source fields", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=raw_body(""), shapeDepth=1, valueChecks=[
+            {"path": "MediaSources.0.HasSegments", "equals": False},
+            {"path": "MediaSources.0.UseMostCompatibleTranscodingProfile", "equals": False},
+            {"path": "MediaSources.0.RequiredHttpHeaders", "equals": {}},
+        ]),
         p1_step("p17-playbackinfo-null", "PlaybackInfo accepts literal null", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=raw_body("null"), shapeDepth=1),
         p1_step("p17-playbackinfo-malformed", "PlaybackInfo rejects malformed JSON", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=raw_body('{"MediaSourceId":'), shapeDepth=2),
         p1_step("p17-playbackinfo-body-user-acl", "PlaybackInfo enforces body UserId ACL without a query target", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=json_body({"UserId": "{{admin_id}}"}), shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
@@ -1052,9 +1078,43 @@ def p17_scenario() -> dict[str, Any]:
         p1_step("p17-item-update-malformed", "Item update rejects malformed JSON", "POST", "/Items/{{movie_id}}", body=raw_body('{"Name":'), shapeDepth=2),
         p1_step("p17-item-update-empty-object", "Item update safely rejects an empty object", "POST", "/Items/{{movie_id}}", body=json_body({}), shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
     ])
+
+    steps.extend([
+        p1_step("p17-presence-movie-absent", "Movie presence filters are absent by default", "GET", "/Items?Recursive=true&IncludeItemTypes=Movie", shapeDepth=1, valueChecks={"path": "TotalRecordCount", "equals": 1}),
+        p1_step("p17-presence-series-absent", "Series presence filters are absent by default", "GET", "/Items?Recursive=true&IncludeItemTypes=Series", shapeDepth=1, valueChecks={"path": "TotalRecordCount", "equals": 2}),
+    ])
+    presence_cases = (
+        ("HasOverview", "Movie", 1, 0), ("HasOverview", "Series", 2, 0),
+        ("HasOfficialRating", "Movie", 1, 0), ("HasOfficialRating", "Series", 0, 2),
+        ("HasImdbId", "Movie", 1, 0), ("HasImdbId", "Series", 2, 0),
+        ("HasTmdbId", "Movie", 1, 0), ("HasTmdbId", "Series", 2, 0),
+        ("HasTvdbId", "Movie", 0, 1), ("HasTvdbId", "Series", 2, 0),
+    )
+    for param, kind, true_total, false_total in presence_cases:
+        for raw_value, expected_total in (("true", true_total), ("false", false_total)):
+            checks = [{"path": "TotalRecordCount", "equals": expected_total}]
+            if expected_total == 0:
+                checks.append({"path": "Items", "equals": []})
+            steps.append(p1_step(
+                f"p17-presence-{param.lower()}-{kind.lower()}-{raw_value}",
+                f"{kind} {param}={raw_value} applies the official presence polarity",
+                "GET", f"/Items?Recursive=true&IncludeItemTypes={kind}&{param}={raw_value}",
+                shapeDepth=1, valueChecks=checks,
+            ))
+    for param, _kind, _true_total, _false_total in presence_cases[::2]:
+        field = param[0].lower() + param[1:]
+        steps.append(p1_step(
+            f"p17-presence-{param.lower()}-invalid",
+            f"{param} rejects a non-boolean value",
+            "GET", f"/Items?Recursive=true&IncludeItemTypes=Movie&{param}=garbage",
+            shapeDepth=2, valueChecks=[
+                {"path": "status", "equals": 400},
+                {"path": f"errors.{field}.0", "equals": "The value 'garbage' is not valid."},
+            ],
+        ))
     return {
         "id": "p17_client_flow",
-        "description": "P1-7 official client paging, target ACL, DTO omission, UserData, PlaybackInfo, Sessions and item-body behavior.",
+        "description": "P1-7 official client paging, target ACL, DTO omission, presence filters, UserData, PlaybackInfo, Sessions and item-body behavior.",
         "steps": steps,
     }
 

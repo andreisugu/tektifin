@@ -422,6 +422,10 @@ def compute_model(data: dict[str, Any]) -> dict[str, Any]:
         "impl_clean": impl - sum(1 for op in operations if op["status"] == "implemented" and op["note"]),
         "tier1_steps": sum(len(scenario["steps"]) for scenario in data["golden"]["scenarios"]),
         "tier1_scenarios": len(data["golden"]["scenarios"]),
+        "tier1_p17_steps": sum(
+            len(scenario["steps"]) for scenario in data["golden"]["scenarios"]
+            if scenario["id"] == "p17_client_flow"
+        ),
         "allowlist_count": len(data["allowlist"]["divergences"]),
     }
 
@@ -613,6 +617,11 @@ def apply_inline_rules(text: str, m: dict[str, Any], *, roadmap: bool) -> str:
         text = re.sub(
             r"The current (?:v\d+ )?capture replays \d+ steps(?: across \d+ scenarios)?",
             f"The current capture replays {m['tier1_steps']} steps across {m['tier1_scenarios']} scenarios",
+            text,
+        )
+        text = re.sub(
+            r"and \d+ P1-7 client",
+            f"and {m['tier1_p17_steps']} P1-7 client",
             text,
         )
         text = re.sub(
