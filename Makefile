@@ -1,5 +1,5 @@
 BINARY := tekt
-VERSION := 1.7.2
+VERSION := 1.8.0
 GOENV := GOTOOLCHAIN=local CGO_ENABLED=0
 
 .PHONY: all build test vet fmt tidy check-privacy check-docs test-differential clean

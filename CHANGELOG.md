@@ -4,11 +4,15 @@ All notable changes to Tektifin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-21
 
 ### Added
-- Public WWW and Cloudflare Tunnel hardening templates for `cloudflared`, Caddy, and Nginx, including native TLS, admin restrictions, internal-route blocking, rate limits, and unbuffered streaming/WebSocket proxy settings.
-- Documented `admin_allowed_cidrs`, `disable_quick_connect`, `tls_cert_file` / `tls_key_file`, `hsts_max_age_seconds`, and `max_concurrent_connections`, with proxy-header, CORS, and public media-edge guidance.
+- **Phase 1 Jellyfin 10.10.7 Core Client Parity (100% Complete):** Full Tier 0 OpenAPI inventory, Tier 1 golden wire fixtures (captured from official Jellyfin 10.10.7), and opt-in Tier 2 Podman differential harness across user policies/passwords (`P1-1`), playlist sharing & collections (`P1-2`), playstate/ratings/intros (`P1-3`), sessions/devices/tasks/telemetry (`P1-4`), indexed images & `UserImage` CRUD (`P1-5`), filters/grouping/API keys (`P1-6`), and browse/playback/DTO/ACL/tri-state filter parity (`P1-7`).
+- **Public Internet & Cloudflare Tunnel (`cloudflared`) Hardening:** Added `CF-Connecting-IP` + right-to-left untrusted `X-Forwarded-For` real-IP resolution, `admin_allowed_cidrs` IP allowlisting for `/admin` & `/admin/api/*`, `/internal/rescan` full forwarding-header rejection, bounded per-IP rate limiting on QuickConnect & password-reset endpoints (`disable_quick_connect` option), `/socket` CSWSH `Origin` validation, `Cache-Control: no-store` on authenticated APIs, `/health` endpoint, zero-allocation security headers/CSP/HSTS middleware, stdlib semaphore `max_concurrent_connections` listener cap, and optional native TLS 1.2+ (`tls_cert_file` / `tls_key_file`).
+- **Deployment Templates & Hardening Guide:** Added `deploy/cloudflared-config.example.yml`, `deploy/Caddyfile.example`, and `deploy/nginx-public.example.conf`, and expanded `deploy/config.example.yml`, `SECURITY.md`, and `README.md`.
+
+### Changed
+- Parallelized the `internal/jellyfin` test suite for faster CI runs with the Go race detector.
 
 ## [1.7.2] - 2026-12-14
 
