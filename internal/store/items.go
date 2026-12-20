@@ -835,9 +835,11 @@ func (s *Store) QueryItems(f ItemFilter) ([]*Item, int, error) {
 	// false=series with at least one unplayed episode. Mixed Movie,Series must
 	// NOT use aggregate semantics for series rows.
 	//
-	// PROBE-NEEDED: empty-series behavior (a Series with zero episodes) is
-	// unproven against the official server; the SQL below mirrors the official
-	// C# subquery shape without inventing a wire claim.
+	// PROVEN (digest-pinned Q3 items-width probe): a Series with zero episodes
+	// is PLAYED (vacuous truth) — it matches isPlayed=true, not isPlayed=false,
+	// and its UserData shows Played=true with UnplayedItemCount=0. The SQL
+	// below already yields that (NOT EXISTS unplayed episode over zero rows);
+	// the UserData hydration in batchUserData/GetUserData mirrors it.
 	if f.UserID != "" && f.IsPlayed != nil {
 		uid := NormalizeID(f.UserID)
 		seriesOnly := len(f.IncludeKinds) == 1 && f.IncludeKinds[0] == "Series"
@@ -1266,6 +1268,17 @@ func (s *Store) batchUserData(userID string, items []*Item, seriesIDs, seasonIDs
 			if total > 0 {
 				ud.Played = played >= total
 				ud.PlayedPercentage = float64(played) * 100.0 / float64(total)
+			} else {
+				// Official 10.10.7 (digest-pinned Q3 items-width probe): a
+				// Series with zero episodes is PLAYED (vacuous truth) —
+				// UserData.Played=true, UnplayedItemCount=0 — and matches
+				// isPlayed=true. The same aggregate rule applies to Seasons
+				// (empty-Season UserData is PROBE-NEEDED; kept consistent with
+				// Series). PlayedPercentage stays 0: the Q3 detail capture
+				// shows present-null while Tier 1 golden lists omit the key,
+				// so that detail-vs-list emission question is unresolved and
+				// the DTO shape is deliberately unchanged.
+				ud.Played = true
 			}
 		} else if it.RuntimeTicks > 0 && ud.PositionTicks > 0 {
 			ud.PlayedPercentage = float64(ud.PositionTicks) * 100.0 / float64(it.RuntimeTicks)
@@ -1617,6 +1630,11 @@ func (s *Store) GetUserData(userID string, it *Item) (*UserData, error) {
 		if totalEp > 0 {
 			ud.Played = playedEp >= totalEp
 			ud.PlayedPercentage = float64(playedEp) * 100.0 / float64(totalEp)
+		} else {
+			// Vacuous truth for zero-episode Series/Season, mirroring the
+			// batchUserData rollup (official 10.10.7 Q3 items-width probe:
+			// Played=true, UnplayedItemCount=0, matches isPlayed=true).
+			ud.Played = true
 		}
 	} else if it.RuntimeTicks > 0 && ud.PositionTicks > 0 {
 		ud.PlayedPercentage = float64(ud.PositionTicks) * 100.0 / float64(it.RuntimeTicks)

@@ -615,3 +615,136 @@ func TestIsPlayedTriStateAndSeriesAggregateP17(t *testing.T) {
 		t.Error("user2 Series-only isPlayed=false: PlayedShow must match (user2 played none of its episodes)")
 	}
 }
+
+// TestIsPlayedEmptySeriesVacuousP17 pins the digest-pinned Q3 items-width
+// probe verdict: official 10.10.7 treats a Series with zero episodes as
+// PLAYED (vacuous truth) — UserData.Played=true, UnplayedItemCount=0 — and it
+// matches isPlayed=true, not isPlayed=false. The same aggregate rule is
+// applied to empty Seasons for consistency (empty-Season UserData remains
+// PROBE-NEEDED upstream). PlayedPercentage intentionally stays 0/omitted:
+// the Q3 detail capture shows present-null while Tier 1 golden lists omit
+// the key, so that detail-vs-list emission question is unresolved and the
+// DTO shape is unchanged.
+func TestIsPlayedEmptySeriesVacuousP17(t *testing.T) {
+	st, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	libID := DeterministicID("library:EmptyLib")
+	if err := st.SyncLibraries([]Library{{ID: libID, Name: "EmptyLib", CollectionType: "tvshows", Prefix: "EmptyLib"}}); err != nil {
+		t.Fatal(err)
+	}
+	userID := ""
+	u, err := st.CreateUser("emptyuser", "pass", false, "auto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	userID = u.ID
+
+	emptySeriesID := DeterministicID("series:EmptyLib/Empty Show")
+	emptySeasonID := DeterministicID("season:EmptyLib/Empty Show/S1")
+	controlSeriesID := DeterministicID("series:EmptyLib/Control Show")
+	controlSeasonID := DeterministicID("season:EmptyLib/Control Show/S1")
+	controlEpID := DeterministicID("episode:EmptyLib/Control Show/S1E1")
+	for _, it := range []*Item{
+		{ID: emptySeriesID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Empty Show"},
+		{ID: emptySeasonID, LibraryID: libID, ParentID: emptySeriesID, SeriesID: emptySeriesID, Kind: "Season", Name: "Season 1", SeasonNum: 1},
+		{ID: controlSeriesID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Control Show"},
+		{ID: controlSeasonID, LibraryID: libID, ParentID: controlSeriesID, SeriesID: controlSeriesID, Kind: "Season", Name: "Season 1", SeasonNum: 1},
+		{ID: controlEpID, LibraryID: libID, ParentID: controlSeasonID, SeriesID: controlSeriesID, SeasonID: controlSeasonID, Kind: "Episode", Name: "Control Ep", SeasonNum: 1, EpisodeNum: 1},
+	} {
+		if err := st.UpsertItem(it); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Single-path hydration (GetUserData): empty series and empty season are
+	// played (vacuous), with zero unplayed count.
+	for _, id := range []string{emptySeriesID, emptySeasonID} {
+		it, err := st.GetItem(id, "", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ud, err := st.GetUserData(userID, it)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ud.Played {
+			t.Errorf("GetUserData(%s): empty folder must be Played=true (vacuous truth)", it.Name)
+		}
+		if ud.UnplayedItemCount != 0 {
+			t.Errorf("GetUserData(%s): UnplayedItemCount = %d, want 0", it.Name, ud.UnplayedItemCount)
+		}
+	}
+	// Control: a series with one unplayed episode is NOT played.
+	controlItem, err := st.GetItem(controlSeriesID, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	controlUD, err := st.GetUserData(userID, controlItem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if controlUD.Played {
+		t.Error("GetUserData(Control Show): series with an unplayed episode must be Played=false")
+	}
+	if controlUD.UnplayedItemCount != 1 {
+		t.Errorf("GetUserData(Control Show): UnplayedItemCount = %d, want 1", controlUD.UnplayedItemCount)
+	}
+
+	// Batch-path hydration via QueryItems with UserID set.
+	got, _, err := st.QueryItems(ItemFilter{
+		UserID: userID, IncludeKinds: []string{"Series"}, AllowedLibraryIDs: []string{libID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range got {
+		if it.UserData == nil {
+			t.Fatalf("QueryItems batch hydration: %s has no UserData", it.Name)
+		}
+		want := it.ID == emptySeriesID
+		if it.UserData.Played != want {
+			t.Errorf("batch hydration %s: Played = %v, want %v", it.Name, it.UserData.Played, want)
+		}
+	}
+
+	// Filter semantics: Series-only isPlayed=true includes the empty series
+	// (vacuous truth) and excludes the control; isPlayed=false is the inverse.
+	got, _, err = st.QueryItems(ItemFilter{
+		UserID: userID, IsPlayed: boolPtrP17(true),
+		IncludeKinds: []string{"Series"}, AllowedLibraryIDs: []string{libID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]bool{}
+	for _, it := range got {
+		names[it.Name] = true
+	}
+	if !names["Empty Show"] {
+		t.Errorf("Series-only isPlayed=true: empty series must match (vacuous truth), got %v", names)
+	}
+	if names["Control Show"] {
+		t.Errorf("Series-only isPlayed=true: control series with unplayed episode must NOT match, got %v", names)
+	}
+
+	got, _, err = st.QueryItems(ItemFilter{
+		UserID: userID, IsPlayed: boolPtrP17(false),
+		IncludeKinds: []string{"Series"}, AllowedLibraryIDs: []string{libID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names = map[string]bool{}
+	for _, it := range got {
+		names[it.Name] = true
+	}
+	if names["Empty Show"] {
+		t.Errorf("Series-only isPlayed=false: empty series must NOT match, got %v", names)
+	}
+	if !names["Control Show"] {
+		t.Errorf("Series-only isPlayed=false: control series must match, got %v", names)
+	}
+}
