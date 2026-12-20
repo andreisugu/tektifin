@@ -589,6 +589,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		h.handleLatest(w, r)
 		return
 	case (len(lowSegs) == 4 && lowSegs[0] == "users" && lowSegs[2] == "items" && lowSegs[3] == "resume") || lowerTrim == "/useritems/resume":
+		if len(lowSegs) == 4 {
+			r = requestWithUserIDP17(r, segs[1])
+		}
 		h.handleResume(w, r)
 		return
 	case len(lowSegs) == 5 && lowSegs[0] == "users" && lowSegs[2] == "items" && lowSegs[4] == "hidefromresume" && r.Method == http.MethodPost:
@@ -1296,20 +1299,44 @@ func (h *Handler) handleLatest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleResume(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
 	q := r.URL.Query()
-	parentID := queryAny(q, "parentId", "ParentId")
-	limit := queryInt(q, 20, "limit", "Limit")
-	items, total, err := h.store.ResumeItems(u.ID, parentID, u.EnabledLibraries, limit, u.MaxParentalRating)
-	if err != nil {
-		writeJSON(w, http.StatusOK, QueryResult{Items: []BaseItemDto{}})
+	startIndex, ok := p17Int32ParamP17(w, q, "startIndex", 0)
+	if !ok {
 		return
 	}
-	dtos := make([]BaseItemDto, 0, len(items))
-	for _, it := range items {
-		dtos = append(dtos, toBaseItemDto(it, h.serverID, false))
+	limit, ok := p17Int32ParamP17(w, q, "limit", 20)
+	if !ok {
+		return
 	}
-	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: total, StartIndex: 0})
+	if limit > store.MaxClientPageP17 {
+		limit = store.MaxClientPageP17
+	}
+	enableTotal, ok := p17BoolParamP17(w, q, "enableTotalRecordCount")
+	if !ok {
+		return
+	}
+	enableUserData, ok := p17BoolParamP17(w, q, "enableUserData")
+	if !ok {
+		return
+	}
+	enableImages, ok := p17BoolParamP17(w, q, "enableImages")
+	if !ok {
+		return
+	}
+	// PROBE-NEEDED: Resume's unknown-user wire shape is not captured; the
+	// shared resolver currently uses the proven UserData ProblemDetails shape.
+	u, ok := h.resolveUserDataTargetP17(w, r, "")
+	if !ok {
+		return
+	}
+	includeTotal := enableTotal == nil || *enableTotal
+	items, total, err := h.store.ResumeItemsPagedP17(u.ID, queryAny(q, "parentId", "ParentId"), u.EnabledLibraries, u.MaxParentalRating, startIndex, limit, includeTotal)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	dtos := p17ClientItemDTOsP17(items, u, h.serverID)
+	writeJSON(w, http.StatusOK, newQueryResultWireP17(dtos, total, startIndex, p17ClientDTOOptionsP17(enableUserData, enableImages)))
 }
 
 func (h *Handler) handleNextUp(w http.ResponseWriter, r *http.Request) {

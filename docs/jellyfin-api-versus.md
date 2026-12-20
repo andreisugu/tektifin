@@ -700,7 +700,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
 | GET | `/Items` | implemented | Q86 | accepts 32 of 86 query params; skips COUNT when EnableTotalRecordCount=false |
-| GET | `/UserItems/Resume` | implemented | Q15 | reads parentId/limit only; uses caller ACL; ignores userId and 12 other query params |
+| GET | `/UserItems/Resume` | implemented | Q15 | SQL startIndex/limit paging with independent totals; nonpositive limits return empty items while preserving total, negative start uses zero offset and echoes; disabled count is page length; self/admin userId path/query target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED) |
 | GET | `/UserItems/{itemId}/UserData` | implemented | Q1 | reads caller state; ignores userId query; UserItemDataDto missing Likes/Rating |
 | POST | `/UserItems/{itemId}/UserData` | implemented | Q1 · B:UpdateUserItemDataDto | writes caller state; ignores userId query; accepts PlaybackPositionTicks/Played/IsFavorite/PlayCount/LastPlayedDate; UserItemDataDto missing Likes/Rating |
 
@@ -1069,7 +1069,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
 | GET | `/Shows/NextUp` | implemented | Q15 | reads limit/seriesId/parentId/enableResumable only of 15 query params |
-| GET | `/Shows/Upcoming` | implemented | Q9 | BaseItemDto field omissions apply; ignores image/userdata query params |
+| GET | `/Shows/Upcoming` | implemented | Q9 | SQL startIndex/limit paging with page-length totals enabled/disabled; zero limit empty, negative limit defaults 30, negative start uses zero offset and echoes; self/admin userId target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED) |
 | GET | `/Shows/{seriesId}/Episodes` | implemented | Q14 | honors season/startIndex/limit/sortBy subset; BaseItemDto field omissions apply |
 | GET | `/Shows/{seriesId}/Seasons` | implemented | Q9 | BaseItemDto field omissions apply; ignores image/userdata query params |
 

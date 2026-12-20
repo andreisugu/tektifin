@@ -740,14 +740,45 @@ func (h *Handler) handleAncestors(w http.ResponseWriter, r *http.Request, itemID
 }
 
 func (h *Handler) handleUpcoming(w http.ResponseWriter, r *http.Request) {
-	u := currentUser(r)
-	limit := queryInt(r.URL.Query(), 30, "limit", "Limit")
-	ups, _ := h.store.ListUpcomingEpisodes(u.EnabledLibraries, limit, u.MaxParentalRating)
+	q := r.URL.Query()
+	startIndex, ok := p17Int32ParamP17(w, q, "startIndex", 0)
+	if !ok {
+		return
+	}
+	limit, ok := p17Int32ParamP17(w, q, "limit", 30)
+	if !ok {
+		return
+	}
+	if limit > store.MaxClientPageP17 {
+		limit = store.MaxClientPageP17
+	}
+	if _, ok := p17BoolParamP17(w, q, "enableTotalRecordCount"); !ok {
+		return
+	}
+	enableUserData, ok := p17BoolParamP17(w, q, "enableUserData")
+	if !ok {
+		return
+	}
+	enableImages, ok := p17BoolParamP17(w, q, "enableImages")
+	if !ok {
+		return
+	}
+	// PROBE-NEEDED: Upcoming's unknown-user wire shape is not captured; the
+	// shared resolver currently uses the proven UserData ProblemDetails shape.
+	u, ok := h.resolveUserDataTargetP17(w, r, "")
+	if !ok {
+		return
+	}
+	ups, err := h.store.ListUpcomingEpisodesPagedP17(u.EnabledLibraries, u.MaxParentalRating, startIndex, limit)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
 	dtos := make([]BaseItemDto, 0, len(ups))
 	for _, up := range ups {
 		dtos = append(dtos, toUpcomingEpisodeDto(up, h.serverID))
 	}
-	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+	writeJSON(w, http.StatusOK, newQueryResultWireP17(dtos, len(dtos), startIndex, p17ClientDTOOptionsP17(enableUserData, enableImages)))
 }
 
 func (h *Handler) handleMediaUpdated(w http.ResponseWriter, r *http.Request) {

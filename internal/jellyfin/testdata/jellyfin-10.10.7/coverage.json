@@ -2048,7 +2048,7 @@
    "operationId": "GetUpcomingEpisodes",
    "tag": "TvShows",
    "status": "implemented",
-   "note": "BaseItemDto field omissions apply; ignores image/userdata query params"
+   "note": "SQL startIndex/limit paging with page-length totals enabled/disabled; zero limit empty, negative limit defaults 30, negative start uses zero offset and echoes; self/admin userId target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED)"
   },
   {
    "method": "GET",
@@ -2536,7 +2536,7 @@
    "operationId": "GetResumeItems",
    "tag": "Items",
    "status": "implemented",
-   "note": "reads parentId/limit only; uses caller ACL; ignores userId and 12 other query params"
+   "note": "SQL startIndex/limit paging with independent totals; nonpositive limits return empty items while preserving total, negative start uses zero offset and echoes; disabled count is page length; self/admin userId path/query target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED)"
   },
   {
    "method": "POST",
