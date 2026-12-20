@@ -65,6 +65,14 @@ type Item struct {
 	CreatedAt        int64             `json:"created_at"`
 	UpdatedAt        int64             `json:"updated_at"`
 
+	// Image dimensions are captured at cache time from the same DecodeConfig the
+	// BlurHash reads; 0 means unknown (legacy caches predating the column), and
+	// the DTO omits Height/Width while the stored value is 0.
+	PrimaryImageWidth   int `json:"primary_image_width"`
+	PrimaryImageHeight  int `json:"primary_image_height"`
+	BackdropImageWidth  int `json:"backdrop_image_width"`
+	BackdropImageHeight int `json:"backdrop_image_height"`
+
 	// Hydrated fields (not stored directly in items table)
 	SeriesName       string        `json:"series_name,omitempty"`
 	SeasonName       string        `json:"season_name,omitempty"`
@@ -310,8 +318,9 @@ func (s *Store) UpsertItem(it *Item) error {
 			probed, metadata_fetched, primary_image_tag, backdrop_image_tag, thumb_image_tag, logo_image_tag,
 			primary_blurhash, backdrop_blurhash,
 			thumb_url, chapters_json, segments_json, segments_fetched, people_json, versions_json,
+			primary_image_width, primary_image_height, backdrop_image_width, backdrop_image_height,
 			parental_level, created_at, updated_at
-		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? IN ('Season','Episode') AND ? = '' THEN
+		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? IN ('Season','Episode') AND ? = '' THEN
 				COALESCE((SELECT p.parental_level FROM items p WHERE p.id = ?), 0)
 			ELSE ?
 			END,?,?)
@@ -357,6 +366,10 @@ func (s *Store) UpsertItem(it *Item) error {
 			segments_fetched = excluded.segments_fetched,
 			people_json = excluded.people_json,
 			versions_json = excluded.versions_json,
+			primary_image_width = excluded.primary_image_width,
+			primary_image_height = excluded.primary_image_height,
+			backdrop_image_width = excluded.backdrop_image_width,
+			backdrop_image_height = excluded.backdrop_image_height,
 			parental_level = excluded.parental_level,
 			updated_at = excluded.updated_at`,
 		it.ID, it.LibraryID, it.ParentID, it.SeriesID, it.SeasonID, it.Kind,
@@ -367,6 +380,7 @@ func (s *Store) UpsertItem(it *Item) error {
 		boolInt(it.Probed), boolInt(it.MetadataFetched), it.PrimaryImageTag, it.BackdropImageTag, it.ThumbImageTag, it.LogoImageTag,
 		it.PrimaryBlurHash, it.BackdropBlurHash,
 		it.ThumbURL, string(chaptersJSON), string(segmentsJSON), boolInt(it.SegmentsFetched), string(peopleJSON), string(versionsJSON),
+		it.PrimaryImageWidth, it.PrimaryImageHeight, it.BackdropImageWidth, it.BackdropImageHeight,
 		it.Kind, it.OfficialRating, it.SeriesID, RatingLevel(it.OfficialRating), it.CreatedAt, it.UpdatedAt,
 	); err != nil {
 		return err
@@ -1940,11 +1954,12 @@ func (s *Store) UpdateItemSegments(itemID string, segs []MediaSegment, fetched b
 	return err
 }
 
-// UpdateItemPrimaryTag persists a lazily cached thumbnail/poster tag and optional BlurHash on an item.
-func (s *Store) UpdateItemPrimaryTag(itemID, tag, blurhash string) error {
+// UpdateItemPrimaryTag persists a lazily cached thumbnail/poster tag, optional BlurHash,
+// and the dimensions captured at cache time on an item.
+func (s *Store) UpdateItemPrimaryTag(itemID, tag, blurhash string, width, height int) error {
 	_, err := s.db.Exec(
-		`UPDATE items SET primary_image_tag = ?, thumb_image_tag = ?, primary_blurhash = CASE WHEN ? != '' THEN ? ELSE primary_blurhash END, updated_at = ? WHERE id = ?`,
-		tag, tag, blurhash, blurhash, nowUnix(), NormalizeID(itemID),
+		`UPDATE items SET primary_image_tag = ?, thumb_image_tag = ?, primary_blurhash = CASE WHEN ? != '' THEN ? ELSE primary_blurhash END, primary_image_width = ?, primary_image_height = ?, updated_at = ? WHERE id = ?`,
+		tag, tag, blurhash, blurhash, width, height, nowUnix(), NormalizeID(itemID),
 	)
 	return err
 }
@@ -2520,6 +2535,7 @@ SELECT i.id, i.library_id, i.parent_id, i.series_id, i.season_id, i.kind,
        i.status, i.premiere_date, i.provider_ids_json, i.runtime_ticks, i.container,
        i.probed, i.metadata_fetched, i.primary_image_tag, i.backdrop_image_tag, i.thumb_image_tag, i.logo_image_tag,
        i.primary_blurhash, i.backdrop_blurhash,
+       i.primary_image_width, i.primary_image_height, i.backdrop_image_width, i.backdrop_image_height,
        i.thumb_url, i.chapters_json, i.segments_json, i.segments_fetched, i.people_json, i.versions_json,
        i.created_at, i.updated_at`
 
@@ -2540,6 +2556,7 @@ func scanItem(r rowScanner) (*Item, error) {
 		&it.Status, &it.PremiereDate, &provJSON, &it.RuntimeTicks, &it.Container,
 		&probedInt, &metaInt, &it.PrimaryImageTag, &it.BackdropImageTag, &it.ThumbImageTag, &it.LogoImageTag,
 		&it.PrimaryBlurHash, &it.BackdropBlurHash,
+		&it.PrimaryImageWidth, &it.PrimaryImageHeight, &it.BackdropImageWidth, &it.BackdropImageHeight,
 		&it.ThumbURL, &chaptersJSON, &segmentsJSON, &segFetchedInt, &peopleJSON, &versionsJSON,
 		&it.CreatedAt, &it.UpdatedAt,
 	)

@@ -63,9 +63,13 @@ func TestFetcherKeylessTVMazeAndAniListAndNFO(t *testing.T) {
 		t.Fatalf("missing TVMaze episode supplement: %+v", meta.Episodes)
 	}
 
-	tag, bh, err := f.CacheImage(context.Background(), "item123", "Primary", meta.PosterURL)
+	// imgBytes is a header-only fake JPEG, so no dimensions can be read from it.
+	tag, bh, width, height, err := f.CacheImage(context.Background(), "item123", "Primary", meta.PosterURL)
 	if err != nil || len(tag) != 8 {
 		t.Fatalf("CacheImage failed: tag=%q bh=%q err=%v", tag, bh, err)
+	}
+	if width != 0 || height != 0 {
+		t.Fatalf("CacheImage dimensions = %dx%d, want 0x0 for an undecodable fixture", width, height)
 	}
 	p := f.ImageFilePath("item123", "Primary")
 	if p == "" {

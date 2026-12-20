@@ -913,16 +913,20 @@ func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, s
 		ser.ProviderIDs[k] = v
 	}
 	if meta.PosterURL != "" && (forceMetadata || ser.PrimaryImageTag == "") {
-		if tag, bh, err := sc.fetcher.CacheImage(ctx, ser.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
+		if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, ser.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
 			ser.PrimaryImageTag = tag
+			ser.PrimaryImageWidth = width
+			ser.PrimaryImageHeight = height
 			if bh != "" {
 				ser.PrimaryBlurHash = bh
 			}
 		}
 	}
 	if meta.BackdropURL != "" && (forceMetadata || ser.BackdropImageTag == "") {
-		if tag, bh, err := sc.fetcher.CacheImage(ctx, ser.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
+		if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, ser.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
 			ser.BackdropImageTag = tag
+			ser.BackdropImageWidth = width
+			ser.BackdropImageHeight = height
 			if bh != "" {
 				ser.BackdropBlurHash = bh
 			}
@@ -1320,16 +1324,20 @@ func (sc *Scanner) persistMovie(ctx context.Context, lib store.Library, mc *movi
 			it.ProviderIDs[k] = v
 		}
 		if meta.PosterURL != "" && (forceMetadata || it.PrimaryImageTag == "") {
-			if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
+			if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
 				it.PrimaryImageTag = tag
+				it.PrimaryImageWidth = width
+				it.PrimaryImageHeight = height
 				if bh != "" {
 					it.PrimaryBlurHash = bh
 				}
 			}
 		}
 		if meta.BackdropURL != "" && (forceMetadata || it.BackdropImageTag == "") {
-			if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
+			if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
 				it.BackdropImageTag = tag
+				it.BackdropImageWidth = width
+				it.BackdropImageHeight = height
 				if bh != "" {
 					it.BackdropBlurHash = bh
 				}
@@ -1765,8 +1773,10 @@ func (sc *Scanner) applyLocalFolderAssets(ctx context.Context, it *store.Item, a
 	}
 	if assets.posterPath != "" && (forceMetadata || it.PrimaryImageTag == "") {
 		if raw, err := sc.dav.ReadSmallFile(ctx, assets.posterPath, 4*1024*1024); err == nil {
-			if tag, bh, err := sc.fetcher.CacheImageBytes(it.ID, "Primary", raw); err == nil && tag != "" {
+			if tag, bh, width, height, err := sc.fetcher.CacheImageBytes(it.ID, "Primary", raw); err == nil && tag != "" {
 				it.PrimaryImageTag = tag
+				it.PrimaryImageWidth = width
+				it.PrimaryImageHeight = height
 				if bh != "" {
 					it.PrimaryBlurHash = bh
 				}
@@ -1776,8 +1786,10 @@ func (sc *Scanner) applyLocalFolderAssets(ctx context.Context, it *store.Item, a
 	}
 	if assets.backdropPath != "" && (forceMetadata || it.BackdropImageTag == "") {
 		if raw, err := sc.dav.ReadSmallFile(ctx, assets.backdropPath, 4*1024*1024); err == nil {
-			if tag, bh, err := sc.fetcher.CacheImageBytes(it.ID, "Backdrop", raw); err == nil && tag != "" {
+			if tag, bh, width, height, err := sc.fetcher.CacheImageBytes(it.ID, "Backdrop", raw); err == nil && tag != "" {
 				it.BackdropImageTag = tag
+				it.BackdropImageWidth = width
+				it.BackdropImageHeight = height
 				if bh != "" {
 					it.BackdropBlurHash = bh
 				}
@@ -1787,7 +1799,8 @@ func (sc *Scanner) applyLocalFolderAssets(ctx context.Context, it *store.Item, a
 	}
 	if assets.logoPath != "" && (forceMetadata || it.LogoImageTag == "") {
 		if raw, err := sc.dav.ReadSmallFile(ctx, assets.logoPath, 4*1024*1024); err == nil {
-			if tag, _, err := sc.fetcher.CacheImageBytes(it.ID, "Logo", raw); err == nil && tag != "" {
+			// Logo never decodes pixels, so the dimensions are discarded.
+			if tag, _, _, _, err := sc.fetcher.CacheImageBytes(it.ID, "Logo", raw); err == nil && tag != "" {
 				it.LogoImageTag = tag
 				changed = true
 			}
@@ -1827,11 +1840,13 @@ func (sc *Scanner) applyLocalSeasonPoster(ctx context.Context, seaItem *store.It
 	if err != nil {
 		return
 	}
-	tag, bh, err := sc.fetcher.CacheImageBytes(seaItem.ID, "Primary", raw)
+	tag, bh, width, height, err := sc.fetcher.CacheImageBytes(seaItem.ID, "Primary", raw)
 	if err != nil || tag == "" {
 		return
 	}
 	seaItem.PrimaryImageTag = tag
+	seaItem.PrimaryImageWidth = width
+	seaItem.PrimaryImageHeight = height
 	if bh != "" {
 		seaItem.PrimaryBlurHash = bh
 	}
@@ -1878,8 +1893,10 @@ func (sc *Scanner) applyLocalEpisodeSidecars(ctx context.Context, epItem *store.
 
 	if thumbPath := assets.episodeThumb[stem]; thumbPath != "" && (forceMetadata || epItem.PrimaryImageTag == "") {
 		if raw, err := sc.dav.ReadSmallFile(ctx, thumbPath, 4*1024*1024); err == nil {
-			if tag, bh, err := sc.fetcher.CacheImageBytes(epItem.ID, "Primary", raw); err == nil && tag != "" {
+			if tag, bh, width, height, err := sc.fetcher.CacheImageBytes(epItem.ID, "Primary", raw); err == nil && tag != "" {
 				epItem.PrimaryImageTag = tag
+				epItem.PrimaryImageWidth = width
+				epItem.PrimaryImageHeight = height
 				if bh != "" {
 					epItem.PrimaryBlurHash = bh
 				}
@@ -1952,16 +1969,20 @@ func (sc *Scanner) RefreshSingleItem(ctx context.Context, itemID string, forceMe
 					it.ProviderIDs[k] = v
 				}
 				if meta.PosterURL != "" {
-					if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
+					if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
 						it.PrimaryImageTag = tag
+						it.PrimaryImageWidth = width
+						it.PrimaryImageHeight = height
 						if bh != "" {
 							it.PrimaryBlurHash = bh
 						}
 					}
 				}
 				if meta.BackdropURL != "" {
-					if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
+					if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
 						it.BackdropImageTag = tag
+						it.BackdropImageWidth = width
+						it.BackdropImageHeight = height
 						if bh != "" {
 							it.BackdropBlurHash = bh
 						}
@@ -2000,16 +2021,20 @@ func (sc *Scanner) RefreshSingleItem(ctx context.Context, itemID string, forceMe
 					it.ProviderIDs[k] = v
 				}
 				if meta.PosterURL != "" {
-					if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
+					if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, it.ID, "Primary", meta.PosterURL); err == nil && tag != "" {
 						it.PrimaryImageTag = tag
+						it.PrimaryImageWidth = width
+						it.PrimaryImageHeight = height
 						if bh != "" {
 							it.PrimaryBlurHash = bh
 						}
 					}
 				}
 				if meta.BackdropURL != "" {
-					if tag, bh, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
+					if tag, bh, width, height, err := sc.fetcher.CacheImage(ctx, it.ID, "Backdrop", meta.BackdropURL); err == nil && tag != "" {
 						it.BackdropImageTag = tag
+						it.BackdropImageWidth = width
+						it.BackdropImageHeight = height
 						if bh != "" {
 							it.BackdropBlurHash = bh
 						}

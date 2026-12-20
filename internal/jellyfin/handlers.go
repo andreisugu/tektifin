@@ -2342,10 +2342,10 @@ func (h *Handler) handleItemImage(w http.ResponseWriter, r *http.Request, itemID
 			// Lazy on-demand Episode still & Season poster caching: download ONLY the first time viewed!
 			if (kind == "Primary" || kind == "Thumb") && it.ThumbURL != "" {
 				ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-				tag, bh, cerr := h.fetcher.CacheImage(ctx, it.ID, "Primary", it.ThumbURL)
+				tag, bh, width, height, cerr := h.fetcher.CacheImage(ctx, it.ID, "Primary", it.ThumbURL)
 				cancel()
 				if cerr == nil && tag != "" {
-					_ = h.store.UpdateItemPrimaryTag(it.ID, tag, bh)
+					_ = h.store.UpdateItemPrimaryTag(it.ID, tag, bh, width, height)
 					filePath = h.fetcher.ImageFilePath(it.ID, "Primary")
 				}
 			}

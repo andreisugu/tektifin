@@ -21,19 +21,33 @@ const maxDecodePixels = 16_000_000
 // Decodes transiently into a tiny 32x32 linear RGB sample grid so memory is immediately reclaimed.
 // Artwork larger than 16 MP is skipped after reading only its header.
 func EncodeBytes(raw []byte) string {
+	hash, _, _ := EncodeBytesWithSize(raw)
+	return hash
+}
+
+// EncodeBytesWithSize is EncodeBytes plus the pixel dimensions read from the
+// SAME image.DecodeConfig header parse — no extra decode and no extra I/O.
+// Width/height are returned whenever the header parse succeeds (even when the
+// full decode is skipped by the 16 MP bomb guard or fails on corrupt pixel
+// data), because the header dimensions are the best truthful value available;
+// they are 0 only when the header itself cannot be parsed.
+func EncodeBytesWithSize(raw []byte) (hash string, width, height int) {
 	if len(raw) < 32 {
-		return ""
+		return "", 0, 0
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 ||
-		int64(cfg.Width)*int64(cfg.Height) > maxDecodePixels {
-		return ""
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+		return "", 0, 0
+	}
+	width, height = cfg.Width, cfg.Height
+	if int64(cfg.Width)*int64(cfg.Height) > maxDecodePixels {
+		return "", width, height
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil || img == nil {
-		return ""
+		return "", width, height
 	}
-	return EncodeImage(img, 4, 3)
+	return EncodeImage(img, 4, 3), width, height
 }
 
 // EncodeImage computes a standard RFC BlurHash with (xComp, yComp) components (typically 4x3).

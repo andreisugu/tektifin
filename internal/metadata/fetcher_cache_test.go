@@ -5,6 +5,7 @@ package metadata
 // be validated before it is used as a path element.
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,7 +18,7 @@ func TestImageCacheRejectsUnsafeIDsAndKinds(t *testing.T) {
 
 	badIDs := []string{"", "..", ".", "../etc", "a/b", `a\b`, "ab\x00cd", "id with space", string(make([]byte, maxCacheIDLen+1))}
 	for _, id := range badIDs {
-		if _, _, err := f.CacheImageBytes(id, "Primary", data); err == nil {
+		if _, _, _, _, err := f.CacheImageBytes(id, "Primary", data); err == nil {
 			t.Fatalf("CacheImageBytes accepted unsafe id %q", id)
 		}
 		if got := f.ImageFilePath(id, "Primary"); got != "" {
@@ -28,7 +29,7 @@ func TestImageCacheRejectsUnsafeIDsAndKinds(t *testing.T) {
 
 	badKinds := []string{"", "primary", "../Primary", "Poster", "Primary/../../x"}
 	for _, kind := range badKinds {
-		if _, _, err := f.CacheImageBytes("safe-id", kind, data); err == nil {
+		if _, _, _, _, err := f.CacheImageBytes("safe-id", kind, data); err == nil {
 			t.Fatalf("CacheImageBytes accepted unsafe kind %q", kind)
 		}
 		if got := f.ImageFilePath("safe-id", kind); got != "" {
@@ -50,16 +51,31 @@ func TestImageCacheAcceptsHexIDsAndKnownKinds(t *testing.T) {
 	data := testPNG(t, 9)
 
 	for _, kind := range []string{"Primary", "Backdrop", "Logo", "Thumb"} {
-		tag, _, err := f.CacheImageBytes("deadbeef-0123_ABC", kind, data)
+		tag, _, width, height, err := f.CacheImageBytes("deadbeef-0123_ABC", kind, data)
 		if err != nil {
 			t.Fatalf("CacheImageBytes(%s): %v", kind, err)
 		}
 		if tag == "" {
 			t.Fatalf("CacheImageBytes(%s) returned an empty tag", kind)
 		}
+		// testPNG encodes an 8x8 image; every kind except Logo decodes pixels,
+		// so the dimensions come back from the same DecodeConfig the BlurHash uses.
+		if kind == "Logo" {
+			if width != 0 || height != 0 {
+				t.Fatalf("CacheImageBytes(Logo) dimensions = %dx%d, want 0x0 (never decodes)", width, height)
+			}
+		} else if width != 8 || height != 8 {
+			t.Fatalf("CacheImageBytes(%s) dimensions = %dx%d, want 8x8", kind, width, height)
+		}
 		if p := f.ImageFilePath("deadbeef-0123_ABC", kind); p == "" {
 			t.Fatalf("ImageFilePath(%s) did not find the cached file", kind)
 		}
+	}
+	// Undecodable bytes still cache (tag only) but report no dimensions.
+	if _, _, width, height, err := f.CacheImageBytes("deadbeef-0123_ABC", "Primary", bytes.Repeat([]byte{0xFF, 0xD8, 0xFF, 0x00}, 64)); err != nil {
+		t.Fatalf("CacheImageBytes(undecodable): %v", err)
+	} else if width != 0 || height != 0 {
+		t.Fatalf("undecodable image dimensions = %dx%d, want 0x0", width, height)
 	}
 	// The cache stays inside imagesDir/<id>/.
 	if _, err := os.Stat(filepath.Join(dir, "deadbeef-0123_ABC")); err != nil {

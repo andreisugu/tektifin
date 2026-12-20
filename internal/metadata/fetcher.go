@@ -240,29 +240,29 @@ func (f *Fetcher) FetchMovie(ctx context.Context, title string, year int, nfoByt
 	return meta, nil
 }
 
-// CacheImage downloads an image URL directly to <imagesDir>/<itemID>/<kind>.jpg and returns (tag, blurhash, err).
-func (f *Fetcher) CacheImage(ctx context.Context, itemID, kind, imgURL string) (string, string, error) {
+// CacheImage downloads an image URL directly to <imagesDir>/<itemID>/<kind>.jpg and returns (tag, blurhash, width, height, err).
+func (f *Fetcher) CacheImage(ctx context.Context, itemID, kind, imgURL string) (string, string, int, int, error) {
 	imgURL = strings.TrimSpace(imgURL)
 	if imgURL == "" || f.imagesDir == "" {
-		return "", "", nil
+		return "", "", 0, 0, nil
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, imgURL, nil)
 	if err != nil {
-		return "", "", err
+		return "", "", 0, 0, err
 	}
 	req.Header.Set("User-Agent", "Tektifin/1.2")
 	resp, err := f.httpClient.Do(req)
 	if err != nil {
-		return "", "", err
+		return "", "", 0, 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", "", fmt.Errorf("image %s: status %d", kind, resp.StatusCode)
+		return "", "", 0, 0, fmt.Errorf("image %s: status %d", kind, resp.StatusCode)
 	}
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
 	if err != nil || len(data) < 64 {
-		return "", "", fmt.Errorf("image %s read failed (len=%d): %w", kind, len(data), err)
+		return "", "", 0, 0, fmt.Errorf("image %s read failed (len=%d): %w", kind, len(data), err)
 	}
 	return f.CacheImageBytes(itemID, kind, data)
 }
@@ -299,19 +299,22 @@ func isSafeImageKind(kind string) bool {
 }
 
 // CacheImageBytes saves raw JPEG/PNG artwork bytes to disk and computes a compact 4x3 BlurHash once.
-func (f *Fetcher) CacheImageBytes(itemID, kind string, data []byte) (string, string, error) {
+// It also returns the pixel dimensions read from the same DecodeConfig header parse the
+// BlurHash uses (zero when the header cannot be parsed, and always zero for Logo, which
+// never decodes pixels). Callers that cannot use the dimensions discard them explicitly.
+func (f *Fetcher) CacheImageBytes(itemID, kind string, data []byte) (string, string, int, int, error) {
 	if !isSafeCacheID(itemID) {
-		return "", "", fmt.Errorf("unsafe image cache id %q", itemID)
+		return "", "", 0, 0, fmt.Errorf("unsafe image cache id %q", itemID)
 	}
 	if !isSafeImageKind(kind) {
-		return "", "", fmt.Errorf("unsafe image kind %q", kind)
+		return "", "", 0, 0, fmt.Errorf("unsafe image kind %q", kind)
 	}
 	if f.imagesDir == "" || len(data) < 32 {
-		return "", "", fmt.Errorf("empty image data")
+		return "", "", 0, 0, fmt.Errorf("empty image data")
 	}
 	dir := filepath.Join(f.imagesDir, itemID)
 	if err := os.MkdirAll(dir, 0750); err != nil {
-		return "", "", err
+		return "", "", 0, 0, err
 	}
 	ext := ".jpg"
 	if kind == "Logo" {
@@ -326,11 +329,11 @@ func (f *Fetcher) CacheImageBytes(itemID, kind string, data []byte) (string, str
 	dst := filepath.Join(dir, kind+ext)
 	tmp := dst + ".tmp"
 	if err := os.WriteFile(tmp, data, 0640); err != nil {
-		return "", "", err
+		return "", "", 0, 0, err
 	}
 	if err := os.Rename(tmp, dst); err != nil {
 		_ = os.Remove(tmp)
-		return "", "", err
+		return "", "", 0, 0, err
 	}
 	alternateExt := ".jpg"
 	if ext == alternateExt {
@@ -338,15 +341,16 @@ func (f *Fetcher) CacheImageBytes(itemID, kind string, data []byte) (string, str
 	}
 	if err := os.Remove(filepath.Join(dir, kind+alternateExt)); err != nil && !os.IsNotExist(err) {
 		_ = os.Remove(dst)
-		return "", "", err
+		return "", "", 0, 0, err
 	}
 	sum := sha256.Sum256(data)
 	tag := hex.EncodeToString(sum[:4])
 	bh := ""
+	width, height := 0, 0
 	if kind != "Logo" {
-		bh = blurhash.EncodeBytes(data)
+		bh, width, height = blurhash.EncodeBytesWithSize(data)
 	}
-	return tag, bh, nil
+	return tag, bh, width, height, nil
 }
 
 // DeleteImage removes a cached image (e.g. clearing a user avatar).

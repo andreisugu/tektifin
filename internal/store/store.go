@@ -546,6 +546,10 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 		{"items", "versions_json", "TEXT NOT NULL DEFAULT '[]'"},
 		{"items", "primary_blurhash", "TEXT NOT NULL DEFAULT ''"},
 		{"items", "backdrop_blurhash", "TEXT NOT NULL DEFAULT ''"},
+		{"items", "primary_image_width", "INTEGER NOT NULL DEFAULT 0"},
+		{"items", "primary_image_height", "INTEGER NOT NULL DEFAULT 0"},
+		{"items", "backdrop_image_width", "INTEGER NOT NULL DEFAULT 0"},
+		{"items", "backdrop_image_height", "INTEGER NOT NULL DEFAULT 0"},
 		{"items", "tags_json", "TEXT NOT NULL DEFAULT '[]'"},
 		{"items", "logo_image_tag", "TEXT NOT NULL DEFAULT ''"},
 		{"items", "parental_level", "INTEGER NOT NULL DEFAULT 0"},
@@ -577,6 +581,14 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 		{"user_data", "hide_from_resume", "INTEGER NOT NULL DEFAULT 0"},
 		{"upcoming_episodes", "source", "TEXT NOT NULL DEFAULT 'remote'"},
 	}
+	// Image dimensions (primary_image_width/height, backdrop_image_width/height)
+	// deliberately get NO backfill gate, unlike hearing_impaired below. The
+	// dimensions are captured free at cache time from the same DecodeConfig the
+	// BlurHash already reads, so only NEW caches learn them; a force-recache of
+	// every existing image would re-download/re-read the whole library's artwork
+	// (frugality violation) for a cosmetic DTO field. Legacy rows keep 0, and the
+	// DTO omits Height/Width while the stored value is 0 (truthful unknown) until
+	// the image is re-cached by a metadata refresh or a new upload.
 	// hiColumnAdded records whether this startup added the hearing_impaired
 	// column (existing database) as opposed to the column already being
 	// present (fresh database created with it, or a previous migration).

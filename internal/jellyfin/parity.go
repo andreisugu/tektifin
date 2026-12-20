@@ -435,7 +435,8 @@ func (h *Handler) handleUploadUserImage(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	// Jellyfin clients send either raw bytes or a base64 payload.
-	tag, _, err := h.fetcher.CacheImageBytes("user_"+targetUID, "Primary", decodeImageUpload(raw))
+	// User avatars live outside the items table, so the dimensions are discarded.
+	tag, _, _, _, err := h.fetcher.CacheImageBytes("user_"+targetUID, "Primary", decodeImageUpload(raw))
 	if err != nil {
 		writeWireException(w, wireExceptionArgument)
 		return
@@ -689,8 +690,10 @@ func (h *Handler) handleRemoteSearchApply(w http.ResponseWriter, r *http.Request
 		}
 	}
 	if body.ImageUrl != "" && h.fetcher != nil {
-		if tag, bh, err := h.fetcher.CacheImage(r.Context(), it.ID, "Primary", body.ImageUrl); err == nil && tag != "" {
+		if tag, bh, width, height, err := h.fetcher.CacheImage(r.Context(), it.ID, "Primary", body.ImageUrl); err == nil && tag != "" {
 			it.PrimaryImageTag = tag
+			it.PrimaryImageWidth = width
+			it.PrimaryImageHeight = height
 			if bh != "" {
 				it.PrimaryBlurHash = bh
 			}
@@ -990,14 +993,20 @@ func parseUserDataDate(v string) (int64, bool) {
 
 // --- Item Images Inventory + Admin Upload/Delete ---
 
-// ImageInfoDto matches Jellyfin 10.10 ImageInfo.
+// ImageInfoDto matches Jellyfin 10.10 ImageInfo. ImageIndex is emitted only on
+// indexed image types (Backdrop gets 0; Primary/Logo/Thumb are single-image slots
+// and omit the key), and Height/Width only when the stored dimensions are known
+// (digest-pinned P9 capture: Primary carries no ImageIndex key, Backdrop carries
+// ImageIndex 0; both carry Height/Width).
 type ImageInfoDto struct {
 	ImageType  string `json:"ImageType"`
-	ImageIndex int    `json:"ImageIndex"`
+	ImageIndex *int   `json:"ImageIndex,omitempty"`
 	ImageTag   string `json:"ImageTag"`
 	Path       string `json:"Path"`
-	Size       int64  `json:"Size"`
 	BlurHash   string `json:"BlurHash,omitempty"`
+	Height     *int   `json:"Height,omitempty"`
+	Width      *int   `json:"Width,omitempty"`
+	Size       int64  `json:"Size"`
 }
 
 func (h *Handler) handleItemImages(w http.ResponseWriter, r *http.Request, itemID string) {
@@ -1012,11 +1021,23 @@ func (h *Handler) handleItemImages(w http.ResponseWriter, r *http.Request, itemI
 		return
 	}
 	out := make([]ImageInfoDto, 0, 3)
-	appendImage := func(kind, tag, blurHash string) {
+	appendImage := func(kind, tag, blurHash string, width, height int) {
 		if tag == "" {
 			return
 		}
 		info := ImageInfoDto{ImageType: kind, ImageTag: tag, BlurHash: blurHash}
+		if kind == "Backdrop" {
+			// The legacy items-table Backdrop slot is index 0; single-image
+			// slots (Primary/Logo/Thumb) omit ImageIndex entirely.
+			idx := 0
+			info.ImageIndex = &idx
+		}
+		if width > 0 {
+			info.Width = &width
+		}
+		if height > 0 {
+			info.Height = &height
+		}
 		if h.fetcher != nil {
 			if p := h.fetcher.ImageFilePath(it.ID, kind); p != "" {
 				info.Path = p
@@ -1027,9 +1048,9 @@ func (h *Handler) handleItemImages(w http.ResponseWriter, r *http.Request, itemI
 		}
 		out = append(out, info)
 	}
-	appendImage("Primary", it.PrimaryImageTag, it.PrimaryBlurHash)
-	appendImage("Backdrop", it.BackdropImageTag, it.BackdropBlurHash)
-	appendImage("Logo", it.LogoImageTag, "")
+	appendImage("Primary", it.PrimaryImageTag, it.PrimaryBlurHash, it.PrimaryImageWidth, it.PrimaryImageHeight)
+	appendImage("Backdrop", it.BackdropImageTag, it.BackdropBlurHash, it.BackdropImageWidth, it.BackdropImageHeight)
+	appendImage("Logo", it.LogoImageTag, "", 0, 0)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -1054,12 +1075,12 @@ func (h *Handler) handleUploadItemImage(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	kind := canonicalImageKind(imgType)
-	tag, blurHash, err := h.fetcher.CacheImageBytes(it.ID, kind, decodeImageUpload(raw))
+	tag, blurHash, width, height, err := h.fetcher.CacheImageBytes(it.ID, kind, decodeImageUpload(raw))
 	if err != nil {
 		writeWireException(w, wireExceptionArgument)
 		return
 	}
-	applyItemImageTag(it, kind, tag, blurHash)
+	applyItemImageTag(it, kind, tag, blurHash, width, height)
 	if err := h.store.UpsertItem(it); err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -1082,7 +1103,7 @@ func (h *Handler) handleDeleteItemImage(w http.ResponseWriter, r *http.Request, 
 	if h.fetcher != nil {
 		h.fetcher.DeleteImage(it.ID, kind)
 	}
-	applyItemImageTag(it, kind, "", "")
+	applyItemImageTag(it, kind, "", "", 0, 0)
 	if err := h.store.UpsertItem(it); err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -1091,12 +1112,16 @@ func (h *Handler) handleDeleteItemImage(w http.ResponseWriter, r *http.Request, 
 }
 
 // applyItemImageTag mirrors one image slot on the item so DTOs and the public
-// image route agree on what exists.
-func applyItemImageTag(it *store.Item, kind, tag, blurHash string) {
+// image route agree on what exists. width/height are the dimensions captured at
+// cache time; callers that never decoded the image (deletes, indexed uploads)
+// pass 0 so no stale dimensions survive onto a different image.
+func applyItemImageTag(it *store.Item, kind, tag, blurHash string, width, height int) {
 	switch kind {
 	case "Backdrop":
 		it.BackdropImageTag = tag
 		it.BackdropBlurHash = blurHash
+		it.BackdropImageWidth = width
+		it.BackdropImageHeight = height
 	case "Logo":
 		it.LogoImageTag = tag
 	case "Thumb":
@@ -1104,6 +1129,8 @@ func applyItemImageTag(it *store.Item, kind, tag, blurHash string) {
 	default:
 		it.PrimaryImageTag = tag
 		it.PrimaryBlurHash = blurHash
+		it.PrimaryImageWidth = width
+		it.PrimaryImageHeight = height
 	}
 }
 

@@ -320,9 +320,17 @@ type BaseItemDto struct {
 	PlaylistItemId string `json:"PlaylistItemId,omitempty"`
 }
 
+// chapterImageDateModifiedSentinel is the .NET DateTime.MinValue wire format that
+// official 10.10.7 ALWAYS emits for ChapterInfo.ImageDateModified when no chapter
+// image exists (digest-pinned P8 capture: "0001-01-01T00:00:00.0000000Z", a
+// non-nullable always-emitted string). Tektifin never extracts chapter images, so
+// the sentinel is constant; ImageTag/ImagePath stay omitted entirely.
+const chapterImageDateModifiedSentinel = "0001-01-01T00:00:00.0000000Z"
+
 type ChapterDto struct {
 	StartPositionTicks int64  `json:"StartPositionTicks"`
 	Name               string `json:"Name"`
+	ImageDateModified  string `json:"ImageDateModified"`
 }
 
 // TrickplayInfo describes one pre-generated trickplay tile set (Jellyfin 10.10
@@ -942,6 +950,7 @@ func toBaseItemDtoForUser(it *store.Item, serverID string, includeMediaSources b
 		dto.Chapters = append(dto.Chapters, ChapterDto{
 			StartPositionTicks: ch.StartTicks,
 			Name:               ch.Name,
+			ImageDateModified:  chapterImageDateModifiedSentinel,
 		})
 	}
 	for _, p := range it.People {

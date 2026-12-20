@@ -215,6 +215,14 @@ func TestScannerLocalArtworkFrugality(t *testing.T) {
 	if ser.LogoImageTag == "" {
 		t.Fatal("series logo not cached")
 	}
+	// testPNG encodes 8x8 artwork: the dimensions captured at cache time (from
+	// the same DecodeConfig the BlurHash reads) must persist on the item row.
+	if ser.PrimaryImageWidth != 8 || ser.PrimaryImageHeight != 8 {
+		t.Fatalf("series poster dimensions = %dx%d, want 8x8", ser.PrimaryImageWidth, ser.PrimaryImageHeight)
+	}
+	if ser.BackdropImageWidth != 8 || ser.BackdropImageHeight != 8 {
+		t.Fatalf("series backdrop dimensions = %dx%d, want 8x8", ser.BackdropImageWidth, ser.BackdropImageHeight)
+	}
 
 	movie := requireItem(t, st, libs["Movies"].ID, "Movie", func(*store.Item) bool { return true })
 	if movie.PrimaryImageTag == "" || movie.PrimaryBlurHash == "" {
@@ -222,6 +230,12 @@ func TestScannerLocalArtworkFrugality(t *testing.T) {
 	}
 	if movie.BackdropImageTag == "" || movie.LogoImageTag == "" {
 		t.Fatalf("movie art not cached: backdrop=%q logo=%q", movie.BackdropImageTag, movie.LogoImageTag)
+	}
+	if movie.PrimaryImageWidth != 8 || movie.PrimaryImageHeight != 8 {
+		t.Fatalf("movie poster dimensions = %dx%d, want 8x8", movie.PrimaryImageWidth, movie.PrimaryImageHeight)
+	}
+	if movie.BackdropImageWidth != 8 || movie.BackdropImageHeight != 8 {
+		t.Fatalf("movie backdrop dimensions = %dx%d, want 8x8", movie.BackdropImageWidth, movie.BackdropImageHeight)
 	}
 
 	be.reset()

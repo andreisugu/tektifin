@@ -168,9 +168,11 @@ func (h *Handler) handleSetItemImageByIndex(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Index 0 also updates the legacy items-table slot so DTOs and the
-	// non-indexed routes stay consistent.
+	// non-indexed routes stay consistent. CacheIndexedImageBytes never decodes
+	// pixels (bounded-memory upload path), so the dimensions are unknown here
+	// and the slot's stored dimensions are cleared rather than left stale.
 	if idx == 0 {
-		applyItemImageTag(it, kind, tag, blurHash)
+		applyItemImageTag(it, kind, tag, blurHash, 0, 0)
 		if err := h.store.UpsertItem(it); err != nil {
 			writeWireException(w, wireExceptionInternal)
 			return
@@ -264,7 +266,7 @@ func (h *Handler) handleDeleteItemImageByIndex(w http.ResponseWriter, r *http.Re
 
 	// Clearing index 0 clears the legacy slot and sweeps higher indexes
 	// so no orphaned files or records remain for this type.
-	applyItemImageTag(it, kind, "", "")
+	applyItemImageTag(it, kind, "", "", 0, 0)
 	if err := h.store.UpsertItem(it); err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -452,7 +454,8 @@ func (h *Handler) handlePostUserImageOfficial(w http.ResponseWriter, r *http.Req
 		writeWireException(w, wireExceptionArgument)
 		return
 	}
-	tag, _, err := h.fetcher.CacheImageBytes("user_"+store.NormalizeID(target.ID), "Primary", data)
+	// User avatars live outside the items table, so the dimensions are discarded.
+	tag, _, _, _, err := h.fetcher.CacheImageBytes("user_"+store.NormalizeID(target.ID), "Primary", data)
 	if err != nil {
 		writeWireException(w, wireExceptionArgument)
 		return
