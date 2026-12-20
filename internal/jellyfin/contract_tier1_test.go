@@ -66,16 +66,17 @@ type tier1Scenario struct {
 }
 
 type tier1Step struct {
-	ID          string                `json:"id"`
-	Description string                `json:"description"`
-	Method      string                `json:"method"`
-	Path        string                `json:"path"`
-	Headers     map[string]string     `json:"headers"`
-	Body        *tier1RequestBody     `json:"body"`
-	Capture     map[string]string     `json:"capture"`
-	ShapeDepth  int                   `json:"shapeDepth"`
-	ValueChecks []tier1ValueCheck     `json:"valueChecks"`
-	Response    tier1RecordedResponse `json:"response"`
+	ID           string                `json:"id"`
+	Description  string                `json:"description"`
+	Method       string                `json:"method"`
+	Path         string                `json:"path"`
+	Headers      map[string]string     `json:"headers"`
+	Body         *tier1RequestBody     `json:"body"`
+	Capture      map[string]string     `json:"capture"`
+	CaptureItems map[string]string     `json:"captureItems"`
+	ShapeDepth   int                   `json:"shapeDepth"`
+	ValueChecks  []tier1ValueCheck     `json:"valueChecks"`
+	Response     tier1RecordedResponse `json:"response"`
 }
 
 type tier1RequestBody struct {
@@ -217,8 +218,8 @@ func TestTier1FixtureProvenanceAndBudget(t *testing.T) {
 		}
 	}
 	// Snapshot the fixture template count so accidental truncation is obvious.
-	if len(fixture.Scenarios) != 9 {
-		t.Fatalf("scenarios = %d, want 9", len(fixture.Scenarios))
+	if len(fixture.Scenarios) != 10 {
+		t.Fatalf("scenarios = %d, want 10", len(fixture.Scenarios))
 	}
 }
 
@@ -395,6 +396,54 @@ func tier1JoinKey(path, key string) string {
 	return path + "." + key
 }
 
+func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
+	t.Helper()
+	for seriesIndex, seriesName := range []string{"Probe Show 1", "Probe Show 2"} {
+		seriesNumber := seriesIndex + 1
+		seriesDir := fmt.Sprintf("%s (2024)", seriesName)
+		seriesKey := "TV/" + seriesDir
+		seriesID := store.DeterministicID("series:" + seriesKey)
+		seasonID := store.DeterministicID("season:" + seriesKey + ":S1")
+		if err := st.UpsertItem(&store.Item{
+			ID: seriesID, LibraryID: libraryID, ParentID: libraryID, Kind: "Series",
+			Name: seriesName, SortName: store.SortName(seriesName), Year: 2024,
+			Status: "Continuing", Overview: "Disposable parity series.",
+		}); err != nil {
+			t.Fatalf("seed series %s: %v", seriesName, err)
+		}
+		if err := st.UpsertItem(&store.Item{
+			ID: seasonID, LibraryID: libraryID, ParentID: seriesID, SeriesID: seriesID,
+			Kind: "Season", Name: "Season 1", SeasonNum: 1,
+		}); err != nil {
+			t.Fatalf("seed season %s: %v", seriesName, err)
+		}
+		upcoming := make([]store.UpcomingEpisode, 0, 1)
+		for episodeIndex, aired := range []string{"2024-01-01", "2024-01-08", "2099-01-01"} {
+			episodeNumber := episodeIndex + 1
+			title := fmt.Sprintf("P%dE%d", seriesNumber, episodeNumber)
+			relPath := fmt.Sprintf("TV/%s/Season 01/%s - S01E%02d.mp4", seriesDir, seriesName, episodeNumber)
+			if err := st.UpsertItem(&store.Item{
+				ID: store.DeterministicID("episode:" + relPath), LibraryID: libraryID,
+				ParentID: seasonID, SeriesID: seriesID, SeasonID: seasonID,
+				Kind: "Episode", Name: title, SortName: store.SortName(title), RelPath: relPath,
+				SizeBytes: 1024, Container: "mp4", SeasonNum: 1, EpisodeNum: episodeNumber,
+				RuntimeTicks: 310 * 10_000_000, PremiereDate: aired, Overview: "Disposable parity episode.",
+			}); err != nil {
+				t.Fatalf("seed episode %s: %v", title, err)
+			}
+			if aired == "2099-01-01" {
+				upcoming = append(upcoming, store.UpcomingEpisode{
+					SeasonNum: 1, EpisodeNum: episodeNumber, Name: title,
+					Overview: "Disposable parity episode.", AirDate: aired,
+				})
+			}
+		}
+		if err := st.ReplaceUpcomingForSeries(seriesID, seriesName, upcoming); err != nil {
+			t.Fatalf("seed upcoming %s: %v", seriesName, err)
+		}
+	}
+}
+
 func TestTier1GoldenFixtureReplay(t *testing.T) {
 	tier1KnownDivergences := tier1LoadKnownDivergences(t)
 	var fixture tier1Fixture
@@ -441,20 +490,23 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 		t.Fatalf("create admin: %v", err)
 	}
 	libraryID := store.DeterministicID("library:Movies")
-	if err := st.SyncLibraries([]store.Library{{
-		ID: libraryID, Name: "Movies", CollectionType: "movies", Prefix: "Movies",
-	}}); err != nil {
-		t.Fatalf("seed library: %v", err)
+	tvLibraryID := store.DeterministicID("library:TV")
+	if err := st.SyncLibraries([]store.Library{
+		{ID: libraryID, Name: "Movies", CollectionType: "movies", Prefix: "Movies"},
+		{ID: tvLibraryID, Name: "TV", CollectionType: "tvshows", Prefix: "TV"},
+	}); err != nil {
+		t.Fatalf("seed libraries: %v", err)
 	}
 	if err := st.UpsertItem(&store.Item{
 		ID: store.DeterministicID("movie:Fixture"), LibraryID: libraryID, ParentID: libraryID,
-		Kind: "Movie", Name: "Fixture", RelPath: "Movies/Fixture (2024)/Fixture (2024).mp4",
+		Kind: "Movie", Name: "Fixture", OriginalTitle: "Fixture", RelPath: "Movies/Fixture (2024)/Fixture (2024).mp4",
 		Year: 2024, OfficialRating: "PG-13", Genres: []string{"Action", "Drama"},
 		Tags: []string{"fixture"}, Overview: "Synthetic parity fixture.",
 		RuntimeTicks: 10_000_000, Container: "mp4", SizeBytes: 1024,
 	}); err != nil {
 		t.Fatalf("seed movie: %v", err)
 	}
+	seedTier1TVFixture(t, st, tvLibraryID)
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
 	client := &http.Client{
@@ -708,6 +760,35 @@ func tier1ExecuteStep(
 			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture %s: %v", variable, err)
 		}
 		variables[variable] = fmt.Sprint(value)
+	}
+	for variable, itemName := range step.CaptureItems {
+		object, ok := parsed.(map[string]any)
+		if !ok {
+			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: response is not an object", variable)
+		}
+		items, ok := object["Items"].([]any)
+		if !ok {
+			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: Items is not an array", variable)
+		}
+		matches := make([]map[string]any, 0, 1)
+		for _, raw := range items {
+			item, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			name, _ := item["Name"].(string)
+			if name == itemName {
+				matches = append(matches, item)
+			}
+		}
+		if len(matches) != 1 {
+			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: found %d items named %q", variable, len(matches), itemName)
+		}
+		id, exists := matches[0]["Id"]
+		if !exists {
+			return resp.StatusCode, resp.Header, rawBody, nil, fmt.Errorf("capture item %s: item %q has no Id", variable, itemName)
+		}
+		variables[variable] = fmt.Sprint(id)
 	}
 	return resp.StatusCode, resp.Header, rawBody, parsed, nil
 }

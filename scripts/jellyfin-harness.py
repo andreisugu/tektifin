@@ -44,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v4"
+SCENARIO_VERSION = "tier1-scenarios-v8"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -61,6 +61,10 @@ MEDIA_RATING = "PG-13"
 MEDIA_GENRES = ["Action", "Drama"]
 MEDIA_TAGS = ["fixture"]
 MEDIA_OVERVIEW = "Synthetic parity fixture."
+TV_LIBRARY = "TV"
+TV_SERIES = ("Probe Show 1", "Probe Show 2")
+TV_RUNTIME_SECONDS = 310
+TV_FUTURE_AIR_DATE = "2099-01-01"
 
 _HEX_ID = re.compile(r"^[0-9a-fA-F]{32}$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
@@ -230,7 +234,7 @@ def fixture_png_base64(rgb: tuple[int, int, int]) -> str:
 
 
 def generate_media_fixture(media_root: Path) -> None:
-    """Generate one disposable movie; ffmpeg is test setup only, never runtime."""
+    """Generate disposable movie/TV media; ffmpeg is test setup only, never runtime."""
     movie_dir = media_root / MEDIA_LIBRARY / f"{MEDIA_TITLE} ({MEDIA_YEAR})"
     movie_dir.mkdir(parents=True, exist_ok=True)
     movie = movie_dir / f"{MEDIA_TITLE} ({MEDIA_YEAR}).mp4"
@@ -251,10 +255,51 @@ def generate_media_fixture(media_root: Path) -> None:
 """
     (movie_dir / "movie.nfo").write_text(nfo)
     (movie_dir / f"{MEDIA_TITLE} ({MEDIA_YEAR}).nfo").write_text(nfo)
+    generate_tv_fixture(media_root)
+
+
+def generate_tv_fixture(media_root: Path) -> None:
+    """Generate two three-episode series with long-enough media for Resume."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise HarnessError("ffmpeg is required only to generate the disposable capture TV media")
+    env = {key: value for key, value in os.environ.items() if key != "LD_LIBRARY_PATH"}
+    long_video = media_root / "tv-long.mp4"
+    proc = subprocess.run([
+        ffmpeg, "-hide_banner", "-loglevel", "error",
+        "-f", "lavfi", "-i", f"color=c=blue:s=64x64:r=1:d={TV_RUNTIME_SECONDS}",
+        "-frames:v", str(TV_RUNTIME_SECONDS), "-c:v", "libx264", "-preset", "ultrafast",
+        "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", "-y", str(long_video),
+    ], env=env, text=True, capture_output=True, timeout=120)
+    if proc.returncode != 0:
+        raise HarnessError(f"failed to generate disposable capture TV media: {proc.stderr.strip()}")
+    try:
+        for series_index, series_name in enumerate(TV_SERIES, start=1):
+            series_dir = media_root / TV_LIBRARY / f"{series_name} ({MEDIA_YEAR})"
+            season_dir = series_dir / "Season 01"
+            season_dir.mkdir(parents=True, exist_ok=True)
+            (series_dir / "tvshow.nfo").write_text(
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                f"<tvshow><title>{series_name}</title><plot>Disposable parity series.</plot>"
+                f"<year>{MEDIA_YEAR}</year><status>Continuing</status></tvshow>\n"
+            )
+            for episode, aired in ((1, "2024-01-01"), (2, "2024-01-08"), (3, TV_FUTURE_AIR_DATE)):
+                stem = f"{series_name} - S01E{episode:02d}"
+                shutil.copyfile(long_video, season_dir / f"{stem}.mp4")
+                (season_dir / f"{stem}.nfo").write_text(
+                    '<?xml version="1.0" encoding="utf-8"?>\n'
+                    "<episodedetails>"
+                    f"<title>P{series_index}E{episode}</title>"
+                    f"<season>1</season><episode>{episode}</episode><aired>{aired}</aired>"
+                    "<plot>Disposable parity episode.</plot>"
+                    "</episodedetails>\n"
+                )
+    finally:
+        long_video.unlink(missing_ok=True)
 
 
 def ensure_official_media_library(base_url: str) -> None:
-    """Create and verify the same one-movie library used by Tektifin replay."""
+    """Create and verify the same movie/TV libraries used by Tektifin replay."""
     status, _, body = http_request(
         base_url,
         "POST",
@@ -342,6 +387,48 @@ def ensure_official_media_library(base_url: str) -> None:
     actual = {key: stored.get(key) for key in expected}
     if actual != expected:
         raise HarnessError(f"media metadata did not persist: update={update_status}, actual={actual!r}")
+
+    tv_path = (
+        f"/Library/VirtualFolders?name={TV_LIBRARY}&collectionType=tvshows"
+        f"&paths=%2Fmedia%2F{TV_LIBRARY}&refreshLibrary=false"
+    )
+    tv_options = {
+        "LibraryOptions": {
+            "PathInfos": [{"Path": f"/media/{TV_LIBRARY}"}],
+            "EnableInternetProviders": False,
+            "MetadataSavers": ["NfoSaver"],
+        }
+    }
+    status, _, body = http_request(base_url, "POST", tv_path, headers=headers, body=json.dumps(tv_options).encode())
+    if status != 204:
+        raise HarnessError(f"TV setup virtual folder = {status}: {body[:300]!r}")
+    status, _, body = http_request(base_url, "POST", "/Library/Refresh", headers=headers)
+    if status != 204:
+        raise HarnessError(f"TV setup refresh = {status}: {body[:300]!r}")
+
+    deadline = time.monotonic() + 120
+    episodes: list[dict[str, Any]] = []
+    while time.monotonic() < deadline:
+        status, _, body = http_request(
+            base_url,
+            "GET",
+            "/Items?Recursive=true&IncludeItemTypes=Episode",
+            headers={"X-Emby-Token": token},
+        )
+        data = json.loads(body) if body else {}
+        if data.get("TotalRecordCount", 0) == 6:
+            episodes = data.get("Items") or []
+            break
+        time.sleep(1)
+    if len(episodes) != 6:
+        raise HarnessError("official TV scan did not produce exactly six episodes")
+    for episode in episodes:
+        if episode.get("RunTimeTicks", 0) <= 300 * 10_000_000:
+            raise HarnessError(f"TV fixture runtime is too short for Resume: {episode.get('RunTimeTicks')!r}")
+    status, _, body = http_request(base_url, "GET", "/Shows/Upcoming", headers={"X-Emby-Token": token})
+    upcoming = json.loads(body) if body else {}
+    if status != 200 or upcoming.get("TotalRecordCount", 0) != 2:
+        raise HarnessError(f"official TV scan did not produce two upcoming episodes: status={status}, body={body[:300]!r}")
 
 
 class JellyfinContainer:
@@ -535,6 +622,12 @@ def execute_fixture_request(
         if not isinstance(value, (str, int, float)):
             raise HarnessError(f"step {step['id']} capture {capture_path!r} is not scalar: {type(value).__name__}")
         variables[variable] = str(value)
+    for variable, item_name in step.get("captureItems", {}).items():
+        items = parsed.get("Items") if isinstance(parsed, dict) else None
+        matches = [item for item in items or [] if isinstance(item, dict) and item.get("Name") == item_name]
+        if len(matches) != 1 or not isinstance(matches[0].get("Id"), (str, int, float)):
+            raise HarnessError(f"step {step['id']} expected one item named {item_name!r} for {variable}")
+        variables[variable] = str(matches[0]["Id"])
     return status, resp_headers, response_body, parsed
 
 
@@ -623,6 +716,8 @@ def p1_step(step_id: str, description: str, method: str, path: str, token: str |
     }
     if token:
         step["headers"] = {"X-Emby-Token": token}
+    if isinstance(extra.get("valueChecks"), dict):
+        extra["valueChecks"] = [extra["valueChecks"]]
     step.update(extra)
     return step
 
@@ -814,8 +909,158 @@ def p16_scenario() -> dict[str, Any]:
     }
 
 
+def p17_scenario() -> dict[str, Any]:
+    """P1-7 client paging, targeting, body, and playback wire behavior."""
+    viewer = "{{p17_viewer_token}}"
+
+    def json_body(value: Any) -> dict[str, Any]:
+        return {"type": "json", "value": value}
+
+    def raw_body(value: str) -> dict[str, Any]:
+        return {"type": "raw", "value": value}
+
+    steps = p1_media_auth_steps()
+    steps.extend([
+        p1_step("p17-create-viewer", "Create the P1-7 viewer", "POST", "/Users/New", body=json_body({"Name": "p17viewer", "Password": "p17-viewer-password"}), capture={"p17_viewer_id": "Id"}, shapeDepth=1, valueChecks=[{"path": "Name", "equals": "p17viewer"}]),
+        p1_step("p17-auth-viewer", "Authenticate the P1-7 viewer", "POST", "/Users/AuthenticateByName", token=None, headers={"Authorization": CLIENT_AUTH}, body=json_body({"Username": "p17viewer", "Pw": "p17-viewer-password"}), capture={"p17_viewer_token": "AccessToken", "p17_viewer_session_id": "SessionInfo.Id"}, shapeDepth=1, valueChecks=[{"path": "User.Name", "equals": "p17viewer"}]),
+        p1_step("p17-episode-list", "Capture six TV episodes by their stable fixture names", "GET", "/Items?Recursive=true&IncludeItemTypes=Episode&SortBy=SortName&SortOrder=Ascending", captureItems={
+            "p17_p1e1_id": "P1E1", "p17_p1e2_id": "P1E2", "p17_p1e3_id": "P1E3",
+            "p17_p2e1_id": "P2E1", "p17_p2e2_id": "P2E2", "p17_p2e3_id": "P2E3",
+        }, shapeDepth=1, valueChecks={"path": "TotalRecordCount", "equals": 6}),
+
+        p1_step("p17-nextup-mark-p1", "Mark P1E1 played for the viewer", "POST", "/UserItems/{{p17_p1e1_id}}/UserData", token=viewer, body=json_body({"Played": True}), shapeDepth=1, valueChecks=[{"path": "Played", "equals": True}]),
+        p1_step("p17-nextup-mark-p2", "Mark P2E1 played for the viewer", "POST", "/UserItems/{{p17_p2e1_id}}/UserData", token=viewer, body=json_body({"Played": True}), shapeDepth=1, valueChecks=[{"path": "Played", "equals": True}]),
+        p1_step("p17-nextup-default", "NextUp returns one next episode per series in tie sort order", "GET", "/Shows/NextUp", token=viewer, capture={"p17_p1_series_id": "Items.0.SeriesId", "p17_p2_series_id": "Items.1.SeriesId"}, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 2}, {"path": "StartIndex", "equals": 0},
+            {"path": "Items.0.Name", "equals": "P1E2"}, {"path": "Items.1.Name", "equals": "P2E2"},
+        ]),
+        p1_step("p17-nextup-first", "NextUp first page keeps the independent total", "GET", "/Shows/NextUp?limit=1&startIndex=0", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E2"}]),
+        p1_step("p17-nextup-second", "NextUp second page advances the offset", "GET", "/Shows/NextUp?limit=1&startIndex=1", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 2}, {"path": "StartIndex", "equals": 1}, {"path": "Items.0.Name", "equals": "P2E2"},
+        ]),
+        p1_step("p17-nextup-deep", "NextUp deep empty page keeps the total", "GET", "/Shows/NextUp?limit=1&startIndex=999", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 2}, {"path": "StartIndex", "equals": 999}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-nextup-zero", "NextUp zero limit is empty with a total", "GET", "/Shows/NextUp?limit=0", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items", "equals": []}]),
+        p1_step("p17-nextup-negative", "NextUp negative limit is empty with a total", "GET", "/Shows/NextUp?limit=-1", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items", "equals": []}]),
+        p1_step("p17-nextup-negative-start", "NextUp negative start uses offset zero and echoes", "GET", "/Shows/NextUp?startIndex=-1", token=viewer, shapeDepth=2, valueChecks=[{"path": "StartIndex", "equals": -1}, {"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E2"}, {"path": "Items.1.Name", "equals": "P2E2"}]),
+        p1_step("p17-nextup-count-disabled", "NextUp disabled count is zero rather than page length", "GET", "/Shows/NextUp?limit=1&startIndex=0&enableTotalRecordCount=false", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items.0.Name", "equals": "P1E2"},
+        ]),
+        p1_step("p17-nextup-invalid-limit", "NextUp rejects a nonnumeric limit", "GET", "/Shows/NextUp?limit=abc", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "status", "equals": 400}, {"path": "errors.limit.0", "equals": "The value 'abc' is not valid."},
+        ]),
+        p1_step("p17-nextup-omission", "NextUp omits UserData and image fields", "GET", "/Shows/NextUp?enableUserData=false&enableImages=false", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E2"}, {"path": "Items.1.Name", "equals": "P2E2"}]),
+        p1_step("p17-nextup-admin-target", "Admin NextUp targets the viewer", "GET", "/Shows/NextUp?userId={{p17_viewer_id}}", shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E2"}, {"path": "Items.1.Name", "equals": "P2E2"}]),
+        p1_step("p17-nextup-series-target", "Series-filtered NextUp applies the target user ACL", "GET", "/Shows/NextUp?seriesId={{p17_p1_series_id}}&userId={{p17_viewer_id}}", shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 1}, {"path": "Items.0.Name", "equals": "P1E2"}]),
+        p1_step("p17-nextup-cross-user", "Viewer cannot target admin NextUp", "GET", "/Shows/NextUp?userId={{admin_id}}", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-nextup-alias-404", "Users Shows NextUp alias is not official", "GET", "/Users/{{p17_viewer_id}}/Shows/NextUp", shapeDepth=1),
+
+        p1_step("p17-resume-seed-p1", "Seed P1E2 resume with an explicit older date", "POST", "/UserItems/{{p17_p1e2_id}}/UserData", token=viewer, body=json_body({"PlaybackPositionTicks": 200000000, "Played": False, "LastPlayedDate": "2024-02-01T00:00:00Z"}), shapeDepth=1, valueChecks={"path": "PlaybackPositionTicks", "equals": 200000000}),
+        p1_step("p17-resume-seed-p2", "Seed P2E2 resume with an explicit newer date", "POST", "/UserItems/{{p17_p2e2_id}}/UserData", token=viewer, body=json_body({"PlaybackPositionTicks": 200000000, "Played": False, "LastPlayedDate": "2024-02-02T00:00:00Z"}), shapeDepth=1, valueChecks={"path": "PlaybackPositionTicks", "equals": 200000000}),
+        p1_step("p17-resume-default", "Resume returns both partial episodes in recency order", "GET", "/UserItems/Resume", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P2E2"}, {"path": "Items.1.Name", "equals": "P1E2"},
+        ]),
+        p1_step("p17-resume-first", "Resume first page keeps the independent total", "GET", "/UserItems/Resume?limit=1&startIndex=0", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P2E2"}]),
+        p1_step("p17-resume-second", "Resume second page advances the offset", "GET", "/UserItems/Resume?limit=1&startIndex=1", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 2}, {"path": "StartIndex", "equals": 1}, {"path": "Items.0.Name", "equals": "P1E2"},
+        ]),
+        p1_step("p17-resume-deep", "Resume deep empty page keeps the total", "GET", "/UserItems/Resume?limit=1&startIndex=999", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items", "equals": []}]),
+        p1_step("p17-resume-zero", "Resume zero limit is empty with a total", "GET", "/UserItems/Resume?limit=0", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items", "equals": []}]),
+        p1_step("p17-resume-negative", "Resume negative limit is empty with a total", "GET", "/UserItems/Resume?limit=-1", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items", "equals": []}]),
+        p1_step("p17-resume-count-disabled", "Resume disabled count is page length", "GET", "/UserItems/Resume?limit=1&startIndex=0&enableTotalRecordCount=false", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 1}, {"path": "Items.0.Name", "equals": "P2E2"}]),
+        p1_step("p17-resume-admin-alias", "Admin Resume path alias targets the viewer", "GET", "/Users/{{p17_viewer_id}}/Items/Resume", shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P2E2"}, {"path": "Items.1.Name", "equals": "P1E2"}]),
+        p1_step("p17-resume-cross-user", "Viewer cannot target admin Resume", "GET", "/UserItems/Resume?userId={{admin_id}}", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-resume-omission", "Resume omits UserData and image fields", "GET", "/UserItems/Resume?limit=1&enableUserData=false&enableImages=false", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P2E2"}]),
+
+        p1_step("p17-upcoming-default", "Upcoming returns both future local NFO episodes", "GET", "/Shows/Upcoming", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E3"}, {"path": "Items.1.Name", "equals": "P2E3"},
+        ]),
+        p1_step("p17-upcoming-first", "Upcoming first page uses page-length total", "GET", "/Shows/Upcoming?limit=1&startIndex=0", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 1}, {"path": "Items.0.Name", "equals": "P1E3"}]),
+        p1_step("p17-upcoming-second", "Upcoming second page advances the offset", "GET", "/Shows/Upcoming?limit=1&startIndex=1", token=viewer, shapeDepth=2, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 1}, {"path": "StartIndex", "equals": 1}, {"path": "Items.0.Name", "equals": "P2E3"},
+        ]),
+        p1_step("p17-upcoming-deep", "Upcoming deep page has zero page-length total", "GET", "/Shows/Upcoming?limit=1&startIndex=999", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []}]),
+        p1_step("p17-upcoming-zero", "Upcoming zero limit is empty", "GET", "/Shows/Upcoming?limit=0", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []}]),
+        p1_step("p17-upcoming-negative", "Upcoming negative limit uses the default", "GET", "/Shows/Upcoming?limit=-1", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E3"}, {"path": "Items.1.Name", "equals": "P2E3"}]),
+        p1_step("p17-upcoming-negative-start", "Upcoming negative start echoes", "GET", "/Shows/Upcoming?startIndex=-1", token=viewer, shapeDepth=2, valueChecks=[{"path": "StartIndex", "equals": -1}, {"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E3"}, {"path": "Items.1.Name", "equals": "P2E3"}]),
+        p1_step("p17-upcoming-count-disabled", "Upcoming disabled count is page length", "GET", "/Shows/Upcoming?limit=1&startIndex=0&enableTotalRecordCount=false", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 1}, {"path": "Items.0.Name", "equals": "P1E3"}]),
+        p1_step("p17-upcoming-admin-target", "Admin Upcoming targets the viewer", "GET", "/Shows/Upcoming?userId={{p17_viewer_id}}", shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "P1E3"}, {"path": "Items.1.Name", "equals": "P2E3"}]),
+        p1_step("p17-upcoming-cross-user", "Viewer cannot target admin Upcoming", "GET", "/Shows/Upcoming?userId={{admin_id}}", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-upcoming-omission", "Upcoming omits UserData and image fields", "GET", "/Shows/Upcoming?limit=1&enableUserData=false&enableImages=false", token=viewer, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 1}, {"path": "Items.0.Name", "equals": "P1E3"}]),
+
+        p1_step("p17-latest-favorite", "Set the viewer movie favorite for Latest targeting", "POST", "/UserItems/{{movie_id}}/UserData", token=viewer, body=json_body({"IsFavorite": True}), shapeDepth=1, valueChecks={"path": "IsFavorite", "equals": True}),
+        p1_step("p17-latest-admin-target", "Admin Latest returns the target user data", "GET", "/Items/Latest?includeItemTypes=Movie&userId={{p17_viewer_id}}", shapeDepth=1, valueChecks=[
+            {"path": "0.Name", "equals": MEDIA_TITLE}, {"path": "0.UserData.IsFavorite", "equals": True},
+        ]),
+        p1_step("p17-latest-path-alias", "Latest path alias targets the viewer", "GET", "/Users/{{p17_viewer_id}}/Items/Latest?includeItemTypes=Movie", shapeDepth=1, valueChecks={"path": "0.UserData.IsFavorite", "equals": True}),
+        p1_step("p17-latest-zero", "Latest zero limit returns a bare empty array", "GET", "/Items/Latest?includeItemTypes=Movie&limit=0", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": []}),
+        p1_step("p17-latest-negative", "Latest negative limit uses the default", "GET", "/Items/Latest?includeItemTypes=Movie&limit=-1", token=viewer, shapeDepth=1, valueChecks={"path": "0.Name", "equals": MEDIA_TITLE}),
+        p1_step("p17-latest-start-ignored", "Latest ignores startIndex", "GET", "/Items/Latest?includeItemTypes=Movie&startIndex=999", token=viewer, shapeDepth=1, valueChecks={"path": "0.Name", "equals": MEDIA_TITLE}),
+        p1_step("p17-latest-invalid", "Latest rejects a nonnumeric limit", "GET", "/Items/Latest?limit=abc", token=viewer, shapeDepth=2, valueChecks={"path": "status", "equals": 400}),
+        p1_step("p17-latest-cross-user", "Viewer cannot target admin Latest", "GET", "/Items/Latest?userId={{admin_id}}", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-latest-omission", "Latest omits UserData and image fields", "GET", "/Items/Latest?includeItemTypes=Movie&enableUserData=false&enableImages=false", token=viewer, shapeDepth=1, valueChecks={"path": "0.Name", "equals": MEDIA_TITLE}),
+
+        p1_step("p17-views-default", "UserViews returns the accumulated library and virtual views", "GET", "/UserViews", captureItems={"p17_movies_view_id": MEDIA_LIBRARY, "p17_tv_view_id": TV_LIBRARY}, valueChecks=[{"path": "TotalRecordCount", "equals": 4}, {"path": "Items.0.Name", "equals": "Collections"}, {"path": "Items.1.Name", "equals": "Movies"}, {"path": "Items.2.Name", "equals": "Playlists"}, {"path": "Items.3.Name", "equals": "TV"}], shapeDepth=2),
+        p1_step("p17-views-limit-ignored", "UserViews ignores limit", "GET", "/UserViews?limit=0", valueChecks=[{"path": "TotalRecordCount", "equals": 4}, {"path": "Items.0.Name", "equals": "Collections"}, {"path": "Items.1.Name", "equals": "Movies"}, {"path": "Items.2.Name", "equals": "Playlists"}, {"path": "Items.3.Name", "equals": "TV"}], shapeDepth=2),
+        p1_step("p17-views-preset-ignored", "UserViews ignores invalid presetViews", "GET", "/UserViews?presetViews=abc", valueChecks=[{"path": "TotalRecordCount", "equals": 4}, {"path": "Items.0.Name", "equals": "Collections"}, {"path": "Items.1.Name", "equals": "Movies"}, {"path": "Items.2.Name", "equals": "Playlists"}, {"path": "Items.3.Name", "equals": "TV"}], shapeDepth=2),
+        p1_step("p17-views-path-alias", "Users Views alias works", "GET", "/Users/{{admin_id}}/Views", valueChecks=[{"path": "TotalRecordCount", "equals": 4}, {"path": "Items.0.Name", "equals": "Collections"}, {"path": "Items.1.Name", "equals": "Movies"}, {"path": "Items.2.Name", "equals": "Playlists"}, {"path": "Items.3.Name", "equals": "TV"}], shapeDepth=2),
+        p1_step("p17-views-alias-404", "Users UserViews alias is not official", "GET", "/Users/{{admin_id}}/UserViews", shapeDepth=1),
+        p1_step("p17-views-cross-user", "Viewer cannot target admin Views", "GET", "/UserViews?userId={{admin_id}}", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-users-viewer-list", "Non-admin Users returns the full safe array", "GET", "/Users", token=viewer, shapeDepth=1),
+        p1_step("p17-users-invalid-hidden", "Users rejects an invalid isHidden boolean", "GET", "/Users?isHidden=abc", shapeDepth=2, valueChecks={"path": "errors.isHidden.0", "equals": "The value 'abc' is not valid."}),
+
+        p1_step("p17-restrict-viewer", "Restrict the viewer to the Movies view", "POST", "/Users/{{p17_viewer_id}}/Policy", body=json_body({
+            "EnabledFolders": ["{{p17_movies_view_id}}"], "EnableAllFolders": False,
+            "AuthenticationProviderId": DEFAULT_AUTH_PROVIDER, "PasswordResetProviderId": DEFAULT_RESET_PROVIDER,
+        }), shapeDepth=1),
+        p1_step("p17-views-target-scope", "Admin Views applies the target library scope", "GET", "/UserViews?userId={{p17_viewer_id}}", valueChecks=[{"path": "TotalRecordCount", "equals": 2}, {"path": "Items.0.Name", "equals": "Movies"}, {"path": "Items.1.Name", "equals": "Playlists"}], shapeDepth=2),
+        p1_step("p17-nextup-target-scope", "Admin NextUp applies the target library scope", "GET", "/Shows/NextUp?userId={{p17_viewer_id}}", shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []}]),
+        p1_step("p17-upcoming-target-scope", "Admin Upcoming applies the target library scope", "GET", "/Shows/Upcoming?userId={{p17_viewer_id}}", shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []}]),
+
+        p1_step("p17-userdata-empty-object", "UserData empty object is a no-op", "POST", "/UserItems/{{movie_id}}/UserData", token=viewer, body=json_body({}), shapeDepth=1, valueChecks={"path": "IsFavorite", "equals": True}),
+        p1_step("p17-userdata-empty-body", "UserData rejects an empty body", "POST", "/UserItems/{{movie_id}}/UserData", token=viewer, body=raw_body(""), shapeDepth=2),
+        p1_step("p17-userdata-malformed", "UserData rejects malformed JSON", "POST", "/UserItems/{{movie_id}}/UserData", token=viewer, body=raw_body('{"Played":'), shapeDepth=2),
+        p1_step("p17-userdata-admin-target", "Admin UserData reads the viewer target", "GET", "/UserItems/{{movie_id}}/UserData?userId={{p17_viewer_id}}", shapeDepth=1, valueChecks={"path": "IsFavorite", "equals": True}),
+        p1_step("p17-userdata-cross-user", "Viewer cannot target admin UserData", "GET", "/UserItems/{{movie_id}}/UserData?userId={{admin_id}}", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-userdata-unknown-target", "Unknown UserData target is a 404 ProblemDetails", "GET", "/UserItems/{{movie_id}}/UserData?userId=ffffffffffffffffffffffffffffffff", shapeDepth=2, valueChecks={"path": "title", "equals": "Not Found"}),
+        p1_step("p17-userdata-likes", "UserData Likes persists the coupled rating", "POST", "/UserItems/{{movie_id}}/UserData", token=viewer, body=json_body({"Likes": True}), shapeDepth=1, valueChecks={"path": "Rating", "equals": 10}),
+        p1_step("p17-userdata-rating-invalid", "Out-of-range rating is rejected", "POST", "/UserItems/{{movie_id}}/UserData", token=viewer, body=json_body({"Rating": 99}), shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-userdata-rating-preserved", "Rejected rating preserves the prior value", "GET", "/UserItems/{{movie_id}}/UserData", token=viewer, shapeDepth=1, valueChecks={"path": "Rating", "equals": 10}),
+
+        p1_step("p17-playbackinfo-empty", "PlaybackInfo accepts an empty body", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=raw_body(""), shapeDepth=1),
+        p1_step("p17-playbackinfo-null", "PlaybackInfo accepts literal null", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=raw_body("null"), shapeDepth=1),
+        p1_step("p17-playbackinfo-malformed", "PlaybackInfo rejects malformed JSON", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=raw_body('{"MediaSourceId":'), shapeDepth=2),
+        p1_step("p17-playbackinfo-body-user-acl", "PlaybackInfo enforces body UserId ACL without a query target", "POST", "/Items/{{movie_id}}/PlaybackInfo", token=viewer, body=json_body({"UserId": "{{admin_id}}"}), shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+        p1_step("p17-playbackinfo-body-target-scope", "PlaybackInfo body target applies the target library scope", "POST", "/Items/{{p17_p1e2_id}}/PlaybackInfo", body=json_body({"UserId": "{{p17_viewer_id}}"}), shapeDepth=2, valueChecks=[{"path": "title", "equals": "Not Found"}, {"path": "status", "equals": 404}]),
+        p1_step("p17-playbackinfo-query-overrides-body", "PlaybackInfo query target overrides an unknown body UserId", "POST", "/Items/{{p17_p1e2_id}}/PlaybackInfo?userId={{admin_id}}", body=json_body({"UserId": "ffffffffffffffffffffffffffffffff"}), shapeDepth=1, valueChecks={"path": "MediaSources.0.RunTimeTicks", "equals": 3100000000}),
+        p1_step("p17-playbackinfo-get-target-scope", "PlaybackInfo GET target applies the target library scope", "GET", "/Items/{{p17_p1e2_id}}/PlaybackInfo?userId={{p17_viewer_id}}", shapeDepth=2, valueChecks=[{"path": "title", "equals": "Not Found"}, {"path": "status", "equals": 404}]),
+        p1_step("p17-playbackinfo-self-target-scope", "PlaybackInfo self target returns the inaccessible-item ProblemDetails", "POST", "/Items/{{p17_p1e2_id}}/PlaybackInfo", token=viewer, body=raw_body(""), shapeDepth=2, valueChecks=[{"path": "title", "equals": "Not Found"}, {"path": "status", "equals": 404}]),
+        p1_step("p17-playbackinfo-unknown-item", "PlaybackInfo returns ProblemDetails for an unknown item", "POST", "/Items/ffffffffffffffffffffffffffffffff/PlaybackInfo", body=raw_body(""), shapeDepth=2, valueChecks=[{"path": "title", "equals": "Not Found"}, {"path": "status", "equals": 404}]),
+        p1_step("p17-playbackinfo-query-cross-user", "PlaybackInfo enforces query target ACL", "POST", "/Items/{{movie_id}}/PlaybackInfo?userId={{admin_id}}", token=viewer, body=raw_body(""), shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+
+        p1_step("p17-playing-start", "Sessions Playing starts direct play", "POST", "/Sessions/Playing", token=viewer, body=json_body({
+            "ItemId": "{{movie_id}}", "MediaSourceId": "{{movie_id}}", "SessionId": "{{p17_viewer_session_id}}",
+            "PositionTicks": 0, "CanSeek": True, "PlayMethod": "DirectPlay", "NowPlayingQueue": [],
+        }), shapeDepth=1),
+        p1_step("p17-playing-malformed", "Sessions Playing rejects malformed JSON", "POST", "/Sessions/Playing/Progress", token=viewer, body=raw_body('{"PositionTicks":'), shapeDepth=2),
+        p1_step("p17-playing-empty-object", "Sessions Playing empty object clears playback", "POST", "/Sessions/Playing/Progress", token=viewer, body=json_body({}), shapeDepth=1),
+        p1_step("p17-playing-session-idle", "Sessions reflects the empty-object idle projection", "GET", "/Sessions", token=viewer, shapeDepth=2),
+        p1_step("p17-playing-bad-queue", "Sessions Playing rejects bare-string queue entries", "POST", "/Sessions/Playing", token=viewer, body=json_body({"ItemId": "{{movie_id}}", "NowPlayingQueue": ["{{movie_id}}"]}), shapeDepth=2),
+
+        p1_step("p17-item-update-empty", "Item update rejects an empty body", "POST", "/Items/{{movie_id}}", body=raw_body(""), shapeDepth=2),
+        p1_step("p17-item-update-malformed", "Item update rejects malformed JSON", "POST", "/Items/{{movie_id}}", body=raw_body('{"Name":'), shapeDepth=2),
+        p1_step("p17-item-update-empty-object", "Item update safely rejects an empty object", "POST", "/Items/{{movie_id}}", body=json_body({}), shapeDepth=1, valueChecks={"path": "$", "equals": "Error processing request."}),
+    ])
+    return {
+        "id": "p17_client_flow",
+        "description": "P1-7 official client paging, target ACL, DTO omission, UserData, PlaybackInfo, Sessions and item-body behavior.",
+        "steps": steps,
+    }
+
+
 def tier1_scenarios() -> list[dict[str, Any]]:
-    """Authoritative first golden set: public/auth/system/QuickConnect/errors."""
+    """Authoritative golden scenarios for public, admin, media, and client flows."""
     return [
         {
             "id": "public_surface",
@@ -2218,6 +2463,7 @@ def tier1_scenarios() -> list[dict[str, Any]]:
         p13_scenario(),
         p14_scenario(),
         p16_scenario(),
+        p17_scenario(),
     ]
 
 
@@ -2342,14 +2588,23 @@ class TektifinServer:
             f"  - name: {MEDIA_LIBRARY}",
             "    collection_type: movies",
             f"    prefix: {MEDIA_LIBRARY}",
+            f"  - name: {TV_LIBRARY}",
+            "    collection_type: tvshows",
+            f"    prefix: {TV_LIBRARY}",
             "",
         ])
         config_path.write_text(config)
+        metadata_env = os.environ.copy()
+        for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+            metadata_env[key] = "http://127.0.0.1:1"
+        metadata_env["NO_PROXY"] = ""
+        metadata_env["no_proxy"] = ""
         scan_proc = subprocess.run(
             [str(self.binary), "scan", "-config", str(config_path), "-offline"],
             text=True,
             capture_output=True,
             timeout=120,
+            env=metadata_env,
         )
         if scan_proc.returncode != 0:
             self.stop()
@@ -2371,6 +2626,7 @@ class TektifinServer:
                 [str(self.binary), "serve", "-config", str(config_path)],
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
+                env=metadata_env,
             )
         finally:
             log_file.close()

@@ -34,12 +34,14 @@ python3 scripts/gen-jellyfin-contract.py --spec /path/to/spec-20250515174440.jso
 
 `golden/tier1.json` is an authentic capture from unmodified
 `docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`
-running in rootful Podman. Its 9 scenarios and 215 steps cover public
+running in rootful Podman. Its 10 scenarios and 307 steps cover public
 discovery/branding/ping, admin and viewer authentication, users/policy/password
 resets, Quick Connect, negative auth/error cases, playlists/collections,
 playstate/ratings/intros, indexed images/UserImage, sessions/devices/tasks,
-Filters2/grouping options, and API keys. Volatile tokens, IDs, timestamps and
-host values are normalized by the redactor recorded in the fixture provenance.
+Filters2/grouping options, API keys, and 92 P1-7 client paging, targeting,
+Views, Upcoming, UserData, PlaybackInfo, and playback-body cases. Volatile
+tokens, IDs, timestamps and host values are normalized by the redactor recorded
+in the fixture provenance.
 `golden/allowlist.json` lists every known current Tektifin divergence from the
 captured official behavior, with a reason code; stale allowlist entries fail
 the Go replay test.
@@ -73,9 +75,12 @@ JELLYFIN_DIFF=1 make test-differential
 
 The target refuses to run unless `JELLYFIN_DIFF=1` is set, so default CI stays
 offline. The script uses `sudo podman` / rootful Podman only (never Docker).
-The integrated P1 run passed 215 steps with 200 exact matches, 15 documented
-divergences, zero unexpected differences/drift/stale entries, 21,992 KiB peak
-RSS, no transcoder descendants, and successful cleanup.
+The earlier integrated P1 run passed 215 steps with 200 exact matches, 15
+documented divergences, zero unexpected differences/drift/stale entries,
+21,992 KiB peak RSS, no transcoder descendants, and successful cleanup. The
+final-source expanded run passed all 307 steps: 257 exact matches and 50
+documented divergences, zero unexpected differences/drift/stale entries,
+22,596 KiB peak RSS, no transcoder descendants, and successful cleanup.
 
 ## Regenerating the generated doc blocks
 

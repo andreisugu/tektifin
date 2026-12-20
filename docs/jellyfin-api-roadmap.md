@@ -119,7 +119,7 @@ Each phase ends with: updated Tier 0 inventory, new Tier 1 captures for every ch
 
 **Goal:** the Phase 1 route-flow target is met: **145 / 362 implemented** and zero open P1 route operations. P1-1 through P1-6 are complete; P1-7 remains cross-cutting query/DTO/body work on routes that are already implemented.
 
-The P1-1 through P1-6 rows below retain their original scope and acceptance criteria as a completion record. The integrated P1-3 through P1-6 slices are covered by the 9-scenario/215-step Tier 1 fixture and the live Tier 2 differential (200 exact matches, 15 documented divergences, zero unexpected differences).
+The P1-1 through P1-6 rows below retain their original scope and acceptance criteria as a completion record. Their earlier live Tier 2 differential passed 215 steps (200 exact matches, 15 documented divergences, zero unexpected differences). The current fixture expands to 10 scenarios/307 steps, including 92 P1-7 client cases. Its final-source live differential passed all 307 steps (257 exact matches, 50 documented divergences, zero unexpected differences/drift/stale entries), with 22,596 KiB peak RSS, no transcoder descendants, and successful cleanup.
 
 | ID | Scope (original route ops) | Work and acceptance criteria | Frugality budget |
 |---|---|---|---|
