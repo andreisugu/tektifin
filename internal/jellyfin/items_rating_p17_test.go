@@ -162,6 +162,7 @@ func getItemsRawMapsP17(t *testing.T, h *Handler, token, rawQuery string) (int, 
 // OfficialRating key entirely (BaseItemDto.OfficialRating is omitempty) while
 // directly-rated items carry their own value.
 func TestRatingP17ChildDTPOmitsOfficialRating(t *testing.T) {
+	t.Parallel()
 	f := setupRatingP17Test(t)
 
 	code, items := getItemsRawMapsP17(t, f.h, f.token, "includeItemTypes=Episode&recursive=true")
@@ -241,6 +242,7 @@ func requireItemIDsP17(t *testing.T, qr QueryResult, want ...string) {
 // inheriting a series rating (parental_level > 0); false matches items with no
 // rating anywhere (parental_level = 0).
 func TestItemsQueryP17HasParentalRatingStandalone(t *testing.T) {
+	t.Parallel()
 	f := setupRatingP17Test(t)
 
 	// Episodes: the four probe episodes all carry a level (three inherit
@@ -280,6 +282,7 @@ func TestItemsQueryP17HasParentalRatingStandalone(t *testing.T) {
 // presence (own official_rating only), while isPlayed on an Episode query is
 // NOT an activator and leaves the inherited semantics in place.
 func TestItemsQueryP17HasParentalRatingPostFilterActivators(t *testing.T) {
+	t.Parallel()
 	f := setupRatingP17Test(t)
 
 	// hasSubtitles=false activates (probe Q4) AND filters: episodes are video
@@ -319,6 +322,7 @@ func TestItemsQueryP17HasParentalRatingPostFilterActivators(t *testing.T) {
 // recognize: direct rating present, parental_level 0) makes the switch
 // observable on Series queries.
 func TestItemsQueryP17IsPlayedActivatorOnlyForSeries(t *testing.T) {
+	t.Parallel()
 	f := setupRatingP17Test(t)
 
 	// Standalone Series query: inherited semantics — Odd Show sits at level 0
@@ -340,6 +344,7 @@ func TestItemsQueryP17IsPlayedActivatorOnlyForSeries(t *testing.T) {
 
 // TestP17PostFilterActivatorDetection unit-pins the activator param matrix.
 func TestP17PostFilterActivatorDetection(t *testing.T) {
+	t.Parallel()
 	q := func(pairs ...string) map[string][]string {
 		out := map[string][]string{}
 		for i := 0; i+1 < len(pairs); i += 2 {
@@ -393,6 +398,7 @@ func TestP17PostFilterActivatorDetection(t *testing.T) {
 // tri-state convention: garbage returns the official 400 ProblemDetails shape
 // with the field-specific errors.hasParentalRating key.
 func TestItemsQueryP17HasParentalRatingInvalidReturns400(t *testing.T) {
+	t.Parallel()
 	f := setupRatingP17Test(t)
 
 	code, body := getItemsRawP17(t, f.h, f.token, "hasParentalRating=garbage")
@@ -422,6 +428,7 @@ func TestItemsQueryP17HasParentalRatingInvalidReturns400(t *testing.T) {
 // handler level: hasOfficialRating is direct-only standalone and post-filter
 // active — an activator param must not change its result set.
 func TestItemsQueryP17HasOfficialRatingDirectOnlyBothModes(t *testing.T) {
+	t.Parallel()
 	f := setupRatingP17Test(t)
 
 	// Standalone: only RPE2 carries a direct episode rating.

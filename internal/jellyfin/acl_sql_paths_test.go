@@ -295,6 +295,7 @@ func namesContain(names []string, want string) bool {
 // every wired viewer-self SQL list/facet path returns zero media rows/facets,
 // while the same paths are non-empty for the legacy viewer beforehand.
 func TestDenyAllSQLPathsEmpty(t *testing.T) {
+	t.Parallel()
 	e := newSQLACLEnv(t)
 	probes := viewerProbes(e)
 
@@ -322,6 +323,7 @@ func TestDenyAllSQLPathsEmpty(t *testing.T) {
 // (which wire targetUser.EffectiveLibraryIDs()) return zero for a deny-all
 // target, matching the confirmed official admin-target results.
 func TestDenyAllAdminTargetFacetsEmpty(t *testing.T) {
+	t.Parallel()
 	e := newSQLACLEnv(t)
 	probes := adminTargetProbes(e)
 
@@ -349,6 +351,7 @@ func TestDenyAllAdminTargetFacetsEmpty(t *testing.T) {
 // TestAllowlistSQLPathsScoped proves a nonempty allowlist still returns only the
 // allowed library's rows across representative wired SQL paths.
 func TestAllowlistSQLPathsScoped(t *testing.T) {
+	t.Parallel()
 	e := newSQLACLEnv(t)
 	e.allowlist(t, e.libMovies)
 
@@ -380,6 +383,7 @@ func TestAllowlistSQLPathsScoped(t *testing.T) {
 // recorded) preserves the historical empty-means-all behavior across the wired
 // SQL paths: all libraries' rows remain visible.
 func TestLegacySQLPathsUnchanged(t *testing.T) {
+	t.Parallel()
 	e := newSQLACLEnv(t)
 	got, err := e.st.GetUserByID(e.viewer.ID)
 	if err != nil {
@@ -403,6 +407,7 @@ func TestLegacySQLPathsUnchanged(t *testing.T) {
 // a legacy viewer's now-playing item projects, but after deny-all the same
 // ActiveStream yields no NowPlayingItem and an empty full-items queue.
 func TestAttachNowPlayingDenyAll(t *testing.T) {
+	t.Parallel()
 	e := newSQLACLEnv(t)
 	now := time.Now().UTC().Unix()
 	e.h.ActiveSessions().Update(ActiveStream{
@@ -454,6 +459,7 @@ func TestAttachNowPlayingDenyAll(t *testing.T) {
 // TestDenyAllSentinelNotPersistedOrSerialized re-proves the no-match filter used
 // for deny-all never reaches persistence or a DTO after the SQL wiring.
 func TestDenyAllSentinelNotPersistedOrSerialized(t *testing.T) {
+	t.Parallel()
 	e := newSQLACLEnv(t)
 	e.denyAll(t)
 	got, err := e.st.GetUserByID(e.viewer.ID)

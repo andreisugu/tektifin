@@ -147,6 +147,7 @@ func tier1LoadKnownDivergences(t *testing.T) map[string]tier1Divergence {
 }
 
 func TestTier1FixtureProvenanceAndBudget(t *testing.T) {
+	t.Parallel()
 	var fixture tier1Fixture
 	if err := json.Unmarshal(tier1FixtureBytes, &fixture); err != nil {
 		t.Fatalf("decode Tier 1 fixture: %v", err)
@@ -473,6 +474,7 @@ func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
 }
 
 func TestTier1GoldenFixtureReplay(t *testing.T) {
+	t.Parallel()
 	tier1KnownDivergences := tier1LoadKnownDivergences(t)
 	var fixture tier1Fixture
 	if err := json.Unmarshal(tier1FixtureBytes, &fixture); err != nil {

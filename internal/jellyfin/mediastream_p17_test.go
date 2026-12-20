@@ -130,6 +130,7 @@ func p17SubtitleStreamCase(name, codec string, index int, external bool, relPath
 // fields stamped by stampMediaStreamDefaultsP17. Expected values are derived
 // from the capture matrices; paths are synthetic, never container host paths.
 func TestP17MediaStreamOfficialDefaultsMatrix(t *testing.T) {
+	t.Parallel()
 	const subDir = "Movies/Fixture (2024)"
 	cases := []p17StreamMatrixCase{
 		// audio_subs capture, "Audio Stereo" source (MP4).
@@ -197,6 +198,7 @@ func TestP17MediaStreamOfficialDefaultsMatrix(t *testing.T) {
 // the store has none), and subtitle streams emit IsHearingImpaired from the
 // persisted store flag (false when unset) instead of omitting the key.
 func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
+	t.Parallel()
 	cases := []p17StreamMatrixCase{
 		// Unknown video codec: IsAVC false (still emitted), AudioSpatialFormat
 		// omitted, and — per the P7 verdict — a video stream whose store has
@@ -392,6 +394,7 @@ func TestP17MediaStreamDefaultsNegativeCases(t *testing.T) {
 // video-when-unset SDR default. Expected values derive from the P4-P9 capture
 // matrices (/tmp/p17-media-p4-p9-evidence); paths are synthetic.
 func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
+	t.Parallel()
 	cases := []p17StreamMatrixCase{
 		// P-residual verdict: TS-container h264 emits IsAVC=false with
 		// NalLengthSize="0" (Annex-B packaging), unlike MP4/MKV AVCC
@@ -598,6 +601,7 @@ func TestP17MediaStreamP4P9ProbeCorrections(t *testing.T) {
 // SupportsExternalStream on every stream, while AudioSpatialFormat,
 // IsHearingImpaired and the Localized* constants are omitempty.
 func TestP17MediaStreamContractKinds(t *testing.T) {
+	t.Parallel()
 	typ := reflect.TypeOf(MediaStreamDto{})
 	for _, tc := range []struct {
 		field    string

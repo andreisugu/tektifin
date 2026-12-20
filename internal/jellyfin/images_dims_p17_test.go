@@ -16,6 +16,7 @@ import (
 // entry emits ImageIndex 0 plus Height/Width, and a legacy row whose dimensions
 // are unknown (stored 0) omits Height/Width entirely (truthful unknown).
 func TestItemImagesInventoryShapeP9(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 
 	getInventory := func() map[string]map[string]any {
@@ -121,6 +122,7 @@ func TestItemImagesInventoryShapeP9(t *testing.T) {
 // ALWAYS the .NET DateTime.MinValue sentinel "0001-01-01T00:00:00.0000000Z", and
 // ImageTag/ImagePath omitted (Tektifin never extracts chapter images).
 func TestChapterDtoSentinelP8(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 
 	it, err := env.st.GetItem(env.itemID, "", false)

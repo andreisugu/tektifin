@@ -8,6 +8,7 @@ import (
 )
 
 func TestP17UserDataRatingCouplingAndNullNoOp(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	path := "/UserItems/" + e.movieID + "/UserData"
 	tests := []struct {
@@ -44,6 +45,7 @@ func TestP17UserDataRatingCouplingAndNullNoOp(t *testing.T) {
 }
 
 func TestP17UserDataRejectsInvalidRatingWithoutMutation(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	likes := true
 	rating := 7.5
@@ -63,6 +65,7 @@ func TestP17UserDataRejectsInvalidRatingWithoutMutation(t *testing.T) {
 }
 
 func TestP17UserDataStrictBodyAndPathIdentity(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	path := "/UserItems/" + e.movieID + "/UserData"
 	played := false
@@ -106,6 +109,7 @@ func TestP17UserDataStrictBodyAndPathIdentity(t *testing.T) {
 }
 
 func TestP17UserDataTargetUserACLAndExistence(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	if err := e.st.UpdateUserPermissions(e.viewer.ID, []string{e.movieLibID}, 0); err != nil {
 		t.Fatalf("restrict viewer: %v", err)
@@ -162,6 +166,7 @@ func TestP17UserDataTargetUserACLAndExistence(t *testing.T) {
 }
 
 func TestP17UserDataDTODerivesLikesFromRating(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	likes := false
 	rating := 10.0

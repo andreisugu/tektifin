@@ -27,6 +27,7 @@ func assertP17NotFoundProblem(t *testing.T, code int, body []byte) {
 }
 
 func TestP17PlaybackInfoBodyValidationAndUserTarget(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	path := "/Items/" + e.movieID + "/PlaybackInfo"
 	for _, body := range []string{"", `null`, `{}`} {
@@ -80,6 +81,7 @@ func TestP17PlaybackInfoBodyValidationAndUserTarget(t *testing.T) {
 }
 
 func TestP17ItemUpdateRejectsInvalidBodyWithoutMutation(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	path := "/Items/" + e.movieID
 	original, err := e.st.GetItem(e.movieID, "", false)

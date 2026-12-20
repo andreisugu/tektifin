@@ -46,6 +46,7 @@ func p17SeedUsersFilterFixture(t *testing.T, e *batch1Env) {
 }
 
 func TestP17ViewsIgnorePagingAndUnsupportedParams(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	baseline := p17ClientQuery(t, e, "/UserViews", e.adminTok)
 	if len(baseline.Items) != 2 || baseline.TotalRecordCount != 2 || baseline.StartIndex != 0 {
@@ -75,6 +76,7 @@ func TestP17ViewsIgnorePagingAndUnsupportedParams(t *testing.T) {
 }
 
 func TestP17ViewsTargetACLPathPrecedenceAndPreferences(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	if err := e.st.UpdateUserPermissions(e.viewer.ID, []string{e.movieLibID}, 0); err != nil {
 		t.Fatalf("restrict viewer: %v", err)
@@ -125,6 +127,7 @@ func TestP17ViewsTargetACLPathPrecedenceAndPreferences(t *testing.T) {
 }
 
 func TestP17UsersHiddenDisabledFiltersAndValidation(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedUsersFilterFixture(t, e)
 	tests := []struct {
@@ -163,6 +166,7 @@ func TestP17UsersHiddenDisabledFiltersAndValidation(t *testing.T) {
 }
 
 func TestP17UsersNonAdminListMatchesOfficialAndProtectsSecrets(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedUsersFilterFixture(t, e)
 	const anilistToken = "p17-secret-anilist-token"

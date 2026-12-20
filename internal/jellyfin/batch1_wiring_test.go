@@ -146,6 +146,7 @@ func itemIDs(qr QueryResult) []string {
 // TestBatch1UserDataPost covers P0-1: both POST shapes persist playback state,
 // the state survives a follow-up GET, and the library ACL is enforced.
 func TestBatch1UserDataPost(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	usersPath := "/Users/" + f.admin.ID + "/Items/" + f.movie1 + "/UserData"
 
@@ -212,6 +213,7 @@ func TestBatch1UserDataPost(t *testing.T) {
 // TestBatch1GenreIDFilter covers P0-3: genreIds must filter, and an
 // unresolvable genreIds must never fall back to the unfiltered library.
 func TestBatch1GenreIDFilter(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	actionID := store.DeterministicID("genre:action")
 	dramaID := store.DeterministicID("genre:drama")
@@ -254,6 +256,7 @@ func TestBatch1GenreIDFilter(t *testing.T) {
 
 // TestBatch1StudioTagsRatingsExcludes covers the remaining P1-12 filters.
 func TestBatch1StudioTagsRatingsExcludes(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	base := "/Users/" + f.admin.ID + "/Items?includeItemTypes=Movie"
 	warnerID := store.DeterministicID("studio:warner")
@@ -298,6 +301,7 @@ func TestBatch1StudioTagsRatingsExcludes(t *testing.T) {
 
 // TestBatch1TotalCountAndSort covers enableTotalRecordCount=false and sortBy.
 func TestBatch1TotalCountAndSort(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	base := "/Users/" + f.admin.ID + "/Items?includeItemTypes=Movie"
 
@@ -348,6 +352,7 @@ func TestBatch1TotalCountAndSort(t *testing.T) {
 
 // TestBatch1BoxSetCount covers P0-6: /Items/Counts must report real collections.
 func TestBatch1BoxSetCount(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 
 	rec := f.do(http.MethodGet, "/Items/Counts", f.adminTok, "")
@@ -382,6 +387,7 @@ func TestBatch1BoxSetCount(t *testing.T) {
 
 // TestBatch1PlaylistUpdateAndMove covers P1-14: rename/overview and reorder.
 func TestBatch1PlaylistUpdateAndMove(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 
 	rec := f.do(http.MethodPost, "/Playlists?Name=Favorites&Ids="+f.movie1+","+f.movie2, f.adminTok, "")

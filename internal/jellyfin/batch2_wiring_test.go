@@ -101,6 +101,7 @@ func (s *signingBackend) SignStreamURLWithBase(baseURL, relPath string, _ time.T
 // TestUntrustedPeerCannotSpoofForwardedHeaders pins P4-2: a caller talking to the
 // server directly cannot use X-Real-IP / X-Forwarded-For to pick its own identity.
 func TestUntrustedPeerCannotSpoofForwardedHeaders(t *testing.T) {
+	t.Parallel()
 	e := newBatch2Env(t, nil, nil)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.RemoteAddr = "203.0.113.5:9999"
@@ -143,6 +144,7 @@ func TestUntrustedPeerCannotSpoofForwardedHeaders(t *testing.T) {
 // TestTrustedProxyHonorsForwardedHeaders pins the other half of P4-2: behind the
 // loopback Nginx the forwarded client address is believed.
 func TestTrustedProxyHonorsForwardedHeaders(t *testing.T) {
+	t.Parallel()
 	e := newBatch2Env(t, nil, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -190,6 +192,7 @@ func TestTrustedProxyHonorsForwardedHeaders(t *testing.T) {
 // TestLANRedirectUsesConfiguredCIDRs pins the configurable home subnet: a custom
 // lan_cidrs entry drives the redirect URL, and nothing is hardcoded to 192.168.1.x.
 func TestLANRedirectUsesConfiguredCIDRs(t *testing.T) {
+	t.Parallel()
 	backend := &signingBackend{}
 	e := newBatch2Env(t, func(c *config.Config) {
 		c.LANStreamBaseURL = "http://10.20.0.5:8080"
@@ -233,6 +236,7 @@ func TestLANRedirectUsesConfiguredCIDRs(t *testing.T) {
 // TestCORSAllowlist pins P4-3: the wildcard stays the default, and a configured
 // allowlist echoes only matching origins.
 func TestCORSAllowlist(t *testing.T) {
+	t.Parallel()
 	wildcard := newBatch2Env(t, nil, nil)
 	rec := wildcard.get("/System/Ping", "", map[string]string{"Origin": "http://example.test"}, "203.0.113.5:1234")
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "*" {
@@ -271,6 +275,7 @@ func TestCORSAllowlist(t *testing.T) {
 // (Batch 2C) is wired into the Jellyfin handler: a Range request is answered from
 // disk with 206 and the exact bytes.
 func TestLocalFSRangeStreaming(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	payload := []byte("0123456789abcdef0123456789abcdef")
 	if err := os.MkdirAll(filepath.Join(root, "Movies", "Range"), 0750); err != nil {

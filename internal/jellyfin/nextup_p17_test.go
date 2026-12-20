@@ -70,6 +70,7 @@ func p17SeedNextUp(t *testing.T, e *batch1Env) *p17NextUpFixture {
 }
 
 func TestP17NextUpPagingCountsAndValidation(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedNextUp(t, e)
 	tests := []struct {
@@ -120,6 +121,7 @@ func TestP17NextUpPagingCountsAndValidation(t *testing.T) {
 }
 
 func TestP17NextUpOmitsUserDataAndImages(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedNextUp(t, e)
 	wire := p17ClientQuery(t, e, "/Shows/NextUp?enableUserData=false&enableImages=false", e.adminTok)
@@ -132,6 +134,7 @@ func TestP17NextUpOmitsUserDataAndImages(t *testing.T) {
 }
 
 func TestP17NextUpTargetACL(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	fixture := p17SeedNextUp(t, e)
 	p17MarkNextUpPlayed(t, e, e.viewer.ID, e.epID, 400)
@@ -173,6 +176,7 @@ func TestP17NextUpTargetACL(t *testing.T) {
 }
 
 func TestP17NextUpDeepPageAboveLegacyWindow(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	const seriesCount = 105
 	for i := 0; i < seriesCount; i++ {

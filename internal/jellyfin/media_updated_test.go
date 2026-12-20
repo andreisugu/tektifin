@@ -236,6 +236,7 @@ func awaitTrickplayMiss(t *testing.T, h *Handler, id, why string) {
 // TestMediaUpdatedTargetedScan pins the headline case: a webhook naming a new movie
 // file scans only that movie and pushes its concrete id to the sockets.
 func TestMediaUpdatedTargetedScan(t *testing.T) {
+	t.Parallel()
 	e := newMediaUpdatedEnv(t)
 	srv := e.newServer(t)
 
@@ -281,6 +282,7 @@ func TestMediaUpdatedTargetedScan(t *testing.T) {
 // TestMediaUpdatedUnmappedPath pins that a container-mapped or legacy path still
 // answers 204 and still wakes the clients with a bare event.
 func TestMediaUpdatedUnmappedPath(t *testing.T) {
+	t.Parallel()
 	e := newMediaUpdatedEnv(t)
 	srv := e.newServer(t)
 
@@ -310,6 +312,7 @@ func TestMediaUpdatedUnmappedPath(t *testing.T) {
 
 // TestMediaUpdatedRejectsNonAdmin keeps the existing authorization gate.
 func TestMediaUpdatedRejectsNonAdmin(t *testing.T) {
+	t.Parallel()
 	e := newMediaUpdatedEnv(t)
 	u, err := e.st.CreateUser("kid", "secret456", false, "auto")
 	if err != nil {
@@ -331,6 +334,7 @@ func TestMediaUpdatedRejectsNonAdmin(t *testing.T) {
 // TestMediaUpdatedTrickplayInvalidation pins the change hook itself: an item the
 // scan refreshed or pruned loses its trickplay memo entry.
 func TestMediaUpdatedTrickplayInvalidation(t *testing.T) {
+	t.Parallel()
 	e := newMediaUpdatedEnv(t)
 	target := "Movies/Known Film (2020)"
 	id := movieID("Known Film (2020)")

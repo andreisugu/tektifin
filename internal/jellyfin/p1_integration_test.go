@@ -17,6 +17,7 @@ func newP1IntegrationFixture(t *testing.T) *batch1Fixture {
 }
 
 func TestP1SessionDeviceAndTaskRoutes(t *testing.T) {
+	t.Parallel()
 	f := newP1IntegrationFixture(t)
 	caps := `{"PlayableMediaTypes":["Video"],"SupportedCommands":["PlayState","Play"],"SupportsMediaControl":true,"SupportsPersistentIdentifier":true,"SupportsRemoteControl":true}`
 	if rec := f.do(http.MethodPost, "/Sessions/Capabilities/Full", f.kidTok, caps); rec.Code != http.StatusNoContent {
@@ -129,6 +130,7 @@ func TestP1SessionDeviceAndTaskRoutes(t *testing.T) {
 }
 
 func TestP13RoutesRatingHydrationAndStopRetry(t *testing.T) {
+	t.Parallel()
 	f := newP1IntegrationFixture(t)
 	it, err := f.st.GetItem(f.episode, "", false)
 	if err != nil {
@@ -204,6 +206,7 @@ func TestP13RoutesRatingHydrationAndStopRetry(t *testing.T) {
 }
 
 func TestP16FilterRoutesUseOfficialShapes(t *testing.T) {
+	t.Parallel()
 	f := newP1IntegrationFixture(t)
 	var legacy store.FilterOptions
 	if rec := f.do(http.MethodGet, "/Items/Filters", f.adminTok, ""); rec.Code != http.StatusOK {
@@ -226,6 +229,7 @@ func TestP16FilterRoutesUseOfficialShapes(t *testing.T) {
 }
 
 func TestP16AuthKeyRoutesUseStableNumericID(t *testing.T) {
+	t.Parallel()
 	f := newP1IntegrationFixture(t)
 	rec := f.do(http.MethodPost, "/Auth/Keys?app=Integration", f.adminTok, `{"Label":"router"}`)
 	if rec.Code != http.StatusOK {
@@ -270,6 +274,7 @@ func TestP16AuthKeyRoutesUseStableNumericID(t *testing.T) {
 }
 
 func TestP15ImageRoutesReorderWithoutShadowing(t *testing.T) {
+	t.Parallel()
 	f := newP1IntegrationFixture(t)
 	first := p15JPEG()
 	second := append(p15PNG(), 1, 2, 3)
@@ -291,6 +296,7 @@ func TestP15ImageRoutesReorderWithoutShadowing(t *testing.T) {
 }
 
 func TestP15OfficialUserImageRoutes(t *testing.T) {
+	t.Parallel()
 	f := newP1IntegrationFixture(t)
 	body := p15JPEG()
 	if rec := f.do(http.MethodPost, "/UserImage", f.kidTok, string(body)); rec.Code != http.StatusNoContent {

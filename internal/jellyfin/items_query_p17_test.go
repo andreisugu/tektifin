@@ -111,6 +111,7 @@ func itemNamesP17(qr QueryResult) []string {
 // TestItemsQueryP17HasOverviewTriState verifies hasOverview as a tri-state
 // filter: true=present, false=absent, absent=unfiltered.
 func TestItemsQueryP17HasOverviewTriState(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -141,6 +142,7 @@ func TestItemsQueryP17HasOverviewTriState(t *testing.T) {
 
 // TestItemsQueryP17HasOfficialRatingTriState verifies hasOfficialRating tri-state.
 func TestItemsQueryP17HasOfficialRatingTriState(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -160,6 +162,7 @@ func TestItemsQueryP17HasOfficialRatingTriState(t *testing.T) {
 
 // TestItemsQueryP17HasImdbIdTriState verifies hasImdbId tri-state.
 func TestItemsQueryP17HasImdbIdTriState(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -179,6 +182,7 @@ func TestItemsQueryP17HasImdbIdTriState(t *testing.T) {
 
 // TestItemsQueryP17HasTmdbIdTriState verifies hasTmdbId tri-state.
 func TestItemsQueryP17HasTmdbIdTriState(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -200,6 +204,7 @@ func TestItemsQueryP17HasTmdbIdTriState(t *testing.T) {
 // discriminating case from the official probe: the movie lacks Tvdb while both
 // series carry it, so true and false return disjoint non-empty sets.
 func TestItemsQueryP17HasTvdbIdTriState(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -232,6 +237,7 @@ func TestItemsQueryP17HasTvdbIdTriState(t *testing.T) {
 // has* params rejects invalid values with the official 400 ProblemDetails
 // shape: errors.<camelCaseParam>.0 = "The value 'garbage' is not valid."
 func TestItemsQueryP17InvalidBooleanReturns400(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -268,6 +274,7 @@ func TestItemsQueryP17InvalidBooleanReturns400(t *testing.T) {
 // TestItemsQueryP17InvalidBooleanContentType verifies the exact content type
 // captured from official 10.10.7 for these validation problems.
 func TestItemsQueryP17InvalidBooleanContentType(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -291,6 +298,7 @@ func TestItemsQueryP17InvalidBooleanContentType(t *testing.T) {
 // compose with AND semantics, with includeItemTypes, searchTerm, paging, and
 // enableTotalRecordCount.
 func TestItemsQueryP17CombinedTriStateFilters(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -346,6 +354,7 @@ func TestItemsQueryP17CombinedTriStateFilters(t *testing.T) {
 // matched case-insensitively and that the /Users/{id}/Items alias behaves
 // identically for the tri-state filters.
 func TestItemsQueryP17CaseInsensitiveNames(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 
@@ -393,6 +402,7 @@ func TestItemsQueryP17CaseInsensitiveNames(t *testing.T) {
 // 400 error key uses the camelCase param name even when the client sends a
 // different case.
 func TestItemsQueryP17InvalidBooleanCaseInsensitiveFieldName(t *testing.T) {
+	t.Parallel()
 	h, st, _, token := setupItemsQueryP17Test(t)
 	defer st.Close()
 

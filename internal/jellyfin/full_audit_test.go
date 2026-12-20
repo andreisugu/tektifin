@@ -411,6 +411,7 @@ func auditTruncate(s string) string {
 // TestFullAuditPublicSurface pins every unauthenticated endpoint and the
 // /emby and /jellyfin aliases clients probe during discovery.
 func TestFullAuditPublicSurface(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("healthz and ping", func(t *testing.T) {
@@ -569,6 +570,7 @@ func TestFullAuditPublicSurface(t *testing.T) {
 // TestFullAuditAuthentication covers every token transport, the login rate limit
 // surface and immediate logout invalidation.
 func TestFullAuditAuthentication(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("authenticate by name", func(t *testing.T) {
@@ -740,6 +742,7 @@ func TestFullAuditAuthentication(t *testing.T) {
 // TestFullAuditQuickConnect walks the TV sign-in flow end to end, including the
 // single-use secret and every failure branch.
 func TestFullAuditQuickConnect(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	var secret, code string
@@ -847,6 +850,7 @@ func TestFullAuditQuickConnect(t *testing.T) {
 
 // TestFullAuditPasswordChange covers self-service rotation and admin resets.
 func TestFullAuditPasswordChange(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("wrong current password", func(t *testing.T) {
@@ -910,6 +914,7 @@ func TestFullAuditPasswordChange(t *testing.T) {
 // TestFullAuditMultiUserIsolation is the ACL matrix: a restricted child must not
 // see, stream, download or read metadata from a forbidden library or rating.
 func TestFullAuditMultiUserIsolation(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("views honor library access", func(t *testing.T) {
@@ -1092,6 +1097,7 @@ func TestFullAuditMultiUserIsolation(t *testing.T) {
 // episodes: a Series rating is inherited by its Season and Episode rows, so a
 // restricted child can neither list nor open a TV-MA episode.
 func TestFullAuditParentalEpisodeLeak(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	// Listing: the TV-MA episode and season must be absent, while the child's own
@@ -1152,6 +1158,7 @@ func TestFullAuditParentalEpisodeLeak(t *testing.T) {
 // TestFullAuditItemFilters exercises every filter parameter the query builder
 // advertises, including the resolvable and unresolvable ID forms.
 func TestFullAuditItemFilters(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	base := "/Users/" + f.admin.ID + "/Items"
@@ -1329,6 +1336,7 @@ func auditIDs(qr QueryResult) []string {
 
 // TestFullAuditSortModes drives every advertised SortBy value in both directions.
 func TestFullAuditSortModes(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 	seriesBase := "/Users/" + f.admin.ID + "/Items?includeItemTypes=Series&limit=50"
 	epBase := "/Users/" + f.admin.ID + "/Items?includeItemTypes=Episode&limit=50"
@@ -1452,6 +1460,7 @@ func TestFullAuditSortModes(t *testing.T) {
 // proves the watch history, 90% auto-complete rule, track memory and the
 // UserDataChanged websocket push.
 func TestFullAuditWatchLifecycle(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 	srv := httptest.NewServer(f.h)
 	t.Cleanup(func() {
@@ -1661,6 +1670,7 @@ func TestFullAuditWatchLifecycle(t *testing.T) {
 // TestFullAuditResumeAndNextUp covers the Continue Watching surface and the
 // HideFromResume dismissal that must not mark an item played.
 func TestFullAuditResumeAndNextUp(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 	resumePath := "/Users/" + f.admin.ID + "/Items/Resume"
 
@@ -1781,6 +1791,7 @@ func TestFullAuditResumeAndNextUp(t *testing.T) {
 // TestFullAuditBrowseAndMetadata covers ancestors, similar, recommendations,
 // search hints, filter facets, external ids and every static support route.
 func TestFullAuditBrowseAndMetadata(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("ancestors chain", func(t *testing.T) {
@@ -2039,6 +2050,7 @@ func TestFullAuditBrowseAndMetadata(t *testing.T) {
 // TestFullAuditStaticEndpoints sweeps the small support routes clients call on
 // startup so a broken stub cannot hide behind "not found".
 func TestFullAuditStaticEndpoints(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("system endpoints", func(t *testing.T) {
@@ -2135,6 +2147,7 @@ func TestFullAuditStaticEndpoints(t *testing.T) {
 // TestFullAuditPlaylists walks the whole playlist lifecycle plus the ownership
 // boundaries between two users.
 func TestFullAuditPlaylists(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	var playlistID string
@@ -2272,6 +2285,7 @@ func TestFullAuditPlaylists(t *testing.T) {
 // TestFullAuditCollections covers the BoxSet surface including the automatic
 // Collections view and the cover fallback.
 func TestFullAuditCollections(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	var colID string
@@ -2390,6 +2404,7 @@ func TestFullAuditCollections(t *testing.T) {
 // TestFullAuditPreferencesAndDevices covers the display-preferences round trip,
 // the user home configuration and device revocation.
 func TestFullAuditPreferencesAndDevices(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("display preferences round trip", func(t *testing.T) {
@@ -2540,6 +2555,7 @@ func TestFullAuditPreferencesAndDevices(t *testing.T) {
 // TestFullAuditImages covers the public image route (ETag/304/HEAD), the admin
 // inventory plus upload/delete, and user avatars.
 func TestFullAuditImages(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 	poster := tinyJPEG(t, 12, 12, 0x77)
 
@@ -2667,6 +2683,7 @@ func bytesEqual(a, b []byte) bool {
 
 // TestFullAuditPlayback covers the direct-play transport end to end.
 func TestFullAuditPlayback(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("playback info honors source overrides", func(t *testing.T) {
@@ -2922,6 +2939,7 @@ func TestFullAuditPlayback(t *testing.T) {
 // TestFullAuditAdversarialInputs throws malformed bodies, traversal paths and
 // boundary numbers at every family of route and requires a clean status code.
 func TestFullAuditAdversarialInputs(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 
 	t.Run("malformed json bodies", func(t *testing.T) {
@@ -3120,6 +3138,7 @@ func TestFullAuditAdversarialInputs(t *testing.T) {
 // verifies the probe-derived DTO fields: real H.264/HEVC streams, real durations,
 // MKV chapters mapped to Intro segments and a real .srt served as WebVTT.
 func TestFullAuditRealFFmpegProbe(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("generates real media with ffmpeg; skipped under -short")
 	}

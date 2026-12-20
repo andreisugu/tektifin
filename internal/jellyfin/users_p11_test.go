@@ -101,6 +101,7 @@ func fullPolicyBody() map[string]any {
 }
 
 func TestP11UserCreation(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	rec := e.request(http.MethodPost, "/Users/New", e.adminTok, `{"Name":"nopass"}`, "")
 	if rec.Code != http.StatusOK {
@@ -139,6 +140,7 @@ func TestP11UserCreation(t *testing.T) {
 }
 
 func TestP11UserConfiguration(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	rec := e.request(http.MethodPost, "/Users/Configuration?userId="+e.viewer.ID, e.adminTok, p11JSON(t, fullConfigBody()), "")
 	if rec.Code != http.StatusNoContent {
@@ -220,6 +222,7 @@ func TestP11UserConfiguration(t *testing.T) {
 }
 
 func TestP11LegacyUpdateUser(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	body := map[string]any{"Name": "viewer-renamed", "Configuration": map[string]any{"SubtitleMode": "Always", "AudioLanguagePreference": "spa"}}
 	rec := e.request(http.MethodPost, "/Users?userId="+e.viewer.ID, e.adminTok, p11JSON(t, body), "")
@@ -258,6 +261,7 @@ func TestP11LegacyUpdateUser(t *testing.T) {
 }
 
 func TestP11UserPolicyFull(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	rec := e.request(http.MethodPost, "/Users/"+e.viewer.ID+"/Policy", e.adminTok, p11JSON(t, fullPolicyBody()), "")
 	if rec.Code != http.StatusNoContent {
@@ -351,6 +355,7 @@ func TestP11UserPolicyFull(t *testing.T) {
 }
 
 func TestP11PasswordManagement(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	secondSession, err := e.st.CreateSession(e.viewer.ID, "Second", "Box", "viewer-device-2", "1.0", false, "")
 	if err != nil {
@@ -428,6 +433,7 @@ func TestP11PasswordManagement(t *testing.T) {
 }
 
 func TestP11ForgotPasswordFlow(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	rec := e.request(http.MethodPost, "/Users/ForgotPassword", "", `{"EnteredUsername":"ghost"}`, "")
 	if rec.Code != http.StatusOK {

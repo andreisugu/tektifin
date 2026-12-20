@@ -123,6 +123,7 @@ func p15PNG() []byte {
 // --- Direct handler tests (integrator wires routes) ---
 
 func TestP15_HandleGetItemImageByIndex_NotFound(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	req := httptest.NewRequest("GET", "/Items/"+env.itemID+"/Images/Primary/5", nil)
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
@@ -134,6 +135,7 @@ func TestP15_HandleGetItemImageByIndex_NotFound(t *testing.T) {
 }
 
 func TestP15_HandleGetItemImageByIndex_InvalidIndex(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	for _, idx := range []string{"abc", "-1", "1000"} {
 		req := httptest.NewRequest("GET", "/", nil)
@@ -155,6 +157,7 @@ func TestP15_HandleGetItemImageByIndex_InvalidIndex(t *testing.T) {
 }
 
 func TestP15_HandleSetItemImageByIndex_AdminOnly(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15JPEG()
 
@@ -194,6 +197,7 @@ func TestP15_HandleSetItemImageByIndex_AdminOnly(t *testing.T) {
 }
 
 func TestP15_HandleSetItemImageByIndex_Base64(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	raw := p15JPEG()
 	b64 := base64.StdEncoding.EncodeToString(raw)
@@ -216,6 +220,7 @@ func TestP15_HandleSetItemImageByIndex_Base64(t *testing.T) {
 }
 
 func TestP15_HandleSetItemImageByIndex_TooLarge(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	big := make([]byte, maxImageUploadBytes+1)
 
@@ -229,6 +234,7 @@ func TestP15_HandleSetItemImageByIndex_TooLarge(t *testing.T) {
 }
 
 func TestP15_HandleSetItemImageByIndex_IndexZeroUpdatesLegacy(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15JPEG()
 
@@ -250,6 +256,7 @@ func TestP15_HandleSetItemImageByIndex_IndexZeroUpdatesLegacy(t *testing.T) {
 }
 
 func TestP15_IndexZeroLegacyRoundTripAndDelete(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	legacyURL := "/Items/" + env.itemID + "/Images/Primary"
 	upload := func(data []byte) *httptest.ResponseRecorder {
@@ -332,6 +339,7 @@ func TestP15_IndexZeroLegacyRoundTripAndDelete(t *testing.T) {
 }
 
 func TestP15_IndexedGetUsesRecordedExtension(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	png := p15PNG()
 	req := httptest.NewRequest("POST", "/", bytes.NewReader(png))
@@ -361,6 +369,7 @@ func TestP15_IndexedGetUsesRecordedExtension(t *testing.T) {
 }
 
 func TestP15_HandleDeleteItemImageByIndex_AdminOnly(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15JPEG()
 
@@ -408,6 +417,7 @@ func TestP15_HandleDeleteItemImageByIndex_AdminOnly(t *testing.T) {
 }
 
 func TestP15_HandleDeleteItemImageByIndex_IndexZeroClearsSingleSlot(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15JPEG()
 	req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
@@ -436,6 +446,7 @@ func TestP15_HandleDeleteItemImageByIndex_IndexZeroClearsSingleSlot(t *testing.T
 }
 
 func TestP15_HandleUpdateItemImageIndex(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	images := make([][]byte, 0, 3)
 
@@ -518,6 +529,7 @@ func TestP15_HandleUpdateItemImageIndex(t *testing.T) {
 }
 
 func TestP15_DuplicateContentDeleteKeepsLastReference(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15JPEG()
 	for _, idx := range []string{"1", "2"} {
@@ -575,6 +587,7 @@ func TestP15_DuplicateContentDeleteKeepsLastReference(t *testing.T) {
 }
 
 func TestP15_OverwriteRemovesUnreferencedOldContent(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	upload := func(body []byte) {
 		t.Helper()
@@ -608,6 +621,7 @@ func TestP15_OverwriteRemovesUnreferencedOldContent(t *testing.T) {
 }
 
 func TestP15_LegacyIndexedReorderRejectedWithoutMutation(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	if err := os.MkdirAll(filepath.Join(env.imagesDir, env.itemID), 0o750); err != nil {
 		t.Fatalf("mkdir item images: %v", err)
@@ -647,6 +661,7 @@ func TestP15_LegacyIndexedReorderRejectedWithoutMutation(t *testing.T) {
 }
 
 func TestP15_HandleUpdateItemImageIndex_MissingNewIndex(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	req := httptest.NewRequest("POST", "/", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
@@ -658,6 +673,7 @@ func TestP15_HandleUpdateItemImageIndex_MissingNewIndex(t *testing.T) {
 }
 
 func TestP15_HandleUpdateItemImageIndex_SourceNotFound(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	req := httptest.NewRequest("POST", "/?newIndex=0", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
@@ -669,6 +685,7 @@ func TestP15_HandleUpdateItemImageIndex_SourceNotFound(t *testing.T) {
 }
 
 func TestP15_HandleUpdateItemImageIndex_OutOfRange(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	for _, idx := range []string{"1", "2"} {
 		req := httptest.NewRequest("POST", "/", bytes.NewReader(p15JPEG()))
@@ -701,6 +718,7 @@ func TestP15_HandleUpdateItemImageIndex_OutOfRange(t *testing.T) {
 }
 
 func TestP15_HandleUpdateItemImageIndex_IndexZeroRejectedWithoutMutation(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	for _, idx := range []string{"0", "1"} {
 		req := httptest.NewRequest("POST", "/", bytes.NewReader(p15JPEG()))
@@ -742,6 +760,7 @@ func TestP15_HandleUpdateItemImageIndex_IndexZeroRejectedWithoutMutation(t *test
 }
 
 func TestP15_HandleGetUserImageOfficial(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15JPEG()
 
@@ -805,6 +824,7 @@ func TestP15_HandleGetUserImageOfficial(t *testing.T) {
 }
 
 func TestP15_HandlePostUserImageOfficial_Base64(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	raw := p15JPEG()
 	b64 := base64.StdEncoding.EncodeToString(raw)
@@ -827,6 +847,7 @@ func TestP15_HandlePostUserImageOfficial_Base64(t *testing.T) {
 }
 
 func TestP15_HandlePostUserImageOfficial_TooLarge(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	big := make([]byte, maxImageUploadBytes+1)
 
@@ -840,6 +861,7 @@ func TestP15_HandlePostUserImageOfficial_TooLarge(t *testing.T) {
 }
 
 func TestP15_HandlePostUserImageOfficial_UnknownUser(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15JPEG()
 
@@ -853,6 +875,7 @@ func TestP15_HandlePostUserImageOfficial_UnknownUser(t *testing.T) {
 }
 
 func TestP15_ParseImageIndex(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in  string
 		out int
@@ -876,6 +899,7 @@ func TestP15_ParseImageIndex(t *testing.T) {
 }
 
 func TestP15_DecodeBase64Bounded(t *testing.T) {
+	t.Parallel()
 	raw := p15JPEG()
 	b64 := base64.StdEncoding.EncodeToString(raw)
 	decoded, err := decodeBase64Bounded(b64, maxImageUploadBytes)

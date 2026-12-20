@@ -16,6 +16,7 @@ import (
 )
 
 func TestFullFladderAndSeerrSession(t *testing.T) {
+	t.Parallel()
 	videoBytes := []byte("0123456789MATROSKA_MOCK_VIDEO_STREAM_DATA")
 	subBytes := []byte("WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nHello Tektifin\n")
 	thumbBytes := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, make([]byte, 128)...)

@@ -69,6 +69,7 @@ func p14aDecodeDeviceList(t *testing.T, body []byte) DeviceInfoDtoQueryResult {
 }
 
 func TestP14aSessionsCapabilitiesQuery(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	// Ensure migration is called (integrator would call this at startup).
 	if err := e.st.MigrateSessionsP14a(); err != nil {
@@ -101,6 +102,7 @@ func TestP14aSessionsCapabilitiesQuery(t *testing.T) {
 }
 
 func TestP14aSessionsCapabilitiesFull(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -143,6 +145,7 @@ func TestP14aSessionsCapabilitiesFull(t *testing.T) {
 }
 
 func TestP14aSessionsCapabilitiesRepeatedQueryCommands(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -163,6 +166,7 @@ func TestP14aSessionsCapabilitiesRepeatedQueryCommands(t *testing.T) {
 }
 
 func TestP14aSessionsCapabilitiesRejectsInvalidCommand(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -190,6 +194,7 @@ func TestP14aSessionsCapabilitiesRejectsInvalidCommand(t *testing.T) {
 }
 
 func TestP14aSessionsCapabilitiesCrossSessionDenied(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -205,6 +210,7 @@ func TestP14aSessionsCapabilitiesCrossSessionDenied(t *testing.T) {
 }
 
 func TestP14aSessionsCapabilitiesCrossSessionAdminRejected(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -220,6 +226,7 @@ func TestP14aSessionsCapabilitiesCrossSessionAdminRejected(t *testing.T) {
 }
 
 func TestP14aSessionsViewing(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -260,6 +267,7 @@ func TestP14aSessionsViewing(t *testing.T) {
 }
 
 func TestP14aSessionsViewingMissingItemID(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -272,6 +280,7 @@ func TestP14aSessionsViewingMissingItemID(t *testing.T) {
 }
 
 func TestP14aSessionsViewingUnknownItem(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -284,6 +293,7 @@ func TestP14aSessionsViewingUnknownItem(t *testing.T) {
 }
 
 func TestP14aSessionsViewingCrossSessionRejected(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -317,6 +327,7 @@ func TestP14aSessionsViewingCrossSessionRejected(t *testing.T) {
 }
 
 func TestP14aListDevices(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -340,6 +351,7 @@ func TestP14aListDevices(t *testing.T) {
 }
 
 func TestP14aListDevicesSeparatesUsersSharingDeviceID(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -365,6 +377,7 @@ func TestP14aListDevicesSeparatesUsersSharingDeviceID(t *testing.T) {
 }
 
 func TestP14aListDevicesNonAdmin(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -377,6 +390,7 @@ func TestP14aListDevicesNonAdmin(t *testing.T) {
 }
 
 func TestP14aDeviceRoutesNonAdminDenied(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -403,6 +417,7 @@ func TestP14aDeviceRoutesNonAdminDenied(t *testing.T) {
 }
 
 func TestP14aListDevicesUserIDFilterIgnored(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -432,6 +447,7 @@ func TestP14aListDevicesUserIDFilterIgnored(t *testing.T) {
 }
 
 func TestP14aGetDeviceInfo(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -467,6 +483,7 @@ func TestP14aGetDeviceInfo(t *testing.T) {
 }
 
 func TestP14aGetDeviceInfoMissingID(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -479,6 +496,7 @@ func TestP14aGetDeviceInfoMissingID(t *testing.T) {
 }
 
 func TestP14aGetDeviceInfoNotFound(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -491,6 +509,7 @@ func TestP14aGetDeviceInfoNotFound(t *testing.T) {
 }
 
 func TestP14aGetDeviceOptionsNotFound(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -513,6 +532,7 @@ func TestP14aGetDeviceOptionsNotFound(t *testing.T) {
 }
 
 func TestP14aUpdateDeviceOptions(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -566,6 +586,7 @@ func TestP14aUpdateDeviceOptions(t *testing.T) {
 }
 
 func TestP14aUpdateDeviceOptionsCrossUserDenied(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -597,6 +618,7 @@ func TestP14aUpdateDeviceOptionsCrossUserDenied(t *testing.T) {
 }
 
 func TestP14aUpdateDeviceOptionsAdminCanUpdateAny(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -635,6 +657,7 @@ func TestP14aUpdateDeviceOptionsAdminCanUpdateAny(t *testing.T) {
 }
 
 func TestP14aUpdateDeviceOptionsUnknownDevice(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -648,6 +671,7 @@ func TestP14aUpdateDeviceOptionsUnknownDevice(t *testing.T) {
 }
 
 func TestP14aUpdateDeviceOptionsMissingID(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -661,6 +685,7 @@ func TestP14aUpdateDeviceOptionsMissingID(t *testing.T) {
 }
 
 func TestP14aCapabilitiesPayloadBound(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)

@@ -46,6 +46,7 @@ func (c *countingBackend) total() int {
 }
 
 func TestTrickplayListingIsCachedAcrossDetailRequests(t *testing.T) {
+	t.Parallel()
 	f := newAuditFixture(t)
 	counter := newCountingBackend(f.h.dav)
 	f.h.dav = counter
@@ -86,6 +87,7 @@ func TestTrickplayListingIsCachedAcrossDetailRequests(t *testing.T) {
 }
 
 func TestTrickplayCacheStaysBounded(t *testing.T) {
+	t.Parallel()
 	h := NewHandler(config.DefaultConfig(), nil, nil, nil, nil, "cache-test")
 	for i := 0; i < trickplayCacheMax*3; i++ {
 		h.trickplayCacheSet(randomItemID(i), nil)

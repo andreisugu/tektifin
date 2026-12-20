@@ -121,6 +121,7 @@ func boolNamesP17(qr QueryResult) map[string]bool {
 // TestBoolFiltersGarbage400P17 verifies all five boolean params return 400
 // with the field-specific ProblemDetails shape for invalid values.
 func TestBoolFiltersGarbage400P17(t *testing.T) {
+	t.Parallel()
 	h, st, token, _, _ := setupBoolHandlerP17(t)
 	defer st.Close()
 
@@ -153,6 +154,7 @@ func TestBoolFiltersGarbage400P17(t *testing.T) {
 // TestBoolFiltersGarbage400CaseInsensitiveP17 verifies the error key uses the
 // camelCase param name even when the client sends a different case.
 func TestBoolFiltersGarbage400CaseInsensitiveP17(t *testing.T) {
+	t.Parallel()
 	h, st, token, _, _ := setupBoolHandlerP17(t)
 	defer st.Close()
 
@@ -173,6 +175,7 @@ func TestBoolFiltersGarbage400CaseInsensitiveP17(t *testing.T) {
 
 // TestIsHDIs4KHandlerP17 verifies isHd/is4K tri-state filtering through HTTP.
 func TestIsHDIs4KHandlerP17(t *testing.T) {
+	t.Parallel()
 	h, st, token, _, _ := setupBoolHandlerP17(t)
 	defer st.Close()
 
@@ -230,6 +233,7 @@ func TestIsHDIs4KHandlerP17(t *testing.T) {
 
 // TestHasSubtitlesHandlerP17 verifies hasSubtitles tri-state through HTTP.
 func TestHasSubtitlesHandlerP17(t *testing.T) {
+	t.Parallel()
 	h, st, token, _, _ := setupBoolHandlerP17(t)
 	defer st.Close()
 
@@ -275,6 +279,7 @@ func TestHasSubtitlesHandlerP17(t *testing.T) {
 // TestIsFavoriteIsPlayedHandlerP17 verifies isFavorite/isPlayed tri-state
 // through HTTP, including per-user isolation and filters=IsUnplayed mapping.
 func TestIsFavoriteIsPlayedHandlerP17(t *testing.T) {
+	t.Parallel()
 	h, st, adminToken, viewerToken, _ := setupBoolHandlerP17(t)
 	defer st.Close()
 
@@ -360,6 +365,7 @@ func TestIsFavoriteIsPlayedHandlerP17(t *testing.T) {
 // TestBoolFiltersCaseInsensitiveP17 verifies parameter names are matched
 // case-insensitively for all five boolean filters.
 func TestBoolFiltersCaseInsensitiveP17(t *testing.T) {
+	t.Parallel()
 	h, st, token, _, _ := setupBoolHandlerP17(t)
 	defer st.Close()
 
@@ -391,6 +397,7 @@ func TestBoolFiltersCaseInsensitiveP17(t *testing.T) {
 // TestBoolFiltersPreserveACLP17 verifies that library ACL scoping still
 // applies when boolean filters are active.
 func TestBoolFiltersPreserveACLP17(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, _ := setupBoolHandlerP17(t)
 	defer st.Close()
 

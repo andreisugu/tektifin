@@ -48,6 +48,7 @@ func p14bAuthRequest(t *testing.T, h *Handler, method, path string, admin *store
 }
 
 func TestP14bAuthProviders(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/Auth/Providers", admin, nil)
 	rec := httptest.NewRecorder()
@@ -68,6 +69,7 @@ func TestP14bAuthProviders(t *testing.T) {
 }
 
 func TestP14bPasswordResetProviders(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/Auth/PasswordResetProviders", admin, nil)
 	rec := httptest.NewRecorder()
@@ -88,6 +90,7 @@ func TestP14bPasswordResetProviders(t *testing.T) {
 }
 
 func TestP14bScheduledTasksList(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/ScheduledTasks", admin, nil)
 	rec := httptest.NewRecorder()
@@ -124,6 +127,7 @@ func TestP14bScheduledTasksList(t *testing.T) {
 }
 
 func TestP14bScheduledTasksListFilters(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 
 	// isHidden=true should filter out the (non-hidden) task.
@@ -159,6 +163,7 @@ func TestP14bScheduledTasksListFilters(t *testing.T) {
 }
 
 func TestP14bScheduledTasksListNonAdmin(t *testing.T) {
+	t.Parallel()
 	h, st, _ := p14bSetupHandler(t)
 	viewer, err := st.CreateUser("viewer", "secret456", false, "auto")
 	if err != nil {
@@ -173,6 +178,7 @@ func TestP14bScheduledTasksListNonAdmin(t *testing.T) {
 }
 
 func TestP14bScheduledTaskGet(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/ScheduledTasks/"+libraryScanTaskID(), admin, nil)
 	rec := httptest.NewRecorder()
@@ -190,6 +196,7 @@ func TestP14bScheduledTaskGet(t *testing.T) {
 }
 
 func TestP14bScheduledTaskGetNotFound(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/ScheduledTasks/nonexistent", admin, nil)
 	rec := httptest.NewRecorder()
@@ -200,6 +207,7 @@ func TestP14bScheduledTaskGetNotFound(t *testing.T) {
 }
 
 func TestP14bScheduledTaskStart(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodPost, "/ScheduledTasks/Running/"+libraryScanTaskID(), admin, nil)
 	rec := httptest.NewRecorder()
@@ -210,6 +218,7 @@ func TestP14bScheduledTaskStart(t *testing.T) {
 }
 
 func TestP14bScheduledTaskStartNotFound(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodPost, "/ScheduledTasks/Running/nonexistent", admin, nil)
 	rec := httptest.NewRecorder()
@@ -220,6 +229,7 @@ func TestP14bScheduledTaskStartNotFound(t *testing.T) {
 }
 
 func TestP14bScheduledTaskStop(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodDelete, "/ScheduledTasks/Running/"+libraryScanTaskID(), admin, nil)
 	rec := httptest.NewRecorder()
@@ -230,6 +240,7 @@ func TestP14bScheduledTaskStop(t *testing.T) {
 }
 
 func TestP14bScheduledTaskStopNotFound(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodDelete, "/ScheduledTasks/Running/nonexistent", admin, nil)
 	rec := httptest.NewRecorder()
@@ -240,6 +251,7 @@ func TestP14bScheduledTaskStopNotFound(t *testing.T) {
 }
 
 func TestP14bScheduledTaskTriggers(t *testing.T) {
+	t.Parallel()
 	h, st, admin := p14bSetupHandler(t)
 	if err := st.MigrateTaskTriggersP14b(); err != nil {
 		t.Fatal(err)
@@ -266,6 +278,7 @@ func TestP14bScheduledTaskTriggers(t *testing.T) {
 }
 
 func TestP14bScheduledTaskTriggersInvalidBody(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodPost, "/ScheduledTasks/"+libraryScanTaskID()+"/Triggers", admin, []byte(`not json`))
 	rec := httptest.NewRecorder()
@@ -276,6 +289,7 @@ func TestP14bScheduledTaskTriggersInvalidBody(t *testing.T) {
 }
 
 func TestP14bScheduledTaskTriggersInvalidType(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	body := `[{"Type":"UnknownTrigger"}]`
 	req := p14bAuthRequest(t, h, http.MethodPost, "/ScheduledTasks/"+libraryScanTaskID()+"/Triggers", admin, []byte(body))
@@ -287,6 +301,7 @@ func TestP14bScheduledTaskTriggersInvalidType(t *testing.T) {
 }
 
 func TestP14bScheduledTaskTriggersEmptyType(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	body := `[{"IntervalTicks":1000}]`
 	req := p14bAuthRequest(t, h, http.MethodPost, "/ScheduledTasks/"+libraryScanTaskID()+"/Triggers", admin, []byte(body))
@@ -298,6 +313,7 @@ func TestP14bScheduledTaskTriggersEmptyType(t *testing.T) {
 }
 
 func TestP14bScheduledTaskTriggersNotFound(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	body := `[{"Type":"IntervalTrigger"}]`
 	req := p14bAuthRequest(t, h, http.MethodPost, "/ScheduledTasks/nonexistent/Triggers", admin, []byte(body))
@@ -309,6 +325,7 @@ func TestP14bScheduledTaskTriggersNotFound(t *testing.T) {
 }
 
 func TestP14bSystemEndpoint(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/System/Endpoint", admin, nil)
 	// Set RemoteAddr to loopback to simulate a local request.
@@ -328,6 +345,7 @@ func TestP14bSystemEndpoint(t *testing.T) {
 }
 
 func TestP14bSystemEndpointRemote(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/System/Endpoint", admin, nil)
 	// Set RemoteAddr to a public IP (not loopback, not private).
@@ -347,6 +365,7 @@ func TestP14bSystemEndpointRemote(t *testing.T) {
 }
 
 func TestP14bGetUtcTime(t *testing.T) {
+	t.Parallel()
 	h, _, admin := p14bSetupHandler(t)
 	req := p14bAuthRequest(t, h, http.MethodGet, "/GetUtcTime", admin, nil)
 	rec := httptest.NewRecorder()

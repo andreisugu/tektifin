@@ -58,6 +58,7 @@ func p17VirtualNames(t *testing.T, wire p17ClientQueryWire, want ...string) {
 }
 
 func TestP17ViewsAccumulatedVirtualViewsAndTargetScope(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17VirtualRenameTV(t, e)
 	if _, err := e.st.CreateCollectionWithOptions("Box Set", "", []string{e.movieID}, false); err != nil {
@@ -91,6 +92,7 @@ func TestP17ViewsAccumulatedVirtualViewsAndTargetScope(t *testing.T) {
 }
 
 func TestP17PlaylistsViewParentContentsAndTargetACL(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17VirtualPlaylist(t, e, e.admin.ID, "Admin private", false)
 	p17VirtualPlaylist(t, e, e.admin.ID, "Admin public", true)
@@ -124,6 +126,7 @@ func TestP17PlaylistsViewParentContentsAndTargetACL(t *testing.T) {
 }
 
 func TestP17ViewsOrderedViewsExclusionsAndLegacyScope(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17VirtualRenameTV(t, e)
 	if _, err := e.st.CreateCollectionWithOptions("Box Set", "", []string{e.movieID}, false); err != nil {

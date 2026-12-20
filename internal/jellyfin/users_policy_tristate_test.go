@@ -89,6 +89,7 @@ func rec12PolicyBody() string {
 // and then FAILS at runtime (DTO reports EnableAllFolders=true, CanAccessLibrary
 // grants every library, and item reads return 200).
 func TestPolicyRouteRec12DenyAll(t *testing.T) {
+	t.Parallel()
 	e := newTrusteeEnv(t)
 
 	// Sanity: before the patch the legacy viewer sees both libraries and the item.
@@ -138,6 +139,7 @@ func TestPolicyRouteRec12DenyAll(t *testing.T) {
 // of the rec12 deny-all (explicit false flag, empty raw list, no-match query
 // filter). These identifiers only exist after the tri-state fix.
 func TestPolicyRouteRec12HydratedState(t *testing.T) {
+	t.Parallel()
 	e := newTrusteeEnv(t)
 	if rec := e.postPolicy(t, e.viewer.ID, rec12PolicyBody()); rec.Code != http.StatusNoContent {
 		t.Fatalf("rec12 policy post = %d body=%q", rec.Code, rec.Body.String())
@@ -161,6 +163,7 @@ func TestPolicyRouteRec12HydratedState(t *testing.T) {
 // TestPolicyRouteLegacyKeepsAll proves that omitted/legacy folder state (the
 // flag never recorded) keeps its documented empty-means-all behavior.
 func TestPolicyRouteLegacyKeepsAll(t *testing.T) {
+	t.Parallel()
 	e := newTrusteeEnv(t)
 
 	// An unrelated policy patch that does not mention folders must not change
@@ -185,6 +188,7 @@ func TestPolicyRouteLegacyKeepsAll(t *testing.T) {
 // TestPolicyRouteNonemptyAllowlist proves an explicit nonempty allowlist still
 // works and round-trips truthfully.
 func TestPolicyRouteNonemptyAllowlist(t *testing.T) {
+	t.Parallel()
 	e := newTrusteeEnv(t)
 
 	rec := e.postPolicy(t, e.viewer.ID, `{"EnableAllFolders":false,"EnabledFolders":["`+e.libA+`"]}`)
@@ -213,6 +217,7 @@ func TestPolicyRouteNonemptyAllowlist(t *testing.T) {
 // TestPolicyRouteEnableAllTrue proves EnableAllFolders=true restores full access
 // and clears any prior allowlist.
 func TestPolicyRouteEnableAllTrue(t *testing.T) {
+	t.Parallel()
 	e := newTrusteeEnv(t)
 
 	// First restrict to libA, then restore all.
@@ -242,6 +247,7 @@ func TestPolicyRouteEnableAllTrue(t *testing.T) {
 // TestUserDtoRoundTripTriState proves the user DTO preserves all three folder
 // states across a write-then-read round-trip through the real routes.
 func TestUserDtoRoundTripTriState(t *testing.T) {
+	t.Parallel()
 	e := newTrusteeEnv(t)
 
 	states := []struct {

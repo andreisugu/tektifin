@@ -16,6 +16,7 @@ func decodeP17WireObject(t *testing.T, raw []byte) map[string]any {
 }
 
 func TestP17WireProjectionDefaultMatchesBaseItemDTO(t *testing.T) {
+	t.Parallel()
 	items := []BaseItemDto{
 		{},
 		{
@@ -42,6 +43,7 @@ func TestP17WireProjectionDefaultMatchesBaseItemDTO(t *testing.T) {
 }
 
 func TestP17WireProjectionCapturedOmissions(t *testing.T) {
+	t.Parallel()
 	item := BaseItemDto{
 		Name:              "2024",
 		ImageTags:         map[string]string{},
@@ -72,6 +74,7 @@ func TestP17WireProjectionCapturedOmissions(t *testing.T) {
 }
 
 func TestP17WireProjectionOmitsFieldsIndependently(t *testing.T) {
+	t.Parallel()
 	item := BaseItemDto{
 		Name:              "Fixture",
 		ImageTags:         map[string]string{},
@@ -109,6 +112,7 @@ func TestP17WireProjectionOmitsFieldsIndependently(t *testing.T) {
 }
 
 func TestP17QueryResultWirePreservesCountAndEmptyItems(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(newQueryResultWireP17(nil, 7, 999, dtoWireOptionsP17{emitEmptyImageBlurHashes: true}))
 	if err != nil {
 		t.Fatal(err)

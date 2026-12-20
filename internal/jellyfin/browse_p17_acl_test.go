@@ -111,6 +111,7 @@ func browseHintNames(result SearchHintResult) map[string]bool {
 // TestBrowseP17ACLHandlerGenresHiddenLibrary proves a restricted user cannot see
 // genre names that only exist in a hidden library.
 func TestBrowseP17ACLHandlerGenresHiddenLibrary(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, _, viewerToken := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -141,6 +142,7 @@ func TestBrowseP17ACLHandlerGenresHiddenLibrary(t *testing.T) {
 // TestBrowseP17ACLHandlerPersonsHiddenLibrary proves a restricted user cannot see
 // person names that only appear in a hidden library or above their parental cap.
 func TestBrowseP17ACLHandlerPersonsHiddenLibrary(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, _, viewerToken := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -171,6 +173,7 @@ func TestBrowseP17ACLHandlerPersonsHiddenLibrary(t *testing.T) {
 // TestBrowseP17ACLHandlerStudiosHiddenLibrary proves a restricted user cannot see
 // studio names that only exist in a hidden library or above their parental cap.
 func TestBrowseP17ACLHandlerStudiosHiddenLibrary(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, _, viewerToken := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -201,6 +204,7 @@ func TestBrowseP17ACLHandlerStudiosHiddenLibrary(t *testing.T) {
 // TestBrowseP17ACLHandlerSearchHintsHiddenLibrary proves Search/Hints restricts
 // results to the caller's enabled libraries and parental cap.
 func TestBrowseP17ACLHandlerSearchHintsHiddenLibrary(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, _, viewerToken := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -232,6 +236,7 @@ func TestBrowseP17ACLHandlerSearchHintsHiddenLibrary(t *testing.T) {
 // admin passes userId=<restricted user>, the results are scoped to the TARGET
 // user's EnabledLibraries and MaxParentalRating, not the admin caller's.
 func TestBrowseP17ACLHandlerAdminImpersonationUsesTargetScope(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, adminToken, _ := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -286,6 +291,7 @@ func TestBrowseP17ACLHandlerAdminImpersonationUsesTargetScope(t *testing.T) {
 // TestBrowseP17ACLHandlerParentIDCannotBypass proves an explicit parentId pointing
 // at a hidden library does not let a restricted user read that library's facets.
 func TestBrowseP17ACLHandlerParentIDCannotBypass(t *testing.T) {
+	t.Parallel()
 	h, st, allowedLib, hiddenLib, _, viewerToken := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -330,6 +336,7 @@ func TestBrowseP17ACLHandlerParentIDCannotBypass(t *testing.T) {
 // TestBrowseP17ACLHandlerNonAdminCrossUserForbidden proves the existing 403
 // behavior is preserved: a non-admin targeting another user gets 403.
 func TestBrowseP17ACLHandlerNonAdminCrossUserForbidden(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, _, viewerToken := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -350,6 +357,7 @@ func TestBrowseP17ACLHandlerNonAdminCrossUserForbidden(t *testing.T) {
 // nonexistent user gets the repository's user-not-found convention: 404 with
 // the JSON string "User not found".
 func TestBrowseP17ACLHandlerUnknownTargetNotFound(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, adminToken, _ := setupBrowseP17ACLTest(t)
 	defer st.Close()
 
@@ -376,6 +384,7 @@ func TestBrowseP17ACLHandlerUnknownTargetNotFound(t *testing.T) {
 // TestBrowseP17ACLHandlerGuidEmptyTarget proves Guid.Empty as an admin target
 // returns the wire argument error (400), matching handleGetUser.
 func TestBrowseP17ACLHandlerGuidEmptyTarget(t *testing.T) {
+	t.Parallel()
 	h, st, _, _, adminToken, _ := setupBrowseP17ACLTest(t)
 	defer st.Close()
 

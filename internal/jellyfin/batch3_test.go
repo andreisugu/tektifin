@@ -161,6 +161,7 @@ func (e *batch3Env) sessionFor(t *testing.T, userID, device string) string {
 // --- P1-16: native admin user CRUD ---
 
 func TestAdminUserCRUD(t *testing.T) {
+	t.Parallel()
 	e := newBatch3Env(t)
 	viewer, err := e.st.GetUserByUsername("viewer")
 	if err != nil {
@@ -367,6 +368,7 @@ func TestAdminUserCRUD(t *testing.T) {
 // --- P3-6: LocalTrailers, SpecialFeatures, ThemeMedia and /Audio/{id}/stream ---
 
 func TestTrailersExtrasThemes(t *testing.T) {
+	t.Parallel()
 	e := newBatch3Env(t)
 	viewer, err := e.st.GetUserByUsername("viewer")
 	if err != nil {
@@ -536,6 +538,7 @@ func TestTrailersExtrasThemes(t *testing.T) {
 // --- P3-7: pre-generated trickplay ---
 
 func TestTrickplay(t *testing.T) {
+	t.Parallel()
 	e := newBatch3Env(t)
 	admin, err := e.st.GetUserByUsername("admin")
 	if err != nil {

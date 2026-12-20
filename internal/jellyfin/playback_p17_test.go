@@ -83,6 +83,7 @@ func p17PostPlayback(e *batch1Env, path, token, body string) int {
 }
 
 func TestP17PlaybackLifecycleUserData(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SetRuntime(t, e, e.movieID, 310*10_000_000)
 	initialPosition := int64(123)
@@ -130,6 +131,7 @@ func TestP17PlaybackLifecycleUserData(t *testing.T) {
 }
 
 func TestP17PlaybackStopVariants(t *testing.T) {
+	t.Parallel()
 	t.Run("nil position completes", func(t *testing.T) {
 		e := newBatch1Env(t)
 		p17SetRuntime(t, e, e.movieID, 310*10_000_000)
@@ -215,6 +217,7 @@ func TestP17PlaybackStopVariants(t *testing.T) {
 }
 
 func TestP17PlaybackBodyValidationAndEmptyObject(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SetRuntime(t, e, e.movieID, 310*10_000_000)
 	start := `{"ItemId":"` + e.movieID + `","MediaSourceId":"` + e.movieID + `","PositionTicks":0,"CanSeek":true,"PlayMethod":"DirectPlay"}`
@@ -259,6 +262,7 @@ func TestP17PlaybackBodyValidationAndEmptyObject(t *testing.T) {
 }
 
 func TestP17PlaybackQueueAndPlayStateProjection(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SetRuntime(t, e, e.movieID, 310*10_000_000)
 	movie, err := e.st.GetItem(e.movieID, "", false)
@@ -345,6 +349,7 @@ func TestP17PlaybackQueueAndPlayStateProjection(t *testing.T) {
 }
 
 func TestP17PlaybackUsesAuthenticatedSession(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	body := `{"ItemId":"` + e.movieID + `","SessionId":"` + e.adminTok + `","PositionTicks":0,"CanSeek":true}`
 	if code := p17PostPlayback(e, "/Sessions/Playing", e.viewerTok, body); code != http.StatusNoContent {

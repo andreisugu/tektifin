@@ -17,6 +17,7 @@ import (
 // "RequiredHttpHeaders": {}. It calls the mapping helper chain directly
 // (buildMediaSources -> buildSingleMediaSource -> stampDirectPlaySourceFieldsP17).
 func TestP17MediaSourceInfoDirectPlayWireFields(t *testing.T) {
+	t.Parallel()
 	item := &store.Item{
 		ID:           "item1",
 		Name:         "Fixture",
@@ -84,6 +85,7 @@ func TestP17MediaSourceInfoDirectPlayWireFields(t *testing.T) {
 // hand-built MediaSourceInfo must still marshal RequiredHttpHeaders as {} (the
 // captured official shape), never as null.
 func TestP17StampDirectPlaySourceFieldsP17ZeroValue(t *testing.T) {
+	t.Parallel()
 	var msi MediaSourceInfo
 	stampDirectPlaySourceFieldsP17(&msi)
 	raw, err := json.Marshal(msi)
@@ -115,6 +117,7 @@ func TestP17StampDirectPlaySourceFieldsP17ZeroValue(t *testing.T) {
 // non-nullable booleans and RequiredHttpHeaders as a map, and the golden
 // captures show all three present on every direct-play source.
 func TestP17MediaSourceInfoContractKinds(t *testing.T) {
+	t.Parallel()
 	typ := reflect.TypeOf(MediaSourceInfo{})
 	for _, tc := range []struct {
 		field    string

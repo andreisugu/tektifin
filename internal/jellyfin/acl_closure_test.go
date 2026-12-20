@@ -239,6 +239,7 @@ func truncateBody(s string) string {
 // TestSimilarEnforcesItemAccessAndParentalCap covers GET /Items/{id}/Similar: the
 // baseline item is caller input and the candidate list is a recommendation feed.
 func TestSimilarEnforcesItemAccessAndParentalCap(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	rec := e.do(http.MethodGet, "/Items/"+e.grownMovie.ID+"/Similar", e.kidTok, "")
@@ -270,6 +271,7 @@ func TestSimilarEnforcesItemAccessAndParentalCap(t *testing.T) {
 
 // TestMovieRecommendationsRespectParentalCap covers GET /Movies/Recommendations.
 func TestMovieRecommendationsRespectParentalCap(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 	// The tween may read every library, so only the cap can keep Grown Show out.
 	if _, err := e.st.SetPlayed(e.tween.ID, e.familyEp.ID, true); err != nil {
@@ -289,6 +291,7 @@ func TestMovieRecommendationsRespectParentalCap(t *testing.T) {
 // TestResumeRespectsParentalCap covers GET /Users/{id}/Items/Resume: a mature
 // episode with stored progress must not resurface on a capped profile.
 func TestResumeRespectsParentalCap(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 	if _, err := e.st.SetPlayed(e.tween.ID, e.grownEp.ID, false); err != nil {
 		t.Fatalf("seed grown progress: %v", err)
@@ -319,6 +322,7 @@ func TestResumeRespectsParentalCap(t *testing.T) {
 // TestNextUpEnforcesSeriesAccess covers /Shows/{seriesId}/NextUp: the pinned series
 // is user input and must pass the same rule as its episodes.
 func TestNextUpEnforcesSeriesAccess(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 	if _, err := e.st.SetPlayed(e.kid.ID, e.grownEp.ID, true); err != nil {
 		t.Fatalf("seed grown played: %v", err)
@@ -366,6 +370,7 @@ func TestNextUpEnforcesSeriesAccess(t *testing.T) {
 // TestPlaylistItemsFilterHiddenEntries covers the playlist read path: a playlist is
 // a view over the library, not an ACL bypass.
 func TestPlaylistItemsFilterHiddenEntries(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 	pl, err := e.st.CreatePlaylist(e.kid.ID, "Mixed", []string{e.familyMovie.ID, e.grownMovie.ID, e.familyEp.ID})
 	if err != nil {
@@ -388,6 +393,7 @@ func TestPlaylistItemsFilterHiddenEntries(t *testing.T) {
 
 // TestUpcomingRespectsParentalCap covers GET /Shows/Upcoming.
 func TestUpcomingRespectsParentalCap(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 	air := time.Now().UTC().AddDate(0, 0, 7).Format("2006-01-02")
 	if err := e.st.ReplaceUpcomingForSeries(e.grownSeries.ID, e.grownSeries.Name, []store.UpcomingEpisode{
@@ -413,6 +419,7 @@ func TestUpcomingRespectsParentalCap(t *testing.T) {
 
 // TestAncestorsEnforcesItemAndLibraryAccess covers GET /Items/{id}/Ancestors.
 func TestAncestorsEnforcesItemAndLibraryAccess(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	rec := e.do(http.MethodGet, "/Items/"+e.grownEp.ID+"/Ancestors", e.kidTok, "")
@@ -433,6 +440,7 @@ func TestAncestorsEnforcesItemAndLibraryAccess(t *testing.T) {
 
 // TestVirtualFoldersHideRestrictedLibraries covers GET /Library/VirtualFolders.
 func TestVirtualFoldersHideRestrictedLibraries(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	rec := e.do(http.MethodGet, "/Library/VirtualFolders", e.kidTok, "")
@@ -453,6 +461,7 @@ func TestVirtualFoldersHideRestrictedLibraries(t *testing.T) {
 
 // TestPlayedToggleEnforcesItemAccess covers POST /Users/{id}/PlayedItems/{itemId}.
 func TestPlayedToggleEnforcesItemAccess(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	rec := e.do(http.MethodPost, "/Users/"+e.kid.ID+"/PlayedItems/"+e.grownMovie.ID, e.kidTok, "")
@@ -475,6 +484,7 @@ func TestPlayedToggleEnforcesItemAccess(t *testing.T) {
 
 // TestFavoriteToggleEnforcesItemAccess covers POST /Users/{id}/FavoriteItems/{itemId}.
 func TestFavoriteToggleEnforcesItemAccess(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	rec := e.do(http.MethodPost, "/Users/"+e.kid.ID+"/FavoriteItems/"+e.grownMovie.ID, e.kidTok, "")
@@ -490,6 +500,7 @@ func TestFavoriteToggleEnforcesItemAccess(t *testing.T) {
 // TestRemoteSubtitleHandlersEnforceItemAccess covers the search and download routes:
 // the download writes a file into the item's folder, so it must be scoped hardest.
 func TestRemoteSubtitleHandlersEnforceItemAccess(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	rec := e.do(http.MethodGet, "/Items/"+e.grownMovie.ID+"/RemoteSearch/Subtitles/eng", e.kidTok, "")
@@ -521,6 +532,7 @@ func TestRemoteSubtitleHandlersEnforceItemAccess(t *testing.T) {
 // keeps it (own-wins, probe Q2), so the own-TV-PG episode stays visible to the
 // PG-capped child while the unrated season inherits the new TV-MA level.
 func TestSeriesRatingEditPropagates(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	// Family Show starts at TV-PG: the child can play it.
@@ -577,6 +589,7 @@ func TestSeriesRatingEditPropagates(t *testing.T) {
 
 // TestAudioStreamSkipsGzip pins that theme/audio streams are never re-compressed.
 func TestAudioStreamSkipsGzip(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/Audio/"+e.themeSong.ID+"/stream", nil)
@@ -602,6 +615,7 @@ func TestAudioStreamSkipsGzip(t *testing.T) {
 // TestWSSessionsSnapshotUsesSessionOwner pins that each pushed session row carries
 // its own user and a NowPlayingItem for whoever is actually streaming.
 func TestWSSessionsSnapshotUsesSessionOwner(t *testing.T) {
+	t.Parallel()
 	e := newACLEnv(t)
 	e.h.active.Update(ActiveStream{
 		SessionKey:    e.kidTok,

@@ -25,6 +25,7 @@ func p15OfficialGet(env *p15Env, kind, index string) *httptest.ResponseRecorder 
 }
 
 func TestP15OfficialPrimaryUsesSingleImageSlot(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	first := p15JPEG()
 	if rec := p15OfficialUpload(env, "Primary", "1", first); rec.Code != http.StatusNoContent {
@@ -61,6 +62,7 @@ func TestP15OfficialPrimaryUsesSingleImageSlot(t *testing.T) {
 }
 
 func TestP15OfficialMissingItemImageProblem(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	rec := p15OfficialGet(env, "Primary", "5")
 	if rec.Code != http.StatusNotFound {
@@ -79,6 +81,7 @@ func TestP15OfficialMissingItemImageProblem(t *testing.T) {
 }
 
 func TestP15OfficialPrimaryReorderRejected(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	req := httptest.NewRequest(http.MethodPost, "/?newIndex=2", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
@@ -96,6 +99,7 @@ func TestP15OfficialPrimaryReorderRejected(t *testing.T) {
 }
 
 func TestP15OfficialBackdropReorderAndDeleteShift(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	first := p15JPEG()
 	second := p15PNG()
@@ -136,6 +140,7 @@ func TestP15OfficialBackdropReorderAndDeleteShift(t *testing.T) {
 }
 
 func TestP15OfficialUserImageMissingProblem(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	req := httptest.NewRequest(http.MethodGet, "/UserImage", nil)
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
@@ -159,6 +164,7 @@ func TestP15OfficialUserImageMissingProblem(t *testing.T) {
 }
 
 func TestP15OfficialUserImagePNGContentType(t *testing.T) {
+	t.Parallel()
 	env := newP15Env(t)
 	body := p15PNG()
 	req := httptest.NewRequest(http.MethodPost, "/UserImage", bytes.NewReader(body))

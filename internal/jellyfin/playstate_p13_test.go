@@ -76,6 +76,7 @@ func (e *p13Env) p13Request(t *testing.T, method, target string, token string, b
 }
 
 func TestP13PlayingItemsStartProgressStop(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 
 	// Start playback via query parameters.
@@ -128,6 +129,7 @@ func TestP13PlayingItemsStartProgressStop(t *testing.T) {
 }
 
 func TestP13PlayingItemsStartIncrementsPlayCount(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 
 	// Every official playback start increments PlayCount; start does not apply
@@ -155,6 +157,7 @@ func TestP13PlayingItemsStartIncrementsPlayCount(t *testing.T) {
 }
 
 func TestP13RatingPostDelete(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 
 	// POST rating with likes=true.
@@ -212,6 +215,7 @@ func TestP13RatingPostDelete(t *testing.T) {
 }
 
 func TestP13RatingACL(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 
 	// Viewer cannot rate for admin.
@@ -234,6 +238,7 @@ func TestP13RatingACL(t *testing.T) {
 }
 
 func TestP13RatingPreservesOtherUserData(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 
 	// Set some progress first.
@@ -276,6 +281,7 @@ func TestP13RatingPreservesOtherUserData(t *testing.T) {
 }
 
 func TestP13Intros(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 
 	rec := e.p13Request(t, http.MethodGet, "/Items/"+e.movieID+"/Intros", e.viewerSess.Token, "",
@@ -308,6 +314,7 @@ func TestP13Intros(t *testing.T) {
 }
 
 func TestP13IntrosEmpty(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 
 	// Create a movie without segments.
@@ -340,6 +347,7 @@ func TestP13IntrosEmpty(t *testing.T) {
 }
 
 func TestP13RatingOfficialLikesSemantics(t *testing.T) {
+	t.Parallel()
 	e := newP13Env(t)
 	rate := func(target string) *httptest.ResponseRecorder {
 		return e.p13Request(t, http.MethodPost, "/UserItems/"+e.movieID+"/Rating"+target, e.viewerSess.Token, "",

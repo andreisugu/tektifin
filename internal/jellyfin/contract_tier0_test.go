@@ -141,6 +141,7 @@ func mustLoadTier0Contract(t *testing.T) tier0Contract {
 }
 
 func TestTier0ContractInventory(t *testing.T) {
+	t.Parallel()
 	contract := mustLoadTier0Contract(t)
 	if contract.Spec.OpenAPI != "3.0.1" || contract.Spec.Version != "10.10.7" ||
 		contract.Spec.JellyfinVersion != "10.10.7" || contract.Spec.SHA256 != tier0SpecSHA256 {
@@ -274,6 +275,7 @@ func tier0ContractLabel(op tier0Operation) string {
 }
 
 func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
+	t.Parallel()
 	contract := mustLoadTier0Contract(t)
 	contractOps := make(map[string]tier0Operation, len(contract.Operations))
 	for _, op := range contract.Operations {
@@ -658,6 +660,7 @@ func TestTier0DTOFieldSets(t *testing.T) {
 }
 
 func TestTier0TestdataBudget(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join("testdata", "jellyfin-10.10.7")
 	files := []string{"contract.json", "manifest.json", "coverage.json", "dto_gaps.json"}
 	total := int64(0)

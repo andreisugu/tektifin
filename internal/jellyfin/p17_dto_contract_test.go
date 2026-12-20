@@ -10,6 +10,7 @@ import (
 )
 
 func TestP17SharedDTOContractFields(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		typ    reflect.Type
@@ -81,6 +82,7 @@ func TestP17SharedDTOContractFields(t *testing.T) {
 }
 
 func TestP17SessionDTOKnownIdleState(t *testing.T) {
+	t.Parallel()
 	sess := &store.Session{
 		Token:      strings.Repeat("a", 64),
 		Client:     "TestClient",
@@ -155,6 +157,7 @@ func TestP17SessionDTOKnownIdleState(t *testing.T) {
 }
 
 func TestP17OptionalDTOJSONFields(t *testing.T) {
+	t.Parallel()
 	ratio := 1.5
 	raw, err := json.Marshal(UserDto{PrimaryImageAspectRatio: &ratio, ServerName: "server-name"})
 	if err != nil {

@@ -185,6 +185,7 @@ func e2eVideoStream(t *testing.T, streams []MediaStreamDto) MediaStreamDto {
 }
 
 func TestBatch3EndToEndScanThroughAPI(t *testing.T) {
+	t.Parallel()
 	e := newBatch3E2EEnv(t)
 
 	t.Run("multi-version episode keeps HDR10 primary", func(t *testing.T) {

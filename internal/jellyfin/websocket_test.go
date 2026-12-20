@@ -321,6 +321,7 @@ func newWSTestServer(t *testing.T, f *batch1Fixture) *httptest.Server {
 
 // /socket without a token must answer 401, not 501 and not an upgrade.
 func TestWebSocketUnauthenticated(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -337,6 +338,7 @@ func TestWebSocketUnauthenticated(t *testing.T) {
 
 // An authenticated but non-upgrade GET must answer 400 rather than hang.
 func TestWebSocketRequiresUpgradeHeaders(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -355,6 +357,7 @@ func TestWebSocketRequiresUpgradeHeaders(t *testing.T) {
 
 // Handshake must return 101 with a correct Sec-WebSocket-Accept hash.
 func TestWebSocketHandshake(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -370,6 +373,7 @@ func TestWebSocketHandshake(t *testing.T) {
 
 // The gzip wrapper must never wrap /socket, or http.Hijacker would not be found.
 func TestWebSocketHandshakeBypassesGzip(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -382,6 +386,7 @@ func TestWebSocketHandshakeBypassesGzip(t *testing.T) {
 
 // A fresh socket is greeted with ForceKeepAlive (60s) and a KeepAlive.
 func TestWebSocketForceKeepAlive(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -399,6 +404,7 @@ func TestWebSocketForceKeepAlive(t *testing.T) {
 
 // A client KeepAlive gets a KeepAlive reply.
 func TestWebSocketKeepAliveEcho(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -410,6 +416,7 @@ func TestWebSocketKeepAliveEcho(t *testing.T) {
 
 // RFC 6455 control frames: a ping is answered with an unmasked pong of the same payload.
 func TestWebSocketPingPong(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -421,6 +428,7 @@ func TestWebSocketPingPong(t *testing.T) {
 
 // Sessions subscriptions are accepted without breaking the socket.
 func TestWebSocketSessionsSubscribe(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -442,6 +450,7 @@ func TestWebSocketSessionsSubscribe(t *testing.T) {
 
 // Played state must reach the owner's sockets only, never another user's.
 func TestWebSocketUserDataChanged(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -480,6 +489,7 @@ func TestWebSocketUserDataChanged(t *testing.T) {
 
 // A library change reaches every connected socket.
 func TestWebSocketLibraryChanged(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -514,6 +524,7 @@ func TestWebSocketLibraryChanged(t *testing.T) {
 
 // A client close frame is echoed and removes the client from the hub.
 func TestWebSocketCleanClose(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -539,6 +550,7 @@ func TestWebSocketCleanClose(t *testing.T) {
 
 // An oversized frame is refused with close 1009 instead of being buffered.
 func TestWebSocketOversizedFrame(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -561,6 +573,7 @@ func TestWebSocketOversizedFrame(t *testing.T) {
 
 // Fragmented text frames are reassembled into one message.
 func TestWebSocketFragmentedMessage(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 	srv := newWSTestServer(t, f)
 
@@ -591,6 +604,7 @@ func testMaskedFrame(opcode byte, payload []byte, fin bool) []byte {
 
 // GET /Shows/{seriesId}/NextUp must match GET /Shows/NextUp?seriesId=...
 func TestShowsNextUpAlias(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 
 	byPath := f.query(t, "/Shows/"+f.series+"/NextUp")
@@ -617,6 +631,7 @@ const store_unknownSeriesID = "0123456789abcdef0123456789abcdef"
 
 // POST /System/Ping must behave exactly like GET /System/Ping.
 func TestSystemPingPost(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
@@ -632,6 +647,7 @@ func TestSystemPingPost(t *testing.T) {
 
 // DisplayCollectionsView tracks whether any collection exists.
 func TestDisplayCollectionsView(t *testing.T) {
+	t.Parallel()
 	f := newBatch1Fixture(t)
 
 	read := func() bool {

@@ -7,6 +7,7 @@ import (
 )
 
 func TestP17UpcomingHydratesLocalDTOAndPreservesRemoteFallback(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	favorite := true
 	if _, err := e.st.UpdateUserData(e.viewer.ID, e.epID, nil, nil, &favorite, nil, nil); err != nil {

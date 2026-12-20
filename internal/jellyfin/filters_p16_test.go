@@ -92,6 +92,7 @@ func seedP16Media(t *testing.T, e *authzEnv) (libID string) {
 }
 
 func TestP16Filters2(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	seedP16Media(t, e)
 
@@ -128,6 +129,7 @@ func TestP16Filters2(t *testing.T) {
 }
 
 func TestP16Filters2ParentID(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	libID := seedP16Media(t, e)
 
@@ -164,6 +166,7 @@ func TestP16Filters2ParentID(t *testing.T) {
 }
 
 func TestP16Filters2IncludeItemTypes(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	seedP16Media(t, e)
 
@@ -215,6 +218,7 @@ func TestP16Filters2IncludeItemTypes(t *testing.T) {
 }
 
 func TestP16Filters2UserIDACL(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	seedP16Media(t, e)
 
@@ -253,6 +257,7 @@ func TestP16Filters2UserIDACL(t *testing.T) {
 }
 
 func TestP16Filters2RestrictedUserScope(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	libID := seedP16Media(t, e)
 
@@ -335,6 +340,7 @@ func TestP16Filters2RestrictedUserScope(t *testing.T) {
 }
 
 func TestP16Filters2ParentalRatingScope(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	libID := store.DeterministicID("library:P16Ratings")
 	if err := e.st.SyncLibraries([]store.Library{{ID: libID, Name: "Ratings", CollectionType: "movies", Prefix: "Ratings"}}); err != nil {
@@ -372,6 +378,7 @@ func TestP16Filters2ParentalRatingScope(t *testing.T) {
 }
 
 func TestP16GroupingOptions(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	tvLibID := store.DeterministicID("library:TVShows")
 	if err := e.st.SyncLibraries([]store.Library{{ID: tvLibID, Name: "TV Shows", CollectionType: "tvshows", Prefix: "TVShows"}}); err != nil {
@@ -415,6 +422,7 @@ func TestP16GroupingOptions(t *testing.T) {
 }
 
 func TestP16GroupingOptionsACL(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	tvLibID := store.DeterministicID("library:TVShows")
 	if err := e.st.SyncLibraries([]store.Library{{ID: tvLibID, Name: "TV Shows", CollectionType: "tvshows", Prefix: "TVShows"}}); err != nil {
@@ -456,6 +464,7 @@ func TestP16GroupingOptionsACL(t *testing.T) {
 }
 
 func TestP16AuthKeysList(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 
 	// Create some API keys first
@@ -529,6 +538,7 @@ func TestP16AuthKeysList(t *testing.T) {
 }
 
 func TestP16AuthKeysCreate(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	adminSess, _, _ := e.st.LookupSession(e.adminTok)
 	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
@@ -603,6 +613,7 @@ func TestP16AuthKeysCreate(t *testing.T) {
 }
 
 func TestP16AuthKeysCreateValidation(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	adminSess, _, _ := e.st.LookupSession(e.adminTok)
 
@@ -643,6 +654,7 @@ func TestP16AuthKeysCreateValidation(t *testing.T) {
 }
 
 func TestP16AuthKeysListCreateRevokeStability(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	adminSess, _, _ := e.st.LookupSession(e.adminTok)
 
@@ -743,6 +755,7 @@ func TestP16AuthKeysListCreateRevokeStability(t *testing.T) {
 }
 
 func TestP16AuthKeysRevoke(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	adminSess, _, _ := e.st.LookupSession(e.adminTok)
 	viewerSess, _, _ := e.st.LookupSession(e.viewerTo)
@@ -800,6 +813,7 @@ func TestP16AuthKeysRevoke(t *testing.T) {
 }
 
 func TestP16AuthKeysRevokeByRawToken(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	adminSess, _, _ := e.st.LookupSession(e.adminTok)
 
@@ -827,6 +841,7 @@ func TestP16AuthKeysRevokeByRawToken(t *testing.T) {
 }
 
 func TestP16LegacyFiltersNotRegressed(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	seedP16Media(t, e)
 

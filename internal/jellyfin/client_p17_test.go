@@ -87,6 +87,7 @@ func p17AssertClientOmission(t *testing.T, item map[string]any) {
 }
 
 func TestP17ResumePagingAndCounts(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedResume(t, e, e.admin.ID)
 	tests := []struct {
@@ -120,6 +121,7 @@ func TestP17ResumePagingAndCounts(t *testing.T) {
 }
 
 func TestP17ResumeValidationOmissionAndTargetACL(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedResume(t, e, e.admin.ID)
 	for _, query := range []string{
@@ -160,6 +162,7 @@ func TestP17ResumeValidationOmissionAndTargetACL(t *testing.T) {
 }
 
 func TestP17UpcomingPagingAndCounts(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedUpcoming(t, e, 2)
 	tests := []struct {
@@ -192,6 +195,7 @@ func TestP17UpcomingPagingAndCounts(t *testing.T) {
 }
 
 func TestP17UpcomingValidationOmissionTargetAndLimitBound(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	p17SeedUpcoming(t, e, 2)
 	for _, query := range []string{"?limit=abc", "?limit=999999999999", "?startIndex=abc", "?enableTotalRecordCount=garbage", "?enableUserData=garbage", "?enableImages=garbage"} {
@@ -224,6 +228,7 @@ func TestP17UpcomingValidationOmissionTargetAndLimitBound(t *testing.T) {
 }
 
 func TestP17ResumeLocalLimitBoundAndDeepPage(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	position := int64(200_000_000)
 	played := false
@@ -250,6 +255,7 @@ func TestP17ResumeLocalLimitBoundAndDeepPage(t *testing.T) {
 }
 
 func TestP17ClientStoreErrorsAreNotSwallowed(t *testing.T) {
+	t.Parallel()
 	for _, path := range []string{"/Items/Latest", "/UserItems/Resume", "/Shows/Upcoming"} {
 		t.Run(path, func(t *testing.T) {
 			e := newBatch1Env(t)

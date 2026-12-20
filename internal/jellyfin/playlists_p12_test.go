@@ -71,6 +71,7 @@ func p12DecodePlaylist(t *testing.T, recBody []byte) PlaylistDto {
 }
 
 func TestP12PlaylistCreateGetAndVisibility(t *testing.T) {
+	t.Parallel()
 	e := newP12Env(t)
 	body := map[string]any{
 		"Name": "Shared List",
@@ -206,6 +207,7 @@ func TestP12PlaylistCreateGetAndVisibility(t *testing.T) {
 }
 
 func TestP12PlaylistUpdateAndUserShares(t *testing.T) {
+	t.Parallel()
 	e := newP12Env(t)
 	body := map[string]any{
 		"Name": "Shares List", "Ids": []string{e.m1, e.m2}, "IsPublic": false,
@@ -374,6 +376,7 @@ func TestP12PlaylistUpdateAndUserShares(t *testing.T) {
 }
 
 func TestP12PlaylistItemMutationsUseShareACL(t *testing.T) {
+	t.Parallel()
 	e := newP12Env(t)
 	rec := e.request(http.MethodPost, "/Playlists", e.adminTok,
 		`{"Name":"Edit ACL","MediaType":"Video","IsPublic":false,"Users":[{"UserId":"`+e.editor.ID+`","CanEdit":true},{"UserId":"`+e.viewer.ID+`","CanEdit":false}]}`, "")
@@ -419,6 +422,7 @@ func TestP12PlaylistItemMutationsUseShareACL(t *testing.T) {
 }
 
 func TestP12CollectionsPolicyAndFields(t *testing.T) {
+	t.Parallel()
 	e := newP12Env(t)
 	// Non-admin without EnableCollectionManagement is denied by policy.
 	rec := e.request(http.MethodPost, "/Collections?name=Denied", e.viewerTo, "", "")

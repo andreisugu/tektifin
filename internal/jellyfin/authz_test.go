@@ -124,6 +124,7 @@ func assertProductionError(t *testing.T, rec *httptest.ResponseRecorder, status 
 }
 
 func TestWireErrorPolicyMapping(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		class  wireExceptionClass
 		status int
@@ -176,6 +177,7 @@ func TestWireErrorPolicyMapping(t *testing.T) {
 }
 
 func TestPublicAuthMatrix(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	cases := []struct {
 		name       string
@@ -220,6 +222,7 @@ func TestPublicAuthMatrix(t *testing.T) {
 }
 
 func TestProtectedRoutesRequireToken(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	protected := []struct{ method, path string }{
 		{http.MethodGet, "/Users/Me"},
@@ -245,6 +248,7 @@ func TestProtectedRoutesRequireToken(t *testing.T) {
 }
 
 func TestTokenExtractionSources(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	variants := []struct {
 		name  string
@@ -282,6 +286,7 @@ func TestTokenExtractionSources(t *testing.T) {
 }
 
 func TestAPIKeyAdminRoleAndBypass(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	disabled := false
 	schedules := []store.AccessSchedule{{DayOfWeek: "Everyday", StartHour: 0, EndHour: 0}}
@@ -318,6 +323,7 @@ func TestAPIKeyAdminRoleAndBypass(t *testing.T) {
 }
 
 func TestRemoteAccessPermission(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	disabled := false
 	if err := e.st.UpdateUserAccessPolicy(e.viewer.ID, &disabled, nil); err != nil {
@@ -362,6 +368,7 @@ func TestRemoteAccessPermission(t *testing.T) {
 }
 
 func TestParentalScheduleEnforcement(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	schedules := []store.AccessSchedule{{DayOfWeek: "Everyday", StartHour: 8, EndHour: 20}}
 	if err := e.st.UpdateUserAccessPolicy(e.viewer.ID, nil, &schedules); err != nil {
@@ -405,6 +412,7 @@ func TestParentalScheduleEnforcement(t *testing.T) {
 }
 
 func TestUserPolicyRemoteAndScheduleAPI(t *testing.T) {
+	t.Parallel()
 	e := newAuthzEnv(t)
 	body := `{"EnableRemoteAccess":false,"AccessSchedules":[{"DayOfWeek":"Weekday","StartHour":8,"EndHour":20}]}`
 	rec := e.request(http.MethodPost, "/Users/"+e.viewer.ID+"/Policy", e.adminTok, body, "")

@@ -9,6 +9,7 @@ import (
 )
 
 func TestP17OfficialImageBlurHashProjection(t *testing.T) {
+	t.Parallel()
 	falseValue := false
 	actual := map[string]map[string]string{"Primary": {"tag": "blur"}}
 	tests := []struct {
@@ -64,6 +65,7 @@ func TestP17OfficialImageBlurHashProjection(t *testing.T) {
 }
 
 func TestP17OfficialProductionYearProjection(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name         string
 		year         int
@@ -94,6 +96,7 @@ func TestP17OfficialProductionYearProjection(t *testing.T) {
 }
 
 func TestP17OfficialUpcomingProductionYear(t *testing.T) {
+	t.Parallel()
 	dto := toUpcomingEpisodeDto(store.UpcomingEpisode{
 		SeriesID: "series", SeriesName: "Probe Show", SeasonNum: 1, EpisodeNum: 3, AirDate: "2099-01-01",
 	}, "server")

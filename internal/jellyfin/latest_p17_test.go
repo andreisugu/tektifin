@@ -30,6 +30,7 @@ func p17ClientLatestIDs(items []map[string]any) []string {
 }
 
 func TestP17LatestLimitStartAndValidation(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	defaultItems := p17ClientLatest(t, e, "/Items/Latest", e.adminTok)
 	if len(defaultItems) < 2 {
@@ -60,6 +61,7 @@ func TestP17LatestLimitStartAndValidation(t *testing.T) {
 }
 
 func TestP17LatestOmissionAndTargetACL(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	items := p17ClientLatest(t, e, "/Items/Latest?enableUserData=false&enableImages=false", e.adminTok)
 	if len(items) == 0 {

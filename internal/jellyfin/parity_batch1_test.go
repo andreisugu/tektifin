@@ -242,6 +242,7 @@ func (e *batch1Env) getJSON(path, token string, out any) *httptest.ResponseRecor
 // --- 1. Pooled gzip middleware ---
 
 func TestGzipMiddlewareCompression(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/Users/"+e.admin.ID+"/Items?includeItemTypes=Movie&limit=50", nil)
@@ -283,6 +284,7 @@ func TestGzipMiddlewareCompression(t *testing.T) {
 }
 
 func TestGzipMiddlewareSkipsTinyBodies(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	req := httptest.NewRequest(http.MethodGet, "/System/Ping", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
@@ -301,6 +303,7 @@ func TestGzipMiddlewareSkipsTinyBodies(t *testing.T) {
 }
 
 func TestGzipMiddlewareSkipsIneligibleRequests(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	bigPath := "/Users/" + e.admin.ID + "/Items?includeItemTypes=Movie&limit=50"
 
@@ -332,6 +335,7 @@ func TestGzipMiddlewareSkipsIneligibleRequests(t *testing.T) {
 }
 
 func TestGzipMiddlewareSkipsMediaPaths(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	req := httptest.NewRequest(http.MethodGet, "/Videos/"+e.epID+"/DirectUrl", nil)
 	req.Header.Set("X-Emby-Token", e.adminTok)
@@ -351,6 +355,7 @@ func TestGzipMiddlewareSkipsMediaPaths(t *testing.T) {
 }
 
 func TestGzipMiddlewareLeavesNoContentAlone(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	req := httptest.NewRequest(http.MethodPost, "/Sessions/Playing/Ping", nil)
 	req.Header.Set("X-Emby-Token", e.adminTok)
@@ -369,6 +374,7 @@ func TestGzipMiddlewareLeavesNoContentAlone(t *testing.T) {
 // --- 2. Subtitle routes & SRT -> WebVTT ---
 
 func TestSRTToWebVTTConversion(t *testing.T) {
+	t.Parallel()
 	got := string(srtToWebVTT([]byte(batch1SRT)))
 	if got != batch1SRTAsVTT {
 		t.Fatalf("converted cue block mismatch\n got=%q\nwant=%q", got, batch1SRTAsVTT)
@@ -391,6 +397,7 @@ func TestSRTToWebVTTConversion(t *testing.T) {
 }
 
 func TestSubtitleRouteShapes(t *testing.T) {
+	t.Parallel()
 	// 5, 6 and 7 segment forms must all resolve to the same sidecar cue stream.
 	cases := map[string]string{
 		"5 segments": "/Videos/%s/Subtitles/3/Stream.vtt",
@@ -419,6 +426,7 @@ func TestSubtitleRouteShapes(t *testing.T) {
 }
 
 func TestSubtitleStreamEnforcesLibraryACL(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	if err := e.st.UpdateUserPermissions(e.viewer.ID, []string{e.movieLibID}, 0); err != nil {
 		t.Fatalf("permissions: %v", err)
@@ -432,6 +440,7 @@ func TestSubtitleStreamEnforcesLibraryACL(t *testing.T) {
 // --- 3. Smart subtitle mode ---
 
 func TestLangMatchesAliases(t *testing.T) {
+	t.Parallel()
 	matches := [][2]string{
 		{"en", "eng"}, {"eng", "EN"}, {"ja", "jpn"}, {"ro", "rum"}, {"ro", "ron"},
 		{"es", "spa"}, {"fr", "fre"}, {"de", "ger"}, {"de", "deu"}, {"zh", "chi"},
@@ -461,6 +470,7 @@ func batch1Streams() []store.MediaStream {
 }
 
 func TestSmartSubtitleMode(t *testing.T) {
+	t.Parallel()
 	streams := batch1Streams()
 
 	// English audio already matches: Smart must not enable full dialogue subs.
@@ -514,6 +524,7 @@ func TestSmartSubtitleMode(t *testing.T) {
 }
 
 func TestSubtitleModesNonSmart(t *testing.T) {
+	t.Parallel()
 	streams := batch1Streams()
 
 	// None: never a subtitle.
@@ -556,6 +567,7 @@ func TestSubtitleModesNonSmart(t *testing.T) {
 // --- 4. UserData routes & ACL enforcement ---
 
 func TestUserDataRoutes(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	if _, err := e.st.UpdateProgress(e.admin.ID, e.epID, 600_000_000, false); err != nil {
 		t.Fatalf("progress: %v", err)
@@ -583,6 +595,7 @@ func TestUserDataRoutes(t *testing.T) {
 }
 
 func TestLibraryACLEnforcement(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	if err := e.st.UpdateUserPermissions(e.viewer.ID, []string{e.movieLibID}, 0); err != nil {
 		t.Fatalf("permissions: %v", err)
@@ -626,6 +639,7 @@ func TestLibraryACLEnforcement(t *testing.T) {
 // --- 5. Sessions: NowPlayingItem / PlayState ---
 
 func TestSessionsExposeNowPlayingAndPlayState(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 
 	body := []byte(`{"ItemId":"` + e.epID + `","MediaSourceId":"` + e.epID + `","PositionTicks":6000000000,"IsPaused":true,"AudioStreamIndex":2,"SubtitleStreamIndex":3}`)
@@ -684,6 +698,7 @@ func TestSessionsExposeNowPlayingAndPlayState(t *testing.T) {
 }
 
 func TestSessionsPingAndActiveEncodings(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	if rec := e.do(http.MethodPost, "/Sessions/Playing/Progress", e.adminTok, []byte(`{"ItemId":"`+e.epID+`","PositionTicks":10}`)); rec.Code != http.StatusNoContent {
 		t.Fatalf("progress = %d", rec.Code)
@@ -713,6 +728,7 @@ func TestSessionsPingAndActiveEncodings(t *testing.T) {
 // --- 6. Item images: inventory, admin mutations, ETag ---
 
 func TestItemImageInventoryUploadDelete(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 
 	var empty []ImageInfoDto
@@ -790,6 +806,7 @@ func batch1JPEG() []byte {
 // --- 6b. ExternalIdInfos, Genres/Studios/Persons ---
 
 func TestExternalIDInfos(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	var infos []ExternalIdInfo
 	e.getJSON("/Items/"+e.serID+"/ExternalIdInfos", e.adminTok, &infos)
@@ -812,6 +829,7 @@ func TestExternalIDInfos(t *testing.T) {
 }
 
 func TestGenresStudiosPersonsLookup(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 
 	var genre BaseItemDto
@@ -846,6 +864,7 @@ func TestGenresStudiosPersonsLookup(t *testing.T) {
 // --- 6c. Suggestions, Root, Plugins, Tasks, Storage, Localization ---
 
 func TestSuggestionsAndRoot(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 
 	var suggestions QueryResult
@@ -889,6 +908,7 @@ func TestSuggestionsAndRoot(t *testing.T) {
 }
 
 func TestStaticSupportEndpoints(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 
 	var plugins []any
@@ -916,6 +936,7 @@ func TestStaticSupportEndpoints(t *testing.T) {
 }
 
 func TestLocalizationCatalogs(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 
 	var cultures []CultureDto
@@ -960,6 +981,7 @@ func TestLocalizationCatalogs(t *testing.T) {
 // --- 6d. PlaybackInfo request overrides ---
 
 func TestPlaybackInfoOverrides(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	path := "/Items/" + e.movieID + "/PlaybackInfo"
 
@@ -1014,6 +1036,7 @@ func TestPlaybackInfoOverrides(t *testing.T) {
 // --- 7. Auth rate limiting ---
 
 func TestAuthRateLimiterHTTP(t *testing.T) {
+	t.Parallel()
 	e := newBatch1Env(t)
 	attempt := func(ip string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/Users/AuthenticateByName", bytes.NewReader([]byte(`{"Username":"ghost","Pw":"nope"}`)))
@@ -1066,6 +1089,7 @@ func TestAuthRateLimiterHTTP(t *testing.T) {
 }
 
 func TestAuthRateLimiterBounded(t *testing.T) {
+	t.Parallel()
 	limiter := newAuthRateLimiter()
 	limiter.maxKeys = 4
 	now := time.Now()
@@ -1104,6 +1128,7 @@ func TestAuthRateLimiterBounded(t *testing.T) {
 }
 
 func TestRequestClientIP(t *testing.T) {
+	t.Parallel()
 	// requestClientIP is the proxy-side extractor: it reads the headers Nginx
 	// writes. Handler.clientIP gates it on the direct peer being a trusted proxy.
 	req := httptest.NewRequest(http.MethodGet, "/", nil)

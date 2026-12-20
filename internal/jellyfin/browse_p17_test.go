@@ -74,6 +74,7 @@ func setupBrowseP17Test(t *testing.T) (*Handler, *store.Store, string, string, s
 
 // TestBrowseP17HandleGenresPagination tests startIndex/limit and total count.
 func TestBrowseP17HandleGenresPagination(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -105,6 +106,7 @@ func TestBrowseP17HandleGenresPagination(t *testing.T) {
 
 // TestBrowseP17HandleGenresSearchTerm tests searchTerm filtering.
 func TestBrowseP17HandleGenresSearchTerm(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -133,6 +135,7 @@ func TestBrowseP17HandleGenresSearchTerm(t *testing.T) {
 
 // TestBrowseP17HandleGenresNameFilters tests nameStartsWith and nameLessThan.
 func TestBrowseP17HandleGenresNameFilters(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -164,6 +167,7 @@ func TestBrowseP17HandleGenresNameFilters(t *testing.T) {
 
 // TestBrowseP17HandleGenresSorting tests sortBy and sortOrder.
 func TestBrowseP17HandleGenresSorting(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -192,6 +196,7 @@ func TestBrowseP17HandleGenresSorting(t *testing.T) {
 
 // TestBrowseP17HandleGenresParentID tests parentId filtering.
 func TestBrowseP17HandleGenresParentID(t *testing.T) {
+	t.Parallel()
 	h, st, libID, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -217,6 +222,7 @@ func TestBrowseP17HandleGenresParentID(t *testing.T) {
 
 // TestBrowseP17HandlePersonsPagination tests limit and searchTerm.
 func TestBrowseP17HandlePersonsPagination(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -241,6 +247,7 @@ func TestBrowseP17HandlePersonsPagination(t *testing.T) {
 
 // TestBrowseP17HandlePersonsSearchTerm tests searchTerm filtering.
 func TestBrowseP17HandlePersonsSearchTerm(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -268,6 +275,7 @@ func TestBrowseP17HandlePersonsSearchTerm(t *testing.T) {
 
 // TestBrowseP17HandlePersonsPersonTypes tests personTypes filtering.
 func TestBrowseP17HandlePersonsPersonTypes(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -295,6 +303,7 @@ func TestBrowseP17HandlePersonsPersonTypes(t *testing.T) {
 
 // TestBrowseP17HandleStudiosPagination tests startIndex/limit.
 func TestBrowseP17HandleStudiosPagination(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -323,6 +332,7 @@ func TestBrowseP17HandleStudiosPagination(t *testing.T) {
 
 // TestBrowseP17HandleStudiosSearchTerm tests searchTerm filtering.
 func TestBrowseP17HandleStudiosSearchTerm(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -350,6 +360,7 @@ func TestBrowseP17HandleStudiosSearchTerm(t *testing.T) {
 
 // TestBrowseP17HandleSearchHintsPagination tests startIndex and limit.
 func TestBrowseP17HandleSearchHintsPagination(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -374,6 +385,7 @@ func TestBrowseP17HandleSearchHintsPagination(t *testing.T) {
 
 // TestBrowseP17HandleSearchHintsIncludeTypes tests includeItemTypes filtering.
 func TestBrowseP17HandleSearchHintsIncludeTypes(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -401,6 +413,7 @@ func TestBrowseP17HandleSearchHintsIncludeTypes(t *testing.T) {
 
 // TestBrowseP17HandleSearchHintsParentID tests parentId filtering.
 func TestBrowseP17HandleSearchHintsParentID(t *testing.T) {
+	t.Parallel()
 	h, st, libID, adminToken, _ := setupBrowseP17Test(t)
 	defer st.Close()
 
@@ -423,6 +436,7 @@ func TestBrowseP17HandleSearchHintsParentID(t *testing.T) {
 
 // TestBrowseP17UserACL tests that userId parameter respects ACLs.
 func TestBrowseP17UserACL(t *testing.T) {
+	t.Parallel()
 	h, st, _, adminToken, viewerToken := setupBrowseP17Test(t)
 	defer st.Close()
 
