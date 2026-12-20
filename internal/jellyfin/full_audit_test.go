@@ -991,11 +991,14 @@ func TestFullAuditMultiUserIsolation(t *testing.T) {
 		for _, path := range []string{
 			"/Users/" + f.kid.ID + "/Items/" + f.bigMovie.ID,
 			"/Items/" + f.bigMovie.ID,
-			"/Items/" + f.bigMovie.ID + "/PlaybackInfo",
 		} {
 			if rec := f.do(http.MethodGet, path, f.kidTok, ""); rec.Code != http.StatusForbidden {
 				t.Fatalf("kid GET %s = %d, want 403", path, rec.Code)
 			}
+		}
+		playbackPath := "/Items/" + f.bigMovie.ID + "/PlaybackInfo"
+		if rec := f.do(http.MethodGet, playbackPath, f.kidTok, ""); rec.Code != http.StatusNotFound {
+			t.Fatalf("kid GET %s = %d, want 404", playbackPath, rec.Code)
 		}
 	})
 
@@ -1125,7 +1128,6 @@ func TestFullAuditParentalEpisodeLeak(t *testing.T) {
 	for _, path := range []string{
 		"/Items/" + f.grownEp.ID,
 		"/Users/" + f.kid.ID + "/Items/" + f.grownEp.ID,
-		"/Items/" + f.grownEp.ID + "/PlaybackInfo",
 		"/Items/" + f.grownEp.ID + "/Download",
 		"/Videos/" + f.grownEp.ID + "/stream",
 		"/Shows/" + f.grownSeries.ID + "/Episodes",
@@ -1133,6 +1135,10 @@ func TestFullAuditParentalEpisodeLeak(t *testing.T) {
 		if rec := f.do(http.MethodGet, path, f.kidTok, ""); rec.Code != http.StatusForbidden {
 			t.Fatalf("kid GET %s = %d, want 403", path, rec.Code)
 		}
+	}
+	playbackPath := "/Items/" + f.grownEp.ID + "/PlaybackInfo"
+	if rec := f.do(http.MethodGet, playbackPath, f.kidTok, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("kid GET %s = %d, want 404", playbackPath, rec.Code)
 	}
 
 	// The unrestricted admin still reaches the same episode.

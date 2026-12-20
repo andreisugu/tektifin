@@ -79,11 +79,11 @@ func (h *Handler) handlePlaybackInfo(w http.ResponseWriter, r *http.Request, ite
 	}
 	it, err := h.store.GetItem(itemID, u.ID, true)
 	if err != nil {
-		writeWireException(w, wireExceptionResourceNotFound)
+		writeWireNotFoundProblem(w)
 		return
 	}
 	if !h.canAccessItem(u, it) {
-		writeWireException(w, wireExceptionSecurity)
+		writeWireNotFoundProblem(w)
 		return
 	}
 	var sp *store.SeriesPref

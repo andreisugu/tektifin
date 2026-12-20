@@ -7,6 +7,25 @@ import (
 	"testing"
 )
 
+func assertP17NotFoundProblem(t *testing.T, code int, body []byte) {
+	t.Helper()
+	if code != http.StatusNotFound {
+		t.Fatalf("status = %d body=%s, want 404 ProblemDetails", code, body)
+	}
+	var problem struct {
+		Type    string `json:"type"`
+		Title   string `json:"title"`
+		Status  int    `json:"status"`
+		TraceID string `json:"traceId"`
+	}
+	if err := json.Unmarshal(body, &problem); err != nil {
+		t.Fatalf("404 is not ProblemDetails: %v body=%q", err, body)
+	}
+	if problem.Type != "https://tools.ietf.org/html/rfc9110#section-15.5.5" || problem.Title != "Not Found" || problem.Status != http.StatusNotFound || problem.TraceID == "" {
+		t.Fatalf("problem = %+v", problem)
+	}
+}
+
 func TestP17PlaybackInfoBodyValidationAndUserTarget(t *testing.T) {
 	e := newBatch1Env(t)
 	path := "/Items/" + e.movieID + "/PlaybackInfo"
@@ -39,8 +58,10 @@ func TestP17PlaybackInfoBodyValidationAndUserTarget(t *testing.T) {
 		t.Fatalf("restrict viewer: %v", err)
 	}
 	episodePath := "/Items/" + e.epID + "/PlaybackInfo"
+	rec = e.do(http.MethodPost, episodePath, e.viewerTok, nil)
+	assertP17NotFoundProblem(t, rec.Code, rec.Body.Bytes())
 	rec = e.do(http.MethodPost, episodePath, e.adminTok, []byte(`{"UserId":"`+e.viewer.ID+`"}`))
-	assertProductionError(t, rec, http.StatusForbidden)
+	assertP17NotFoundProblem(t, rec.Code, rec.Body.Bytes())
 	// A query target is authoritative and ignores even an unknown body UserId.
 	rec = e.do(http.MethodPost, episodePath+"?userId="+e.admin.ID, e.adminTok, []byte(`{"UserId":"`+strings.Repeat("a", 32)+`"}`))
 	if rec.Code != http.StatusOK {
@@ -51,9 +72,11 @@ func TestP17PlaybackInfoBodyValidationAndUserTarget(t *testing.T) {
 		t.Fatalf("admin query target = %d body=%s, want 200", rec.Code, rec.Body.String())
 	}
 	rec = e.do(http.MethodGet, "/Items/"+e.epID+"/PlaybackInfo?userId="+e.viewer.ID, e.adminTok, nil)
-	assertProductionError(t, rec, http.StatusForbidden)
+	assertP17NotFoundProblem(t, rec.Code, rec.Body.Bytes())
 	rec = e.do(http.MethodGet, path+"?userId="+e.admin.ID, e.viewerTok, nil)
 	assertProductionError(t, rec, http.StatusForbidden)
+	rec = e.do(http.MethodPost, "/Items/"+strings.Repeat("f", 32)+"/PlaybackInfo", e.adminTok, nil)
+	assertP17NotFoundProblem(t, rec.Code, rec.Body.Bytes())
 }
 
 func TestP17ItemUpdateRejectsInvalidBodyWithoutMutation(t *testing.T) {

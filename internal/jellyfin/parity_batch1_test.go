@@ -605,8 +605,12 @@ func TestLibraryACLEnforcement(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := e.do(tc.method, tc.path, e.viewerTok, tc.body)
-			if rec.Code != http.StatusForbidden {
-				t.Fatalf("%s %s = %d body=%s, want 403", tc.method, tc.path, rec.Code, rec.Body.String())
+			want := http.StatusForbidden
+			if tc.name == "playbackinfo" {
+				want = http.StatusNotFound
+			}
+			if rec.Code != want {
+				t.Fatalf("%s %s = %d body=%s, want %d", tc.method, tc.path, rec.Code, rec.Body.String(), want)
 			}
 		})
 	}
