@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -738,6 +739,139 @@ func (h *Handler) handleListPlaylists(w http.ResponseWriter, r *http.Request) {
 	pls, _ := h.store.ListPlaylists(u.ID)
 	dtos := make([]BaseItemDto, 0, len(pls))
 	for _, pl := range pls {
+		dtos = append(dtos, toPlaylistDto(pl, h.serverID))
+	}
+	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+}
+
+// legacyPlaylistsViewID is accepted as a parent and preference alias. Emitted
+// views use playlistsViewID so each user's named view has a stable distinct ID.
+func legacyPlaylistsViewID() string {
+	return store.DeterministicID("virtual:playlists")
+}
+
+func playlistsViewID(userID string) string {
+	return store.DeterministicID("virtual:playlists:user:" + store.NormalizeID(userID))
+}
+
+func playlistsViewPreferenceIDs(userID string) []string {
+	return []string{playlistsViewID(userID), legacyPlaylistsViewID()}
+}
+
+func (h *Handler) newPlaylistsViewDto(userID string) BaseItemDto {
+	id := playlistsViewID(userID)
+	return BaseItemDto{
+		Name:              "Playlists",
+		ServerId:          h.serverID,
+		Id:                id,
+		SortName:          "playlists",
+		Type:              "UserView",
+		CollectionType:    "playlists",
+		IsFolder:          true,
+		LocationType:      "FileSystem",
+		Genres:            []string{},
+		ProviderIds:       map[string]string{},
+		ImageTags:         map[string]string{},
+		BackdropImageTags: []string{},
+		UserData:          UserItemDataDto{Key: id, ItemId: id},
+	}
+}
+
+// playlistPathUserID returns the user segment from /Users/{userID}/Items,
+// including the /jellyfin and /emby aliases. Other item routes return empty.
+func playlistPathUserID(r *http.Request) string {
+	segs := splitPath(r.URL.Path)
+	if len(segs) >= 3 && strings.EqualFold(segs[len(segs)-3], "users") && strings.EqualFold(segs[len(segs)-1], "items") {
+		return segs[len(segs)-2]
+	}
+	return ""
+}
+
+func (h *Handler) isPlaylistsViewParent(r *http.Request, parentID string) bool {
+	id := store.NormalizeID(parentID)
+	if id == "" {
+		return false
+	}
+	if id == legacyPlaylistsViewID() {
+		return true
+	}
+	candidateIDs := []string{queryAny(r.URL.Query(), "userId", "UserId"), playlistPathUserID(r)}
+	if caller := currentUser(r); caller != nil {
+		candidateIDs = append(candidateIDs, caller.ID)
+	}
+	for _, userID := range candidateIDs {
+		if userID != "" && id == playlistsViewID(userID) {
+			return true
+		}
+	}
+	return false
+}
+
+// scanVisiblePlaylists walks the store's existing owner index and applies the
+// playlist share ACL. firstOnly implements the UserViews existence check without
+// retaining every visible playlist; parent queries request the complete visible set.
+func (h *Handler) scanVisiblePlaylists(userID string, firstOnly bool) ([]store.Playlist, error) {
+	targetID := store.NormalizeID(userID)
+	out := make([]store.Playlist, 0)
+	if targetID == "" {
+		return out, nil
+	}
+	users, err := h.store.ListUsers()
+	if err != nil {
+		return nil, err
+	}
+	for i := range users {
+		playlists, err := h.store.ListPlaylists(users[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, pl := range playlists {
+			visible := pl.OpenAccess || pl.UserID == targetID
+			if !visible {
+				full, err := h.store.GetPlaylist(pl.ID)
+				if err != nil {
+					return nil, err
+				}
+				pl = *full
+				visible = pl.VisibleTo(targetID)
+			}
+			if !visible {
+				continue
+			}
+			out = append(out, pl)
+			if firstOnly {
+				return out, nil
+			}
+		}
+	}
+	if !firstOnly {
+		sort.Slice(out, func(i, j int) bool {
+			left, right := store.SortName(out[i].Name), store.SortName(out[j].Name)
+			if left != right {
+				return left < right
+			}
+			leftName, rightName := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
+			if leftName != rightName {
+				return leftName < rightName
+			}
+			return out[i].ID < out[j].ID
+		})
+	}
+	return out, nil
+}
+
+func (h *Handler) handlePlaylistViewItems(w http.ResponseWriter, r *http.Request) {
+	u, ok := h.resolveUserDataTargetP17(w, r, playlistPathUserID(r))
+	if !ok {
+		return
+	}
+	playlists, err := h.scanVisiblePlaylists(u.ID, false)
+	if err != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	dtos := make([]BaseItemDto, 0, len(playlists))
+	for _, pl := range playlists {
 		dtos = append(dtos, toPlaylistDto(pl, h.serverID))
 	}
 	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})

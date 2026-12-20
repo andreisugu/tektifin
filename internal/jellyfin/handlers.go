@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1193,8 +1194,9 @@ func (h *Handler) handleDisplayPrefs(w http.ResponseWriter, r *http.Request, pre
 // --- Views & Playlists ---
 
 func (h *Handler) handleViews(w http.ResponseWriter, r *http.Request) {
+	legacyMediafolders := strings.HasSuffix(strings.ToLower(r.URL.Path), "/mediafolders")
 	u := currentUser(r)
-	if !strings.HasSuffix(strings.ToLower(r.URL.Path), "/mediafolders") {
+	if !legacyMediafolders {
 		// PROBE-NEEDED: Views' unknown-user wire shape is not captured; the
 		// shared resolver currently uses the proven UserData ProblemDetails shape.
 		var ok bool
@@ -1210,7 +1212,7 @@ func (h *Handler) handleViews(w http.ResponseWriter, r *http.Request) {
 	}
 	includeHidden := strings.EqualFold(queryAny(r.URL.Query(), "includeHidden", "IncludeHidden"), "true")
 	excluded := map[string]bool{}
-	if !includeHidden && u != nil && !strings.HasSuffix(strings.ToLower(r.URL.Path), "/mediafolders") {
+	if !includeHidden && u != nil && !legacyMediafolders {
 		for _, id := range u.MyMediaExcludes {
 			excluded[store.NormalizeID(id)] = true
 		}
@@ -1225,8 +1227,8 @@ func (h *Handler) handleViews(w http.ResponseWriter, r *http.Request) {
 		}
 		allowed = append(allowed, l)
 	}
-	// Honor user's custom OrderedViews order
-	if u != nil && len(u.OrderedViews) > 0 {
+	if legacyMediafolders && u != nil && len(u.OrderedViews) > 0 {
+		// Keep the legacy route's caller-scoped ordering unchanged.
 		rank := map[string]int{}
 		for i, id := range u.OrderedViews {
 			rank[store.NormalizeID(id)] = i + 1
@@ -1242,15 +1244,15 @@ func (h *Handler) handleViews(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	items := make([]BaseItemDto, 0, len(allowed)+1)
+	items := make([]BaseItemDto, 0, len(allowed)+2)
 	for _, l := range allowed {
 		items = append(items, toLibraryDto(l, h.serverID))
 	}
-	// Surface Collections virtual view automatically when at least one BoxSet exists!
-	if !strings.HasSuffix(strings.ToLower(r.URL.Path), "/mediafolders") {
+	if !legacyMediafolders {
+		// Collections is a folder-policy-scoped virtual library.
 		if cols, err := h.store.ListCollections(); err == nil && len(cols) > 0 {
 			colViewID := store.DeterministicID("virtual:collections")
-			if !excluded[colViewID] {
+			if (u == nil || u.CanAccessLibrary(colViewID)) && !excluded[colViewID] {
 				items = append(items, BaseItemDto{
 					Name:              "Collections",
 					ServerId:          h.serverID,
@@ -1268,6 +1270,72 @@ func (h *Handler) handleViews(w http.ResponseWriter, r *http.Request) {
 				})
 			}
 		}
+		if u != nil {
+			playlists, err := h.scanVisiblePlaylists(u.ID, true)
+			if err != nil {
+				writeWireException(w, wireExceptionInternal)
+				return
+			}
+			hidden := false
+			for _, id := range playlistsViewPreferenceIDs(u.ID) {
+				if excluded[id] {
+					hidden = true
+					break
+				}
+			}
+			if len(playlists) > 0 && !hidden {
+				items = append(items, h.newPlaylistsViewDto(u.ID))
+			}
+		}
+
+		rank := map[string]int{}
+		if u != nil {
+			for i, id := range u.OrderedViews {
+				rank[store.NormalizeID(id)] = i + 1
+			}
+		}
+		rankFor := func(dto BaseItemDto) int {
+			if value := rank[store.NormalizeID(dto.Id)]; value > 0 {
+				return value
+			}
+			if dto.ParentId != "" {
+				if value := rank[store.NormalizeID(dto.ParentId)]; value > 0 {
+					return value
+				}
+			}
+			if dto.CollectionType == "playlists" {
+				return rank[legacyPlaylistsViewID()]
+			}
+			return 0
+		}
+		sortName := func(dto BaseItemDto) string {
+			value := strings.ToLower(strings.TrimSpace(dto.SortName))
+			if value == "" {
+				value = strings.ToLower(strings.TrimSpace(dto.Name))
+			}
+			return value
+		}
+		sort.SliceStable(items, func(i, j int) bool {
+			leftRank, rightRank := rankFor(items[i]), rankFor(items[j])
+			if leftRank != rightRank {
+				if leftRank == 0 {
+					return false
+				}
+				if rightRank == 0 {
+					return true
+				}
+				return leftRank < rightRank
+			}
+			left, right := sortName(items[i]), sortName(items[j])
+			if left != right {
+				return left < right
+			}
+			leftName, rightName := strings.ToLower(items[i].Name), strings.ToLower(items[j].Name)
+			if leftName != rightName {
+				return leftName < rightName
+			}
+			return items[i].Id < items[j].Id
+		})
 	}
 	writeJSON(w, http.StatusOK, QueryResult{
 		Items:            items,
@@ -1462,6 +1530,10 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 	kinds := splitCSV(queryAny(q, "includeItemTypes", "IncludeItemTypes"))
 	parentID := queryAny(q, "parentId", "ParentId")
 
+	if h.isPlaylistsViewParent(r, parentID) {
+		h.handlePlaylistViewItems(w, r)
+		return
+	}
 	if len(kinds) == 1 && strings.EqualFold(kinds[0], "Playlist") {
 		h.handleListPlaylists(w, r)
 		return
