@@ -289,12 +289,19 @@ func (s *Store) DeleteSessionViewing(sessionToken string) error {
 	return err
 }
 
+// p14aDeviceKey keeps identical device IDs separate when different users own
+// them, matching official Jellyfin's DeviceInfo list cardinality.
+type p14aDeviceKey struct {
+	userID   string
+	deviceID string
+}
+
 // ListDevicesP14a returns aggregated device info for the caller, batched in one
 // query per section (sessions, custom names, capabilities) to avoid N+1 lookups.
 // Semantics:
-//   - isAdmin=true, userID="" → all devices (admin listing without filter)
-//   - isAdmin=true, userID!="" → only that user's devices (admin filter)
-//   - isAdmin=false → only userID's devices (caller's own; handler enforces this)
+//   - isAdmin=true, userID="" → all user/device pairs
+//   - isAdmin=true, userID!="" → only that user's devices (store-level filter)
+//   - isAdmin=false → only userID's devices (caller's own; handler enforces admin)
 func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, error) {
 	userID = NormalizeID(userID)
 
@@ -326,11 +333,11 @@ func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, erro
 	}
 	defer rows.Close()
 
-	// Aggregate sessions by device_id, keeping the most recently active session
-	// as the primary source for name/app/version/last-user fields.
-	byDevice := make(map[string]*DeviceInfo)
-	order := []string{}
-	tokensByDevice := make(map[string][]string)
+	// Aggregate by user and device, keeping the most recently active session
+	// for each pair as the source for name/app/version/last-user fields.
+	byDevice := make(map[p14aDeviceKey]*DeviceInfo)
+	order := make([]p14aDeviceKey, 0)
+	tokensByDevice := make(map[p14aDeviceKey][]string)
 	for rows.Next() {
 		var deviceID, device, client, version, uid, username, token string
 		var lastSeen int64
@@ -340,14 +347,14 @@ func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, erro
 		if deviceID == "" {
 			deviceID = token[:minIntStore(16, len(token))]
 		}
-		di, exists := byDevice[deviceID]
+		key := p14aDeviceKey{userID: uid, deviceID: deviceID}
+		di, exists := byDevice[key]
 		if !exists {
 			di = &DeviceInfo{DeviceID: deviceID}
-			byDevice[deviceID] = di
-			order = append(order, deviceID)
+			byDevice[key] = di
+			order = append(order, key)
 		}
-		tokensByDevice[deviceID] = append(tokensByDevice[deviceID], token)
-		// First row per device is the most recent (ORDER BY last_seen_at DESC).
+		tokensByDevice[key] = append(tokensByDevice[key], token)
 		if di.DateLastActivity == 0 {
 			di.Name = device
 			di.AppName = client
@@ -361,11 +368,19 @@ func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, erro
 		return nil, err
 	}
 
-	// Batch-load custom names for all devices in one query.
 	if len(order) > 0 {
-		placeholders := make([]string, len(order))
-		args := make([]any, len(order))
-		for i, id := range order {
+		// Custom names belong to the device ID, which can be shared by users.
+		deviceIDs := make([]string, 0, len(order))
+		seenDeviceIDs := make(map[string]bool)
+		for _, key := range order {
+			if !seenDeviceIDs[key.deviceID] {
+				seenDeviceIDs[key.deviceID] = true
+				deviceIDs = append(deviceIDs, key.deviceID)
+			}
+		}
+		placeholders := make([]string, len(deviceIDs))
+		args := make([]any, len(deviceIDs))
+		for i, id := range deviceIDs {
 			placeholders[i] = "?"
 			args[i] = id
 		}
@@ -384,17 +399,17 @@ func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, erro
 			}
 		}
 		nameRows.Close()
-		for id, name := range names {
-			if di, ok := byDevice[id]; ok {
+		for key, di := range byDevice {
+			if name, ok := names[key.deviceID]; ok {
 				di.CustomName = name
 			}
 		}
 
-		// Batch-load capabilities for the most recent session token per device.
-		// We use the first token (most recent session) per device.
+		// Capabilities remain session-specific: use the most recent token for
+		// each user/device pair rather than merging tokens across users.
 		capTokens := make([]string, 0, len(order))
-		for _, id := range order {
-			if toks := tokensByDevice[id]; len(toks) > 0 {
+		for _, key := range order {
+			if toks := tokensByDevice[key]; len(toks) > 0 {
 				capTokens = append(capTokens, toks[0])
 			}
 		}
@@ -424,10 +439,10 @@ func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, erro
 				}
 			}
 			capRows.Close()
-			for id, toks := range tokensByDevice {
+			for key, toks := range tokensByDevice {
 				if len(toks) > 0 {
 					if caps, ok := capsByToken[toks[0]]; ok {
-						if di, exists := byDevice[id]; exists {
+						if di, exists := byDevice[key]; exists {
 							di.Capabilities = caps
 						}
 					}
@@ -437,8 +452,8 @@ func (s *Store) ListDevicesP14a(userID string, isAdmin bool) ([]DeviceInfo, erro
 	}
 
 	out := make([]DeviceInfo, 0, len(order))
-	for _, id := range order {
-		out = append(out, *byDevice[id])
+	for _, key := range order {
+		out = append(out, *byDevice[key])
 	}
 	return out, nil
 }

@@ -134,14 +134,33 @@ func (h *Handler) handleUpdateRating(w http.ResponseWriter, r *http.Request, ite
 		writeWireException(w, wireExceptionSecurity)
 		return
 	}
-	var likes *bool
-	if v := queryAny(r.URL.Query(), "likes", "Likes"); v != "" {
-		b := strings.EqualFold(v, "true")
-		likes = &b
-	}
-	if err := h.store.SetPlaystateRating(target.ID, itemID, likes, nil); err != nil {
-		writeWireException(w, wireExceptionInternal)
-		return
+	likesRaw := queryAny(r.URL.Query(), "likes", "Likes")
+	if likesRaw == "" {
+		// Official 10.10.7 treats an omitted nullable likes value as clearing
+		// both Likes and Rating; the unofficial rating query parameter is ignored.
+		if err := h.store.ClearPlaystateRating(target.ID, itemID); err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
+	} else {
+		var likes bool
+		switch {
+		case strings.EqualFold(likesRaw, "true"):
+			likes = true
+		case strings.EqualFold(likesRaw, "false"):
+			likes = false
+		default:
+			writeWireValidationProblem(w, "likes", fmt.Sprintf("The value '%s' is not valid.", likesRaw))
+			return
+		}
+		rating := 1.0
+		if likes {
+			rating = 10.0
+		}
+		if err := h.store.SetPlaystateRating(target.ID, itemID, &likes, &rating); err != nil {
+			writeWireException(w, wireExceptionInternal)
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, h.playstateRatingDTO(target, itemID))
 }

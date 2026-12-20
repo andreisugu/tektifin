@@ -574,8 +574,9 @@ func toSessionDto(sess *store.Session, u *store.User, serverID string) SessionIn
 		ApplicationVersion:   ver,
 		IsActive:             true,
 		SupportsMediaControl: false,
-		PlayableMediaTypes:   []string{"Video"},
+		PlayableMediaTypes:   []string{},
 		SupportedCommands:    []string{},
+		Capabilities:         defaultP14aClientCapabilities(),
 		ServerId:             serverID,
 	}
 }

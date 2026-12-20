@@ -18,7 +18,7 @@ func newP1IntegrationFixture(t *testing.T) *batch1Fixture {
 
 func TestP1SessionDeviceAndTaskRoutes(t *testing.T) {
 	f := newP1IntegrationFixture(t)
-	caps := `{"PlayableMediaTypes":["Video"],"SupportedCommands":["Pause","Stop"],"SupportsMediaControl":true,"SupportsPersistentIdentifier":true,"SupportsRemoteControl":true}`
+	caps := `{"PlayableMediaTypes":["Video"],"SupportedCommands":["PlayState","Play"],"SupportsMediaControl":true,"SupportsPersistentIdentifier":true,"SupportsRemoteControl":true}`
 	if rec := f.do(http.MethodPost, "/Sessions/Capabilities/Full", f.kidTok, caps); rec.Code != http.StatusNoContent {
 		t.Fatalf("capabilities = %d %s", rec.Code, rec.Body.String())
 	}
@@ -61,11 +61,11 @@ func TestP1SessionDeviceAndTaskRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	optionsPath := "/Devices/Options?id=" + sess.DeviceID
-	if rec := f.do(http.MethodPost, optionsPath, f.kidTok, `{"CustomName":"Kids Tablet"}`); rec.Code != http.StatusNoContent {
+	if rec := f.do(http.MethodPost, optionsPath, f.adminTok, `{"CustomName":"Kids Tablet"}`); rec.Code != http.StatusNoContent {
 		t.Fatalf("device options post = %d %s", rec.Code, rec.Body.String())
 	}
 	var options DeviceOptionsDto
-	if rec := f.do(http.MethodGet, optionsPath, f.kidTok, ""); rec.Code != http.StatusOK {
+	if rec := f.do(http.MethodGet, optionsPath, f.adminTok, ""); rec.Code != http.StatusOK {
 		t.Fatalf("device options get = %d %s", rec.Code, rec.Body.String())
 	} else if err := json.Unmarshal(rec.Body.Bytes(), &options); err != nil {
 		t.Fatal(err)
@@ -73,14 +73,23 @@ func TestP1SessionDeviceAndTaskRoutes(t *testing.T) {
 	if options.CustomName != "Kids Tablet" {
 		t.Fatalf("device options = %+v", options)
 	}
+	if rec := f.do(http.MethodGet, "/Devices", f.kidTok, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("non-admin devices = %d, want 403", rec.Code)
+	}
 	var devices DeviceInfoDtoQueryResult
-	if rec := f.do(http.MethodGet, "/Devices", f.kidTok, ""); rec.Code != http.StatusOK {
+	if rec := f.do(http.MethodGet, "/Devices?userId="+f.kid.ID, f.adminTok, ""); rec.Code != http.StatusOK {
 		t.Fatalf("devices = %d %s", rec.Code, rec.Body.String())
 	} else if err := json.Unmarshal(rec.Body.Bytes(), &devices); err != nil {
 		t.Fatal(err)
 	}
-	if len(devices.Items) != 1 || devices.Items[0].CustomName != "Kids Tablet" || devices.Items[0].Capabilities == nil {
-		t.Fatalf("devices = %+v", devices)
+	foundKidsDevice := false
+	for _, device := range devices.Items {
+		if device.Id == sess.DeviceID && device.CustomName == "Kids Tablet" && device.Capabilities != nil {
+			foundKidsDevice = true
+		}
+	}
+	if !foundKidsDevice {
+		t.Fatalf("kids device missing from unfiltered admin list: %+v", devices)
 	}
 
 	for _, path := range []string{"/Auth/Providers", "/Auth/PasswordResetProviders", "/GetUtcTime", "/System/Endpoint"} {
@@ -252,7 +261,7 @@ func TestP15ImageRoutesReorderWithoutShadowing(t *testing.T) {
 	f := newP1IntegrationFixture(t)
 	first := p15JPEG()
 	second := append(p15PNG(), 1, 2, 3)
-	base := "/Items/" + f.movie1 + "/Images/Primary/"
+	base := "/Items/" + f.movie1 + "/Images/Backdrop/"
 	for index, body := range map[string][]byte{"1": first, "2": second} {
 		if rec := f.do(http.MethodPost, base+index, f.adminTok, string(body)); rec.Code != http.StatusNoContent {
 			t.Fatalf("upload image %s = %d %s", index, rec.Code, rec.Body.String())

@@ -391,13 +391,11 @@ func TestP16GroupingOptions(t *testing.T) {
 		t.Fatalf("GroupingOptions = %d body=%q", rec.Code, rec.Body.String())
 	}
 	opts := p16DecodeGroupingOptions(t, rec.Body.Bytes())
-	if len(opts) == 0 {
-		t.Fatal("expected grouping options, got empty array")
+	if len(opts) != 1 {
+		t.Fatalf("grouping options = %+v, want one library view", opts)
 	}
-	for _, o := range opts {
-		if o.Id == nil || o.Name == nil {
-			t.Fatalf("grouping option missing Id or Name: %+v", o)
-		}
+	if opts[0].Id == nil || *opts[0].Id != tvLibID || opts[0].Name == nil || *opts[0].Name != "TV Shows" {
+		t.Fatalf("grouping option = %+v, want library Id %q and Name TV Shows", opts[0], tvLibID)
 	}
 
 	// /Users/{userId}/GroupingOptions alias

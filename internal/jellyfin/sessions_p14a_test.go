@@ -108,7 +108,7 @@ func TestP14aSessionsCapabilitiesFull(t *testing.T) {
 
 	body := `{
 		"PlayableMediaTypes": ["Video"],
-		"SupportedCommands": ["Play", "Pause", "Stop"],
+		"SupportedCommands": ["PlayState", "Play", "DisplayMessage"],
 		"SupportsMediaControl": true,
 		"SupportsPersistentIdentifier": false,
 		"IconUrl": "/icon.png"
@@ -139,6 +139,53 @@ func TestP14aSessionsCapabilitiesFull(t *testing.T) {
 	}
 	if caps.IconUrl != "/icon.png" {
 		t.Fatalf("IconUrl = %q", caps.IconUrl)
+	}
+}
+
+func TestP14aSessionsCapabilitiesRepeatedQueryCommands(t *testing.T) {
+	e := newAuthzEnv(t)
+	if err := e.st.MigrateSessionsP14a(); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	path := "/Sessions/Capabilities?playableMediaTypes=Video&supportedCommands=PlayState&supportedCommands=Play&supportsMediaControl=true&supportsPersistentIdentifier=true"
+	rec := p14aCall(e, http.MethodPost, path, e.viewerTo, "", e.h.handleSessionsCapabilitiesP14a)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("repeated capabilities query = %d body=%q", rec.Code, rec.Body.String())
+	}
+	caps, err := e.st.GetSessionCapabilities(e.viewerTo)
+	if err != nil {
+		t.Fatalf("get caps: %v", err)
+	}
+	if len(caps.SupportedCommands) != 2 || caps.SupportedCommands[0] != "PlayState" || caps.SupportedCommands[1] != "Play" {
+		t.Fatalf("SupportedCommands = %+v, want [PlayState Play]", caps.SupportedCommands)
+	}
+}
+
+func TestP14aSessionsCapabilitiesRejectsInvalidCommand(t *testing.T) {
+	e := newAuthzEnv(t)
+	if err := e.st.MigrateSessionsP14a(); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	body := `{"PlayableMediaTypes":["Video"],"SupportedCommands":["PlayPause"],"SupportsMediaControl":true,"SupportsPersistentIdentifier":true}`
+	rec := p14aCall(e, http.MethodPost, "/Sessions/Capabilities/Full", e.adminTok, body, e.h.handleSessionsCapabilitiesFullP14a)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid command status = %d body=%q, want 400", rec.Code, rec.Body.String())
+	}
+	var problem wireValidationProblem
+	if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("decode validation problem: %v", err)
+	}
+	if problem.Errors["capabilities"] == nil || problem.Errors["$[0]"] == nil {
+		t.Fatalf("validation errors = %+v, want capabilities and $[0]", problem.Errors)
+	}
+	caps, err := e.st.GetSessionCapabilities(e.adminTok)
+	if err != nil {
+		t.Fatalf("get caps: %v", err)
+	}
+	if caps != nil {
+		t.Fatalf("invalid command persisted capabilities: %+v", caps)
 	}
 }
 
@@ -292,6 +339,31 @@ func TestP14aListDevices(t *testing.T) {
 	}
 }
 
+func TestP14aListDevicesSeparatesUsersSharingDeviceID(t *testing.T) {
+	e := newAuthzEnv(t)
+	if err := e.st.MigrateSessionsP14a(); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if _, err := e.st.CreateSession(e.viewer.ID, "Test", "Test", "admin-device", "1.0", false, ""); err != nil {
+		t.Fatalf("create shared-device session: %v", err)
+	}
+
+	rec := p14aCall(e, http.MethodGet, "/Devices", e.adminTok, "", e.h.handleListDevicesP14a)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /Devices = %d body=%q", rec.Code, rec.Body.String())
+	}
+	result := p14aDecodeDeviceList(t, rec.Body.Bytes())
+	users := map[string]bool{}
+	for _, item := range result.Items {
+		if item.Id == "admin-device" {
+			users[item.LastUserId] = true
+		}
+	}
+	if len(users) != 2 || !users[e.admin.ID] || !users[e.viewer.ID] {
+		t.Fatalf("shared device ID was merged across users: %+v", result.Items)
+	}
+}
+
 func TestP14aListDevicesNonAdmin(t *testing.T) {
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
@@ -299,37 +371,60 @@ func TestP14aListDevicesNonAdmin(t *testing.T) {
 	}
 
 	rec := p14aCall(e, http.MethodGet, "/Devices", e.viewerTo, "", e.h.handleListDevicesP14a)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /Devices = %d", rec.Code)
-	}
-	result := p14aDecodeDeviceList(t, rec.Body.Bytes())
-	// Viewer should only see their own device(s).
-	for _, item := range result.Items {
-		if item.LastUserId != e.viewer.ID {
-			t.Fatalf("viewer saw device with LastUserId=%q, want %q", item.LastUserId, e.viewer.ID)
-		}
+	if rec.Code != http.StatusForbidden || rec.Body.Len() != 0 {
+		t.Fatalf("GET /Devices non-admin = %d body=%q, want empty 403", rec.Code, rec.Body.String())
 	}
 }
 
-func TestP14aListDevicesUserIDFilter(t *testing.T) {
+func TestP14aDeviceRoutesNonAdminDenied(t *testing.T) {
+	e := newAuthzEnv(t)
+	if err := e.st.MigrateSessionsP14a(); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		fn     func(http.ResponseWriter, *http.Request)
+	}{
+		{"info", http.MethodGet, "/Devices/Info?id=viewer-device", "", e.h.handleGetDeviceInfoP14a},
+		{"options get", http.MethodGet, "/Devices/Options?id=viewer-device", "", e.h.handleGetDeviceOptionsP14a},
+		{"options post", http.MethodPost, "/Devices/Options?id=viewer-device", `{"CustomName":"Denied"}`, e.h.handleUpdateDeviceOptionsP14a},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			rec := p14aCall(e, test.method, test.path, e.viewerTo, test.body, test.fn)
+			if rec.Code != http.StatusForbidden || rec.Body.Len() != 0 {
+				t.Fatalf("%s %s = %d body=%q, want empty 403", test.method, test.path, rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestP14aListDevicesUserIDFilterIgnored(t *testing.T) {
 	e := newAuthzEnv(t)
 	if err := e.st.MigrateSessionsP14a(); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 
-	// Admin can filter by userId.
+	// Official 10.10.7 ignores userId for admins: filtered and unfiltered
+	// lists both contain every device.
 	rec := p14aCall(e, http.MethodGet, "/Devices?userId="+e.viewer.ID, e.adminTok, "", e.h.handleListDevicesP14a)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /Devices?userId=viewer = %d", rec.Code)
 	}
 	result := p14aDecodeDeviceList(t, rec.Body.Bytes())
+	foundAdmin, foundViewer := false, false
 	for _, item := range result.Items {
-		if item.LastUserId != e.viewer.ID {
-			t.Fatalf("filtered device LastUserId=%q, want %q", item.LastUserId, e.viewer.ID)
-		}
+		foundAdmin = foundAdmin || item.LastUserId == e.admin.ID
+		foundViewer = foundViewer || item.LastUserId == e.viewer.ID
+	}
+	if !foundAdmin || !foundViewer {
+		t.Fatalf("admin userId filter changed devices: admin=%v viewer=%v items=%+v", foundAdmin, foundViewer, result.Items)
 	}
 
-	// Non-admin trying to filter by another user should be denied.
+	// Non-admin Devices access is denied before query filtering.
 	rec = p14aCall(e, http.MethodGet, "/Devices?userId="+e.admin.ID, e.viewerTo, "", e.h.handleListDevicesP14a)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("viewer filter by admin id = %d, want 403", rec.Code)
@@ -405,6 +500,16 @@ func TestP14aGetDeviceOptionsNotFound(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("GET /Devices/Options unknown = %d, want 404", rec.Code)
 	}
+	var problem struct {
+		Title  string `json:"title"`
+		Status int    `json:"status"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("GET /Devices/Options 404 is not ProblemDetails: %v body=%q", err, rec.Body.String())
+	}
+	if problem.Title != "Not Found" || problem.Status != http.StatusNotFound {
+		t.Fatalf("GET /Devices/Options problem = %+v", problem)
+	}
 }
 
 func TestP14aUpdateDeviceOptions(t *testing.T) {
@@ -414,7 +519,7 @@ func TestP14aUpdateDeviceOptions(t *testing.T) {
 	}
 
 	// Get the viewer's device id.
-	rec := p14aCall(e, http.MethodGet, "/Devices", e.viewerTo, "", e.h.handleListDevicesP14a)
+	rec := p14aCall(e, http.MethodGet, "/Devices?userId="+e.viewer.ID, e.adminTok, "", e.h.handleListDevicesP14a)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /Devices = %d", rec.Code)
 	}
@@ -426,13 +531,13 @@ func TestP14aUpdateDeviceOptions(t *testing.T) {
 
 	// Update custom name.
 	body := `{"CustomName":"My Living Room TV"}`
-	rec = p14aCall(e, http.MethodPost, "/Devices/Options?id="+deviceID, e.viewerTo, body, e.h.handleUpdateDeviceOptionsP14a)
+	rec = p14aCall(e, http.MethodPost, "/Devices/Options?id="+deviceID, e.adminTok, body, e.h.handleUpdateDeviceOptionsP14a)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("POST /Devices/Options = %d body=%q", rec.Code, rec.Body.String())
 	}
 
 	// Verify via GET /Devices/Options.
-	rec = p14aCall(e, http.MethodGet, "/Devices/Options?id="+deviceID, e.viewerTo, "", e.h.handleGetDeviceOptionsP14a)
+	rec = p14aCall(e, http.MethodGet, "/Devices/Options?id="+deviceID, e.adminTok, "", e.h.handleGetDeviceOptionsP14a)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /Devices/Options = %d body=%q", rec.Code, rec.Body.String())
 	}
@@ -448,7 +553,7 @@ func TestP14aUpdateDeviceOptions(t *testing.T) {
 	}
 
 	// Verify the custom name appears in the device list.
-	rec = p14aCall(e, http.MethodGet, "/Devices", e.viewerTo, "", e.h.handleListDevicesP14a)
+	rec = p14aCall(e, http.MethodGet, "/Devices?userId="+e.viewer.ID, e.adminTok, "", e.h.handleListDevicesP14a)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /Devices = %d", rec.Code)
 	}
@@ -498,7 +603,7 @@ func TestP14aUpdateDeviceOptionsAdminCanUpdateAny(t *testing.T) {
 	}
 
 	// Get viewer's device id.
-	rec := p14aCall(e, http.MethodGet, "/Devices", e.viewerTo, "", e.h.handleListDevicesP14a)
+	rec := p14aCall(e, http.MethodGet, "/Devices?userId="+e.viewer.ID, e.adminTok, "", e.h.handleListDevicesP14a)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /Devices = %d", rec.Code)
 	}

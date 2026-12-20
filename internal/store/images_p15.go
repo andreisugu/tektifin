@@ -152,6 +152,48 @@ func (s *Store) DeleteIndexedImage(itemID, imageType string, imageIndex int) err
 	return err
 }
 
+// DeleteIndexedImageAndShift removes one nonzero indexed image and shifts
+// later indexes down by one in the same transaction. Official Backdrop delete
+// behavior compacts the sequence; content-addressed files do not need renames.
+func (s *Store) DeleteIndexedImageAndShift(itemID, imageType string, imageIndex int) error {
+	itemID = NormalizeID(itemID)
+	if !validImageType(imageType) || imageIndex <= 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(
+		`DELETE FROM item_images_indexed WHERE item_id = ? AND image_type = ? AND image_index = ?`,
+		itemID, imageType, imageIndex)
+	if err != nil {
+		return err
+	}
+	if affected, _ := res.RowsAffected(); affected == 0 {
+		return nil
+	}
+	var maxIndex sql.NullInt64
+	if err := tx.QueryRow(
+		`SELECT MAX(image_index) FROM item_images_indexed WHERE item_id = ? AND image_type = ?`,
+		itemID, imageType).Scan(&maxIndex); err != nil {
+		return err
+	}
+	if maxIndex.Valid {
+		now := time.Now().Unix()
+		for index := imageIndex + 1; index <= int(maxIndex.Int64); index++ {
+			if _, err := tx.Exec(
+				`UPDATE item_images_indexed SET image_index = ?, updated_at = ?
+				 WHERE item_id = ? AND image_type = ? AND image_index = ?`,
+				index-1, now, itemID, imageType, index); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}
+
 // DeleteAllIndexedImages removes every indexed image record for an item and type.
 func (s *Store) DeleteAllIndexedImages(itemID, imageType string) error {
 	itemID = NormalizeID(itemID)

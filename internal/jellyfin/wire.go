@@ -53,6 +53,22 @@ func writeWireStatus(w http.ResponseWriter, status int) {
 	_, _ = w.Write([]byte(wireProductionErrorBody))
 }
 
+// writeWireNotFoundProblem writes the ASP.NET NotFound() ProblemDetails shape
+// used by controller actions rather than the ExceptionMiddleware text body.
+func writeWireNotFoundProblem(w http.ResponseWriter) {
+	writeJSON(w, http.StatusNotFound, struct {
+		Type    string `json:"type"`
+		Title   string `json:"title"`
+		Status  int    `json:"status"`
+		TraceID string `json:"traceId"`
+	}{
+		Type:    "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+		Title:   "Not Found",
+		Status:  http.StatusNotFound,
+		TraceID: "00000000000000000000000000000000-0000000000000000-00",
+	})
+}
+
 // writeAuthChallenge is the ASP.NET authentication challenge: status 401 with
 // no content type and an empty body.
 func writeAuthChallenge(w http.ResponseWriter) {

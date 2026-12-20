@@ -3,6 +3,7 @@ package jellyfin
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -19,6 +20,69 @@ import (
 // limit allows ~2x overhead for JSON formatting while the store enforces the
 // hard 4 KiB cap on the marshaled payload.
 const maxCapabilitiesBodyBytes = 8 * 1024
+
+// p14aGeneralCommandTypes is the GeneralCommandType enum accepted by the
+// pinned Jellyfin 10.10.7 full-capabilities JSON binder.
+var p14aGeneralCommandTypes = map[string]struct{}{
+	"MoveUp": {}, "MoveDown": {}, "MoveLeft": {}, "MoveRight": {},
+	"PageUp": {}, "PageDown": {}, "PreviousLetter": {}, "NextLetter": {},
+	"ToggleOsd": {}, "ToggleContextMenu": {}, "Select": {}, "Back": {},
+	"TakeScreenshot": {}, "SendKey": {}, "SendString": {}, "GoHome": {},
+	"GoToSettings": {}, "VolumeUp": {}, "VolumeDown": {}, "Mute": {},
+	"Unmute": {}, "ToggleMute": {}, "SetVolume": {}, "SetAudioStreamIndex": {},
+	"SetSubtitleStreamIndex": {}, "ToggleFullscreen": {}, "DisplayContent": {},
+	"GoToSearch": {}, "DisplayMessage": {}, "SetRepeatMode": {}, "ChannelUp": {},
+	"ChannelDown": {}, "Guide": {}, "ToggleStats": {}, "PlayMediaSource": {},
+	"PlayTrailers": {}, "SetShuffleQueue": {}, "PlayState": {}, "PlayNext": {},
+	"ToggleOsdMenu": {}, "Play": {}, "SetMaxStreamingBitrate": {}, "SetPlaybackOrder": {},
+}
+
+// p14aQueryList preserves repeated query parameters as well as CSV values.
+// queryAny intentionally returns only the first value and is not sufficient
+// for ClientCapabilitiesDto array binding.
+func p14aQueryList(q map[string][]string, keys ...string) []string {
+	var out []string
+	seenKeys := map[string]bool{}
+	for _, key := range keys {
+		lowerKey := strings.ToLower(key)
+		if seenKeys[lowerKey] {
+			continue
+		}
+		seenKeys[lowerKey] = true
+		for candidate, values := range q {
+			if strings.ToLower(candidate) != lowerKey {
+				continue
+			}
+			for _, value := range values {
+				out = append(out, splitCSV(value)...)
+			}
+		}
+	}
+	return out
+}
+
+// p14aValidateCommands reproduces the full-body GeneralCommandType validation
+// failure without persisting a partially bound capabilities payload.
+func p14aValidateCommands(w http.ResponseWriter, commands []string) bool {
+	for index, command := range commands {
+		if _, ok := p14aGeneralCommandTypes[command]; ok {
+			continue
+		}
+		path := fmt.Sprintf("$[%d]", index)
+		writeJSON(w, http.StatusBadRequest, wireValidationProblem{
+			Type:   "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+			Title:  "One or more validation errors occurred.",
+			Status: http.StatusBadRequest,
+			Errors: map[string][]string{
+				"capabilities": {"The capabilities field is required."},
+				path:           {fmt.Sprintf("The JSON value could not be converted to MediaBrowser.Model.Session.GeneralCommandType. Path: %s | LineNumber: 0 | BytePositionInLine: %d.", path, len(command)+3)},
+			},
+			TraceID: "00000000000000000000000000000000-0000000000000000-00",
+		})
+		return false
+	}
+	return true
+}
 
 // ClientCapabilitiesDto matches Jellyfin 10.10 ClientCapabilitiesDto.
 // Only the fields we persist and reflect; DeviceProfile is an anti-goal.
@@ -59,10 +123,20 @@ type DeviceInfoDtoQueryResult struct {
 	StartIndex       int             `json:"StartIndex"`
 }
 
+// defaultP14aClientCapabilities returns the non-nil empty capabilities object
+// official Jellyfin includes before a client posts its own capabilities.
+func defaultP14aClientCapabilities() *ClientCapabilitiesDto {
+	return &ClientCapabilitiesDto{
+		PlayableMediaTypes:           []string{},
+		SupportedCommands:            []string{},
+		SupportsPersistentIdentifier: true,
+	}
+}
+
 // toClientCapabilitiesDto converts a store.SessionCapabilities to the DTO.
 func toClientCapabilitiesDto(caps *store.SessionCapabilities) *ClientCapabilitiesDto {
 	if caps == nil {
-		return nil
+		return defaultP14aClientCapabilities()
 	}
 	return &ClientCapabilitiesDto{
 		PlayableMediaTypes:           nonNilStringSlice(caps.PlayableMediaTypes),
@@ -129,8 +203,8 @@ func (h *Handler) handleSessionsCapabilitiesP14a(w http.ResponseWriter, r *http.
 
 	q := r.URL.Query()
 	caps := &store.SessionCapabilities{
-		PlayableMediaTypes:           splitCSV(queryAny(q, "playableMediaTypes", "PlayableMediaTypes")),
-		SupportedCommands:            splitCSV(queryAny(q, "supportedCommands", "SupportedCommands")),
+		PlayableMediaTypes:           p14aQueryList(q, "playableMediaTypes", "PlayableMediaTypes"),
+		SupportedCommands:            p14aQueryList(q, "supportedCommands", "SupportedCommands"),
 		SupportsMediaControl:         strings.EqualFold(queryAny(q, "supportsMediaControl", "SupportsMediaControl"), "true"),
 		SupportsPersistentIdentifier: strings.EqualFold(queryAny(q, "supportsPersistentIdentifier", "SupportsPersistentIdentifier"), "true"),
 	}
@@ -204,6 +278,9 @@ func (h *Handler) handleSessionsCapabilitiesFullP14a(w http.ResponseWriter, r *h
 		SupportsPersistentIdentifier: body.SupportsPersistentIdentifier,
 		IconUrl:                      body.IconUrl,
 	}
+	if !p14aValidateCommands(w, caps.SupportedCommands) {
+		return
+	}
 	if err := h.store.SetSessionCapabilities(sess.Token, caps); err != nil {
 		if errors.Is(err, store.ErrPayloadTooLarge) {
 			writeWireValidationProblem(w, "capabilities", "The capabilities payload exceeds the 4 KiB storage limit.")
@@ -275,8 +352,9 @@ func (h *Handler) handleSessionsViewingP14a(w http.ResponseWriter, r *http.Reque
 // --- GET /Devices ---
 
 // handleListDevicesP14a returns the full DeviceInfoDtoQueryResult derived from
-// stored sessions, custom names, and capabilities. Non-admins see only their
-// own devices; admins see all. AccessToken is never exposed.
+// stored sessions, custom names, and capabilities. Official 10.10.7 requires
+// admin and ignores userId for admins, so every admin list contains all devices.
+// AccessToken is never exposed.
 func (h *Handler) handleListDevicesP14a(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeWireException(w, wireExceptionMethodNotAllowed)
@@ -287,20 +365,14 @@ func (h *Handler) handleListDevicesP14a(w http.ResponseWriter, r *http.Request) 
 		writeAuthChallenge(w)
 		return
 	}
-
-	// Honor the userId query: non-admins can only list their own devices.
-	targetUserID := queryAny(r.URL.Query(), "userId", "UserId")
-	if targetUserID != "" && targetUserID != u.ID && !u.IsAdmin {
-		writeWireException(w, wireExceptionSecurity)
+	if !u.IsAdmin {
+		writeAuthorizationDenied(w)
 		return
 	}
-	// Admin without an explicit filter sees all devices (empty userID).
-	// Non-admin always scopes to their own ID.
-	if targetUserID == "" && !u.IsAdmin {
-		targetUserID = u.ID
-	}
 
-	devices, err := h.store.ListDevicesP14a(targetUserID, u.IsAdmin)
+	// The official admin endpoint ignores userId; filtered and unfiltered
+	// requests return the same all-device query result.
+	devices, err := h.store.ListDevicesP14a("", true)
 	if err != nil {
 		writeWireException(w, wireExceptionInternal)
 		return
@@ -318,8 +390,8 @@ func (h *Handler) handleListDevicesP14a(w http.ResponseWriter, r *http.Request) 
 
 // --- GET /Devices/Info ---
 
-// handleGetDeviceInfoP14a returns one DeviceInfoDto by device id. Non-admins
-// can only read their own devices; unknown ids return the official 404.
+// handleGetDeviceInfoP14a returns one DeviceInfoDto by device id to an admin;
+// non-admins receive an empty 403 and unknown ids return the official 404.
 func (h *Handler) handleGetDeviceInfoP14a(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeWireException(w, wireExceptionMethodNotAllowed)
@@ -328,6 +400,10 @@ func (h *Handler) handleGetDeviceInfoP14a(w http.ResponseWriter, r *http.Request
 	u := currentUser(r)
 	if u == nil {
 		writeAuthChallenge(w)
+		return
+	}
+	if !u.IsAdmin {
+		writeAuthorizationDenied(w)
 		return
 	}
 
@@ -341,26 +417,6 @@ func (h *Handler) handleGetDeviceInfoP14a(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
-	}
-
-	// Non-admins can only read devices that have one of their sessions.
-	if !u.IsAdmin {
-		sessions, err := h.store.ListDevicesP14a(u.ID, false)
-		if err != nil {
-			writeWireException(w, wireExceptionInternal)
-			return
-		}
-		allowed := false
-		for _, d := range sessions {
-			if d.DeviceID == di.DeviceID {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
-			writeWireException(w, wireExceptionSecurity)
-			return
-		}
 	}
 
 	writeJSON(w, http.StatusOK, toDeviceInfoDto(di, h.serverID))
@@ -379,6 +435,10 @@ func (h *Handler) handleGetDeviceOptionsP14a(w http.ResponseWriter, r *http.Requ
 		writeAuthChallenge(w)
 		return
 	}
+	if !u.IsAdmin {
+		writeAuthorizationDenied(w)
+		return
+	}
 
 	deviceID := queryAny(r.URL.Query(), "id", "Id")
 	if deviceID == "" {
@@ -392,29 +452,9 @@ func (h *Handler) handleGetDeviceOptionsP14a(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if opts == nil {
-		// Official Jellyfin returns 404 when no options row exists for the device.
-		writeWireException(w, wireExceptionResourceNotFound)
+		// Official Jellyfin returns a ProblemDetails body when no options row exists.
+		writeWireNotFoundProblem(w)
 		return
-	}
-
-	// Non-admins can only read options for their own devices.
-	if !u.IsAdmin {
-		sessions, err := h.store.ListDevicesP14a(u.ID, false)
-		if err != nil {
-			writeWireException(w, wireExceptionInternal)
-			return
-		}
-		allowed := false
-		for _, d := range sessions {
-			if d.DeviceID == deviceID {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
-			writeWireException(w, wireExceptionSecurity)
-			return
-		}
 	}
 
 	writeJSON(w, http.StatusOK, DeviceOptionsDto{
@@ -426,8 +466,8 @@ func (h *Handler) handleGetDeviceOptionsP14a(w http.ResponseWriter, r *http.Requ
 
 // --- POST /Devices/Options ---
 
-// handleUpdateDeviceOptionsP14a persists a device's CustomName. Self (owner of
-// a session on that device) or admin may update; unknown devices return 404.
+// handleUpdateDeviceOptionsP14a persists a device's CustomName for an admin;
+// non-admins receive an empty 403 and unknown devices return 404.
 func (h *Handler) handleUpdateDeviceOptionsP14a(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeWireException(w, wireExceptionMethodNotAllowed)
@@ -436,6 +476,10 @@ func (h *Handler) handleUpdateDeviceOptionsP14a(w http.ResponseWriter, r *http.R
 	u := currentUser(r)
 	if u == nil {
 		writeAuthChallenge(w)
+		return
+	}
+	if !u.IsAdmin {
+		writeAuthorizationDenied(w)
 		return
 	}
 
@@ -456,26 +500,6 @@ func (h *Handler) handleUpdateDeviceOptionsP14a(w http.ResponseWriter, r *http.R
 	if err != nil {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
-	}
-
-	// Self/admin authorization: non-admins can only update devices they own.
-	if !u.IsAdmin {
-		sessions, err := h.store.ListDevicesP14a(u.ID, false)
-		if err != nil {
-			writeWireException(w, wireExceptionInternal)
-			return
-		}
-		allowed := false
-		for _, d := range sessions {
-			if d.DeviceID == deviceID {
-				allowed = true
-				break
-			}
-		}
-		if !allowed {
-			writeWireException(w, wireExceptionSecurity)
-			return
-		}
 	}
 
 	customName := strings.TrimSpace(body.CustomName)

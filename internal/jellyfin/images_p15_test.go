@@ -162,7 +162,7 @@ func TestP15_HandleSetItemImageByIndex_AdminOnly(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("viewer: expected 403, got %d", rec.Code)
 	}
@@ -171,12 +171,12 @@ func TestP15_HandleSetItemImageByIndex_AdminOnly(t *testing.T) {
 	req = httptest.NewRequest("POST", "/", bytes.NewReader(body))
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("admin: expected 204, got %d (body=%s)", rec.Code, rec.Body.String())
 	}
 
-	recImg, err := env.st.GetIndexedImage(env.itemID, "Primary", 1)
+	recImg, err := env.st.GetIndexedImage(env.itemID, "Backdrop", 1)
 	if err != nil {
 		t.Fatalf("expected indexed image record: %v", err)
 	}
@@ -184,11 +184,11 @@ func TestP15_HandleSetItemImageByIndex_AdminOnly(t *testing.T) {
 		t.Fatalf("unexpected record: %+v", recImg)
 	}
 
-	p := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Primary", 1, recImg.ImageTag, recImg.FileExt)
+	p := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Backdrop", 1, recImg.ImageTag, recImg.FileExt)
 	if p == "" {
 		t.Fatalf("expected file on disk")
 	}
-	if want := "Primary_" + recImg.ImageTag + recImg.FileExt; filepath.Base(p) != want {
+	if want := "Backdrop_" + recImg.ImageTag + recImg.FileExt; filepath.Base(p) != want {
 		t.Fatalf("image path = %q, want content-addressed %q", filepath.Base(p), want)
 	}
 }
@@ -337,21 +337,21 @@ func TestP15_IndexedGetUsesRecordedExtension(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", bytes.NewReader(png))
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("PNG upload: expected 204, got %d", rec.Code)
 	}
 
 	// Simulate a stale alternate left by an older writer. The DB record says
 	// PNG, so the JPEG must not win the path lookup or content type.
-	stale := filepath.Join(env.imagesDir, env.itemID, "Primary_1.jpg")
+	stale := filepath.Join(env.imagesDir, env.itemID, "Backdrop_1.jpg")
 	if err := os.WriteFile(stale, p15JPEG(), 0o640); err != nil {
 		t.Fatalf("write stale alternate: %v", err)
 	}
 	req = httptest.NewRequest("GET", "/", nil)
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), png) {
 		t.Fatalf("recorded-extension read: status=%d bytes match=%v", rec.Code, bytes.Equal(rec.Body.Bytes(), png))
 	}
@@ -368,15 +368,15 @@ func TestP15_HandleDeleteItemImageByIndex_AdminOnly(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("upload: expected 204, got %d", rec.Code)
 	}
-	recImg, err := env.st.GetIndexedImage(env.itemID, "Primary", 1)
+	recImg, err := env.st.GetIndexedImage(env.itemID, "Backdrop", 1)
 	if err != nil {
 		t.Fatalf("get uploaded record: %v", err)
 	}
-	imagePath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Primary", 1, recImg.ImageTag, recImg.FileExt)
+	imagePath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Backdrop", 1, recImg.ImageTag, recImg.FileExt)
 	if imagePath == "" {
 		t.Fatal("uploaded content file is missing")
 	}
@@ -385,7 +385,7 @@ func TestP15_HandleDeleteItemImageByIndex_AdminOnly(t *testing.T) {
 	req = httptest.NewRequest("DELETE", "/", nil)
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("viewer delete: expected 403, got %d", rec.Code)
 	}
@@ -394,12 +394,12 @@ func TestP15_HandleDeleteItemImageByIndex_AdminOnly(t *testing.T) {
 	req = httptest.NewRequest("DELETE", "/", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("admin delete: expected 204, got %d", rec.Code)
 	}
 
-	if _, err := env.st.GetIndexedImage(env.itemID, "Primary", 1); err == nil {
+	if _, err := env.st.GetIndexedImage(env.itemID, "Backdrop", 1); err == nil {
 		t.Fatalf("expected record to be deleted")
 	}
 	if _, err := os.Stat(imagePath); !os.IsNotExist(err) {
@@ -407,25 +407,20 @@ func TestP15_HandleDeleteItemImageByIndex_AdminOnly(t *testing.T) {
 	}
 }
 
-func TestP15_HandleDeleteItemImageByIndex_IndexZeroSweepsHigher(t *testing.T) {
+func TestP15_HandleDeleteItemImageByIndex_IndexZeroClearsSingleSlot(t *testing.T) {
 	env := newP15Env(t)
 	body := p15JPEG()
-
-	// Upload index 0 and index 1.
-	for _, idx := range []string{"0", "1"} {
-		req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
-		req = withAuth(req, env.admin, nil, ClientMeta{})
-		rec := httptest.NewRecorder()
-		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", idx)
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("upload %s: expected 204, got %d", idx, rec.Code)
-		}
-	}
-
-	// Delete index 0: should clear legacy tag and sweep index 1.
-	req := httptest.NewRequest("DELETE", "/", nil)
+	req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
+	env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", "0")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("upload: expected 204, got %d", rec.Code)
+	}
+
+	req = httptest.NewRequest("DELETE", "/", nil)
+	req = withAuth(req, env.admin, nil, ClientMeta{})
+	rec = httptest.NewRecorder()
 	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Primary", "0")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete 0: expected 204, got %d", rec.Code)
@@ -435,8 +430,8 @@ func TestP15_HandleDeleteItemImageByIndex_IndexZeroSweepsHigher(t *testing.T) {
 	if it.PrimaryImageTag != "" {
 		t.Fatalf("expected PrimaryImageTag cleared")
 	}
-	if _, err := env.st.GetIndexedImage(env.itemID, "Primary", 1); err == nil {
-		t.Fatalf("expected index 1 record swept")
+	if _, err := env.st.GetIndexedImage(env.itemID, "Primary", 0); err == nil {
+		t.Fatalf("expected index 0 record deleted")
 	}
 }
 
@@ -452,7 +447,7 @@ func TestP15_HandleUpdateItemImageIndex(t *testing.T) {
 		req := httptest.NewRequest("POST", "/", bytes.NewReader(data))
 		req = withAuth(req, env.admin, nil, ClientMeta{})
 		rec := httptest.NewRecorder()
-		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", idx)
+		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", idx)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("upload %s: expected 204, got %d", idx, rec.Code)
 		}
@@ -478,7 +473,7 @@ func TestP15_HandleUpdateItemImageIndex(t *testing.T) {
 			req := httptest.NewRequest("GET", "/", nil)
 			req = withAuth(req, env.viewer, nil, ClientMeta{})
 			rec := httptest.NewRecorder()
-			env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Primary", []string{"0", "1", "2"}[idx])
+			env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Backdrop", []string{"0", "1", "2"}[idx])
 			if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), expected) {
 				t.Fatalf("index %d: status=%d bytes match=%v", idx, rec.Code, bytes.Equal(rec.Body.Bytes(), expected))
 			}
@@ -489,7 +484,7 @@ func TestP15_HandleUpdateItemImageIndex(t *testing.T) {
 	req := httptest.NewRequest("POST", "/?newIndex=2", nil)
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("viewer reorder: expected 403, got %d", rec.Code)
 	}
@@ -499,7 +494,7 @@ func TestP15_HandleUpdateItemImageIndex(t *testing.T) {
 	req = httptest.NewRequest("POST", "/?newIndex=2", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("admin reorder: expected 204, got %d (body=%s)", rec.Code, rec.Body.String())
 	}
@@ -512,7 +507,7 @@ func TestP15_HandleUpdateItemImageIndex(t *testing.T) {
 	req = httptest.NewRequest("POST", "/?newIndex=1", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "2")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "2")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("backward reorder: expected 204, got %d", rec.Code)
 	}
@@ -529,17 +524,17 @@ func TestP15_DuplicateContentDeleteKeepsLastReference(t *testing.T) {
 		req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
 		req = withAuth(req, env.admin, nil, ClientMeta{})
 		rec := httptest.NewRecorder()
-		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", idx)
+		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", idx)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("upload %s: expected 204, got %d", idx, rec.Code)
 		}
 	}
-	first, _ := env.st.GetIndexedImage(env.itemID, "Primary", 1)
-	second, _ := env.st.GetIndexedImage(env.itemID, "Primary", 2)
+	first, _ := env.st.GetIndexedImage(env.itemID, "Backdrop", 1)
+	second, _ := env.st.GetIndexedImage(env.itemID, "Backdrop", 2)
 	if first.ImageTag != second.ImageTag {
 		t.Fatalf("duplicate content tags differ: %q and %q", first.ImageTag, second.ImageTag)
 	}
-	sharedPath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Primary", 1, first.ImageTag, first.FileExt)
+	sharedPath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Backdrop", 1, first.ImageTag, first.FileExt)
 	if sharedPath == "" {
 		t.Fatal("shared content file is missing")
 	}
@@ -547,25 +542,30 @@ func TestP15_DuplicateContentDeleteKeepsLastReference(t *testing.T) {
 	req := httptest.NewRequest("DELETE", "/", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete first reference: expected 204, got %d", rec.Code)
 	}
 	if _, err := os.Stat(sharedPath); err != nil {
-		t.Fatalf("first delete removed bytes still referenced by index 2: %v", err)
+		t.Fatalf("first delete removed bytes still referenced by compacted index 1: %v", err)
 	}
 	req = httptest.NewRequest("GET", "/", nil)
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Primary", "2")
+	env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), body) {
-		t.Fatalf("index 2 after first delete: status=%d bytes match=%v", rec.Code, bytes.Equal(rec.Body.Bytes(), body))
+		t.Fatalf("compacted index 1 after first delete: status=%d bytes match=%v", rec.Code, bytes.Equal(rec.Body.Bytes(), body))
+	}
+	rec = httptest.NewRecorder()
+	env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Backdrop", "2")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("index 2 after compaction: status=%d, want 404", rec.Code)
 	}
 
 	req = httptest.NewRequest("DELETE", "/", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec = httptest.NewRecorder()
-	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Primary", "2")
+	env.h.handleDeleteItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("delete last reference: expected 204, got %d", rec.Code)
 	}
@@ -581,17 +581,17 @@ func TestP15_OverwriteRemovesUnreferencedOldContent(t *testing.T) {
 		req := httptest.NewRequest("POST", "/", bytes.NewReader(body))
 		req = withAuth(req, env.admin, nil, ClientMeta{})
 		rec := httptest.NewRecorder()
-		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("upload: expected 204, got %d body=%s", rec.Code, rec.Body.String())
 		}
 	}
 	upload(p15JPEG())
-	oldRec, _ := env.st.GetIndexedImage(env.itemID, "Primary", 1)
-	oldPath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Primary", 1, oldRec.ImageTag, oldRec.FileExt)
+	oldRec, _ := env.st.GetIndexedImage(env.itemID, "Backdrop", 1)
+	oldPath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Backdrop", 1, oldRec.ImageTag, oldRec.FileExt)
 	upload(p15PNG())
-	newRec, _ := env.st.GetIndexedImage(env.itemID, "Primary", 1)
-	newPath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Primary", 1, newRec.ImageTag, newRec.FileExt)
+	newRec, _ := env.st.GetIndexedImage(env.itemID, "Backdrop", 1)
+	newPath := env.fetcher.IndexedImageFilePathForRecord(env.itemID, "Backdrop", 1, newRec.ImageTag, newRec.FileExt)
 	if oldPath == newPath {
 		t.Fatal("different content kept the same path")
 	}
@@ -601,7 +601,7 @@ func TestP15_OverwriteRemovesUnreferencedOldContent(t *testing.T) {
 	req := httptest.NewRequest("GET", "/", nil)
 	req = withAuth(req, env.viewer, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), p15PNG()) {
 		t.Fatalf("GET after overwrite: status=%d bytes match=%v", rec.Code, bytes.Equal(rec.Body.Bytes(), p15PNG()))
 	}
@@ -618,11 +618,11 @@ func TestP15_LegacyIndexedReorderRejectedWithoutMutation(t *testing.T) {
 		if idx == 2 {
 			ext = ".png"
 		}
-		rec := &store.IndexedImage{ItemID: env.itemID, ImageType: "Primary", ImageIndex: idx, ImageTag: "legacy" + string(rune('0'+idx)), FileExt: ext, SizeBytes: int64(len(body))}
+		rec := &store.IndexedImage{ItemID: env.itemID, ImageType: "Backdrop", ImageIndex: idx, ImageTag: "legacy" + string(rune('0'+idx)), FileExt: ext, SizeBytes: int64(len(body))}
 		if err := env.st.UpsertIndexedImage(rec); err != nil {
 			t.Fatalf("seed legacy record %d: %v", idx, err)
 		}
-		name := "Primary_" + string(rune('0'+idx)) + ext
+		name := "Backdrop_" + string(rune('0'+idx)) + ext
 		if err := os.WriteFile(filepath.Join(env.imagesDir, env.itemID, name), body, 0o640); err != nil {
 			t.Fatalf("seed legacy file %d: %v", idx, err)
 		}
@@ -631,7 +631,7 @@ func TestP15_LegacyIndexedReorderRejectedWithoutMutation(t *testing.T) {
 	req := httptest.NewRequest("POST", "/?newIndex=2", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("legacy reorder: expected 400, got %d body=%s", rec.Code, rec.Body.String())
 	}
@@ -639,7 +639,7 @@ func TestP15_LegacyIndexedReorderRejectedWithoutMutation(t *testing.T) {
 		req = httptest.NewRequest("GET", "/", nil)
 		req = withAuth(req, env.viewer, nil, ClientMeta{})
 		rec = httptest.NewRecorder()
-		env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Primary", string(rune('0'+idx)))
+		env.h.handleGetItemImageByIndex(rec, req, env.itemID, "Backdrop", string(rune('0'+idx)))
 		if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), want) {
 			t.Fatalf("legacy index %d changed: status=%d bytes match=%v", idx, rec.Code, bytes.Equal(rec.Body.Bytes(), want))
 		}
@@ -651,7 +651,7 @@ func TestP15_HandleUpdateItemImageIndex_MissingNewIndex(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for missing newIndex, got %d", rec.Code)
 	}
@@ -662,7 +662,7 @@ func TestP15_HandleUpdateItemImageIndex_SourceNotFound(t *testing.T) {
 	req := httptest.NewRequest("POST", "/?newIndex=0", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "99")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "99")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404 for missing source, got %d", rec.Code)
 	}
@@ -674,12 +674,12 @@ func TestP15_HandleUpdateItemImageIndex_OutOfRange(t *testing.T) {
 		req := httptest.NewRequest("POST", "/", bytes.NewReader(p15JPEG()))
 		req = withAuth(req, env.admin, nil, ClientMeta{})
 		rec := httptest.NewRecorder()
-		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", idx)
+		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", idx)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("upload %s: expected 204, got %d", idx, rec.Code)
 		}
 	}
-	before, err := env.st.GetIndexedImage(env.itemID, "Primary", 1)
+	before, err := env.st.GetIndexedImage(env.itemID, "Backdrop", 1)
 	if err != nil {
 		t.Fatalf("get source before reorder: %v", err)
 	}
@@ -687,11 +687,11 @@ func TestP15_HandleUpdateItemImageIndex_OutOfRange(t *testing.T) {
 	req := httptest.NewRequest("POST", "/?newIndex=99", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "1")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "1")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("out-of-range reorder: expected 400, got %d", rec.Code)
 	}
-	after, err := env.st.GetIndexedImage(env.itemID, "Primary", 1)
+	after, err := env.st.GetIndexedImage(env.itemID, "Backdrop", 1)
 	if err != nil {
 		t.Fatalf("get source after reorder: %v", err)
 	}
@@ -706,7 +706,7 @@ func TestP15_HandleUpdateItemImageIndex_IndexZeroRejectedWithoutMutation(t *test
 		req := httptest.NewRequest("POST", "/", bytes.NewReader(p15JPEG()))
 		req = withAuth(req, env.admin, nil, ClientMeta{})
 		rec := httptest.NewRecorder()
-		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Primary", idx)
+		env.h.handleSetItemImageByIndex(rec, req, env.itemID, "Backdrop", idx)
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("upload %s: expected 204, got %d", idx, rec.Code)
 		}
@@ -715,7 +715,7 @@ func TestP15_HandleUpdateItemImageIndex_IndexZeroRejectedWithoutMutation(t *test
 	if err != nil {
 		t.Fatalf("get item: %v", err)
 	}
-	beforePath := env.fetcher.ImageFilePath(env.itemID, "Primary")
+	beforePath := env.fetcher.ImageFilePath(env.itemID, "Backdrop")
 	beforeBytes, err := os.ReadFile(beforePath)
 	if err != nil {
 		t.Fatalf("read legacy image: %v", err)
@@ -724,7 +724,7 @@ func TestP15_HandleUpdateItemImageIndex_IndexZeroRejectedWithoutMutation(t *test
 	req := httptest.NewRequest("POST", "/?newIndex=1", nil)
 	req = withAuth(req, env.admin, nil, ClientMeta{})
 	rec := httptest.NewRecorder()
-	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Primary", "0")
+	env.h.handleUpdateItemImageIndex(rec, req, env.itemID, "Backdrop", "0")
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("index-zero reorder: expected 400, got %d", rec.Code)
 	}
@@ -732,10 +732,10 @@ func TestP15_HandleUpdateItemImageIndex_IndexZeroRejectedWithoutMutation(t *test
 	if err != nil {
 		t.Fatalf("get item after reorder: %v", err)
 	}
-	if afterItem.PrimaryImageTag != beforeItem.PrimaryImageTag {
-		t.Fatalf("index-zero reorder changed legacy tag: before=%q after=%q", beforeItem.PrimaryImageTag, afterItem.PrimaryImageTag)
+	if afterItem.BackdropImageTag != beforeItem.BackdropImageTag {
+		t.Fatalf("index-zero reorder changed legacy tag: before=%q after=%q", beforeItem.BackdropImageTag, afterItem.BackdropImageTag)
 	}
-	afterBytes, err := os.ReadFile(env.fetcher.ImageFilePath(env.itemID, "Primary"))
+	afterBytes, err := os.ReadFile(env.fetcher.ImageFilePath(env.itemID, "Backdrop"))
 	if err != nil || !bytes.Equal(afterBytes, beforeBytes) {
 		t.Fatalf("index-zero reorder changed legacy bytes: err=%v", err)
 	}

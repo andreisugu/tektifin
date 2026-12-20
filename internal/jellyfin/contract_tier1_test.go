@@ -217,8 +217,8 @@ func TestTier1FixtureProvenanceAndBudget(t *testing.T) {
 		}
 	}
 	// Snapshot the fixture template count so accidental truncation is obvious.
-	if len(fixture.Scenarios) != 5 {
-		t.Fatalf("scenarios = %d, want 5", len(fixture.Scenarios))
+	if len(fixture.Scenarios) != 9 {
+		t.Fatalf("scenarios = %d, want 9", len(fixture.Scenarios))
 	}
 }
 
@@ -440,6 +440,21 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 	); err != nil {
 		t.Fatalf("create admin: %v", err)
 	}
+	libraryID := store.DeterministicID("library:Movies")
+	if err := st.SyncLibraries([]store.Library{{
+		ID: libraryID, Name: "Movies", CollectionType: "movies", Prefix: "Movies",
+	}}); err != nil {
+		t.Fatalf("seed library: %v", err)
+	}
+	if err := st.UpsertItem(&store.Item{
+		ID: store.DeterministicID("movie:Fixture"), LibraryID: libraryID, ParentID: libraryID,
+		Kind: "Movie", Name: "Fixture", RelPath: "Movies/Fixture (2024)/Fixture (2024).mp4",
+		Year: 2024, OfficialRating: "PG-13", Genres: []string{"Action", "Drama"},
+		Tags: []string{"fixture"}, Overview: "Synthetic parity fixture.",
+		RuntimeTicks: 10_000_000, Container: "mp4", SizeBytes: 1024,
+	}); err != nil {
+		t.Fatalf("seed movie: %v", err)
+	}
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
 	client := &http.Client{
@@ -460,12 +475,19 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 				if err != nil {
 					t.Fatalf("execute: %v", err)
 				}
-				// Value checks always apply to the actual Tektifin JSON response.
+				actualContentType := strings.ToLower(tier1MediaType(headers.Get("Content-Type")))
+				_, normalizedValue := tier1NormalizeBody(actualContentType, rawBody, parsed)
+				checkValue := parsed
+				if checkValue == nil {
+					checkValue = normalizedValue
+				}
+				// Value checks apply to the same normalized body captured offline,
+				// including binary hash/size objects for image responses.
 				for _, check := range step.ValueChecks {
-					if parsed == nil {
-						t.Fatalf("value check %q: response is not JSON (status %d body %q)", check.Path, status, string(rawBody))
+					if checkValue == nil {
+						t.Fatalf("value check %q: response has no normalized body (status %d body %q)", check.Path, status, string(rawBody))
 					}
-					actual, err := tier1JSONPath(parsed, check.Path)
+					actual, err := tier1JSONPath(checkValue, check.Path)
 					if err != nil {
 						t.Fatalf("value check %q failed to resolve: %v", check.Path, err)
 					}
@@ -481,7 +503,6 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 					}
 					diverged = true
 				}
-				actualContentType := strings.ToLower(tier1MediaType(headers.Get("Content-Type")))
 				wantContentType := ""
 				if step.Response.ContentType != nil {
 					wantContentType = strings.ToLower(*step.Response.ContentType)
@@ -522,6 +543,10 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 						if len(diff.missingKeys)+len(diff.extraKeys)+len(diff.kindMismatch)+len(diff.lengthDiff) > 0 {
 							diverged = true
 						}
+					case "binary":
+						if !reflect.DeepEqual(actualBody, step.Response.Body) {
+							diverged = true
+						}
 					}
 					if diverged {
 						usedDivergences[key] = true
@@ -536,6 +561,10 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 					got, _ := actualBody.(string)
 					if got != want {
 						t.Fatalf("text body = %q, official fixture = %q", got, want)
+					}
+				case "binary":
+					if !reflect.DeepEqual(actualBody, step.Response.Body) {
+						t.Fatalf("binary body = %#v, official fixture = %#v", actualBody, step.Response.Body)
 					}
 				case "json":
 					depth := step.ShapeDepth
@@ -704,6 +733,13 @@ func tier1NormalizeBody(contentType string, raw []byte, parsed any) (string, any
 	if parsed != nil {
 		return "json", parsed
 	}
+	if strings.HasPrefix(contentType, "image/") {
+		sum := sha256.Sum256(raw)
+		return "binary", map[string]any{
+			"sha256": fmt.Sprintf("%x", sum),
+			"size":   float64(len(raw)),
+		}
+	}
 	return "text", string(raw)
 }
 
@@ -713,7 +749,7 @@ func tier1BodyEqual(kind string, actual, expected any) bool {
 		return true
 	case "text":
 		return actual == expected
-	case "json":
+	case "json", "binary":
 		return reflect.DeepEqual(actual, expected)
 	default:
 		return true

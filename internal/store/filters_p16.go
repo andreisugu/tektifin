@@ -285,14 +285,11 @@ func (s *Store) CreateAPIKey(userID, app, label string) (*Session, error) {
 	return s.CreateSession(userID, app, "API Key", "", "", true, label)
 }
 
-// GetGroupingOptions returns the grouping options available to a user based on
-// the collection types of libraries they can access. Returns SpecialViewOptionDto
-// entries. A user with no accessible libraries gets an empty list.
-//
-// PROBE-NEEDED: The exact grouping options returned by official Jellyfin for
-// each collection type combination has not been verified against a live server.
-// The current mapping (Series/Season for tvshows, None fallback) is a
-// conservative static approximation.
+// GetGroupingOptions returns the accessible library root views exposed by
+// official Jellyfin 10.10.7 as SpecialViewOptionDto entries. Live 10.10.7
+// probes return entries such as {Name:"Movies", Id:"<library item id>"}, not
+// synthetic Series/Season/None values. A user with no accessible libraries
+// gets an empty list.
 func (s *Store) GetGroupingOptions(userID string) ([]GroupingOption, error) {
 	u, err := s.GetUserByID(userID)
 	if err != nil {
@@ -302,29 +299,12 @@ func (s *Store) GetGroupingOptions(userID string) ([]GroupingOption, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Determine which collection types the user can access.
-	seenTypes := map[string]bool{}
-	for _, l := range libs {
-		if u != nil && !u.CanAccessLibrary(l.ID) {
+	out := make([]GroupingOption, 0, len(libs))
+	for _, library := range libs {
+		if u != nil && !u.CanAccessLibrary(library.ID) {
 			continue
 		}
-		seenTypes[strings.ToLower(l.CollectionType)] = true
-	}
-	// Build grouping options from accessible collection types.
-	// Jellyfin groups TV shows by Series/Season; movies have no grouping.
-	// This is a conservative static mapping; live probe needed for exact parity.
-	out := []GroupingOption{}
-	if seenTypes["tvshows"] {
-		out = append(out,
-			GroupingOption{Id: "Series", Name: "Series"},
-			GroupingOption{Id: "Season", Name: "Season"},
-		)
-	}
-	if len(out) == 0 {
-		// Always include a "None" option when any library is accessible.
-		if len(libs) > 0 {
-			out = append(out, GroupingOption{Id: "None", Name: "None"})
-		}
+		out = append(out, GroupingOption{Id: library.ID, Name: library.Name})
 	}
 	return out, nil
 }

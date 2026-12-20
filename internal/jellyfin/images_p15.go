@@ -52,6 +52,17 @@ func validImageTypePath(raw string) bool {
 
 // --- Indexed item image handlers ---
 
+// writeIndexedImageNotFound matches the official item-image 404 JSON string
+// for an existing item, and ProblemDetails when the item itself is absent.
+func (h *Handler) writeIndexedImageNotFound(w http.ResponseWriter, itemID, kind string) {
+	it, err := h.store.GetItem(itemID, "", false)
+	if err != nil {
+		writeWireNotFoundProblem(w)
+		return
+	}
+	writeJSON(w, http.StatusNotFound, fmt.Sprintf("%s does not have an image of type %s", it.Name, kind))
+}
+
 // handleGetItemImageByIndex serves GET /Items/{itemId}/Images/{imageType}/{imageIndex}.
 // Public read (same auth model as the non-indexed handleItemImage): the route is
 // reachable without a session for GET/HEAD, but the item must exist and the
@@ -72,22 +83,28 @@ func (h *Handler) handleGetItemImageByIndex(w http.ResponseWriter, r *http.Reque
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
+	// Primary, Logo and Thumb are single-image slots in official 10.10.7;
+	// nonzero reads remain missing even when legacy rows exist.
+	if kind != "Backdrop" && idx != 0 {
+		h.writeIndexedImageNotFound(w, itemID, kind)
+		return
+	}
 
 	// Index zero can predate the indexed table (scanner and legacy uploads), so
-	// retain the legacy lazy-download/fallback path only when no record exists.
-	// When a record does exist, its extension is authoritative for every index.
+	// retain the legacy path when a file actually exists. When a record does
+	// exist, its extension is authoritative for every index.
 	rec, err := h.store.GetIndexedImage(itemID, kind, idx)
 	if err != nil {
-		if idx == 0 {
+		if idx == 0 && h.fetcher.ImageFilePath(itemID, kind) != "" {
 			h.handleItemImage(w, r, itemID, imgType)
 			return
 		}
-		writeWireException(w, wireExceptionResourceNotFound)
+		h.writeIndexedImageNotFound(w, itemID, kind)
 		return
 	}
 	filePath := h.fetcher.IndexedImageFilePathForRecord(itemID, kind, idx, rec.ImageTag, rec.FileExt)
 	if filePath == "" {
-		writeWireException(w, wireExceptionResourceNotFound)
+		h.writeIndexedImageNotFound(w, itemID, kind)
 		return
 	}
 	serveImageFile(w, r, filePath, kind)
@@ -121,6 +138,11 @@ func (h *Handler) handleSetItemImageByIndex(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
+	}
+	// Official 10.10.7 maps Primary/Logo/Thumb uploads to their single
+	// index-0 slot even when the request path carries a nonzero index.
+	if kind != "Backdrop" {
+		idx = 0
 	}
 
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxImageUploadBytes+1))
@@ -202,6 +224,11 @@ func (h *Handler) handleDeleteItemImageByIndex(w http.ResponseWriter, r *http.Re
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
+	// Nonzero deletes on official single-image slots are idempotent no-ops.
+	if kind != "Backdrop" && idx != 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 
 	rec, lookupErr := h.store.GetIndexedImage(it.ID, kind, idx)
 	if lookupErr != nil && !errors.Is(lookupErr, sql.ErrNoRows) {
@@ -209,10 +236,10 @@ func (h *Handler) handleDeleteItemImageByIndex(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if idx > 0 {
-		// Commit the row removal first. Content-addressed bytes are cleaned up
-		// only after their last reference disappears; a cleanup failure can leave
-		// an unreferenced file, but can never make a deleted image visible again.
-		if err := h.store.DeleteIndexedImage(it.ID, kind, idx); err != nil {
+		// Official Backdrop deletion compacts later indexes in the same store
+		// transaction. Content-addressed bytes need no rename; cleanup happens
+		// only after the removed row's last reference disappears.
+		if err := h.store.DeleteIndexedImageAndShift(it.ID, kind, idx); err != nil {
 			writeWireException(w, wireExceptionInternal)
 			return
 		}
@@ -279,6 +306,12 @@ func (h *Handler) handleUpdateItemImageIndex(w http.ResponseWriter, r *http.Requ
 	itemID = store.NormalizeID(itemID)
 	kind := store.CanonicalImageType(imgType)
 	if kind == "" {
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	// Official 10.10.7 permits index changes only for Backdrop (and
+	// Screenshot, which is outside this slice's supported image slots).
+	if kind != "Backdrop" {
 		writeWireException(w, wireExceptionArgument)
 		return
 	}
@@ -391,7 +424,7 @@ func (h *Handler) handleGetUserImageOfficial(w http.ResponseWriter, r *http.Requ
 	}
 	p := h.fetcher.ImageFilePath("user_"+store.NormalizeID(target.ID), "Primary")
 	if p == "" {
-		writeWireException(w, wireExceptionResourceNotFound)
+		writeWireNotFoundProblem(w)
 		return
 	}
 	serveImageFile(w, r, p, "Primary")

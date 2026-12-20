@@ -82,7 +82,7 @@ func TestP14bPasswordResetProviders(t *testing.T) {
 	if len(pairs) != 1 {
 		t.Fatalf("expected 1 provider, got %d", len(pairs))
 	}
-	if pairs[0].Name != "Default" || pairs[0].Id == nil || *pairs[0].Id != defaultResetProviderID {
+	if pairs[0].Name != "Default Password Reset Provider" || pairs[0].Id == nil || *pairs[0].Id != defaultResetProviderID {
 		t.Fatalf("unexpected provider: %+v", pairs[0])
 	}
 }
@@ -111,6 +111,9 @@ func TestP14bScheduledTasksList(t *testing.T) {
 	}
 	if task.Key != "RefreshLibrary" {
 		t.Fatalf("unexpected key: %s", task.Key)
+	}
+	if task.Id != "7738148ffcd07979c7ceb148e06b3aed" {
+		t.Fatalf("task ID = %q, want official RefreshLibrary ID", task.Id)
 	}
 	if task.IsHidden {
 		t.Fatalf("task should not be hidden")

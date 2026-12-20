@@ -70,12 +70,13 @@ const (
 	defaultAuthProviderID    = "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider"
 	defaultAuthProviderName  = "Default"
 	defaultResetProviderID   = "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
-	defaultResetProviderName = "Default"
+	defaultResetProviderName = "Default Password Reset Provider"
 )
 
-// libraryScanTaskID is the deterministic ID for the single virtual library-scan task.
+// libraryScanTaskID is the stable official 10.10.7 RefreshLibrary task ID,
+// confirmed across independent live captures.
 func libraryScanTaskID() string {
-	return store.DeterministicID("task:library-scan")
+	return "7738148ffcd07979c7ceb148e06b3aed"
 }
 
 // --- Auth provider handlers ---

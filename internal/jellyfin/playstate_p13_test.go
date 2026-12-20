@@ -337,3 +337,61 @@ func TestP13IntrosEmpty(t *testing.T) {
 		t.Fatalf("expected empty items, got %d", len(result.Items))
 	}
 }
+
+func TestP13RatingOfficialLikesSemantics(t *testing.T) {
+	e := newP13Env(t)
+	rate := func(target string) *httptest.ResponseRecorder {
+		return e.p13Request(t, http.MethodPost, "/UserItems/"+e.movieID+"/Rating"+target, e.viewerSess.Token, "",
+			func(w http.ResponseWriter, r *http.Request) {
+				e.h.handleUpdateRating(w, r, e.movieID)
+			})
+	}
+	decode := func(rec *httptest.ResponseRecorder) UserItemDataDto {
+		t.Helper()
+		var dto UserItemDataDto
+		if err := json.Unmarshal(rec.Body.Bytes(), &dto); err != nil {
+			t.Fatalf("decode rating response: %v", err)
+		}
+		return dto
+	}
+
+	rec := rate("?likes=true")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("likes=true status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	dto := decode(rec)
+	if dto.Likes == nil || !*dto.Likes || dto.Rating == nil || *dto.Rating != 10 {
+		t.Fatalf("likes=true response = %+v, want Likes=true Rating=10", dto)
+	}
+
+	rec = rate("?likes=false")
+	dto = decode(rec)
+	if dto.Likes == nil || *dto.Likes || dto.Rating == nil || *dto.Rating != 1 {
+		t.Fatalf("likes=false response = %+v, want Likes=false Rating=1", dto)
+	}
+
+	rec = rate("?likes=notabool")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid likes status = %d, want 400", rec.Code)
+	}
+	likes, rating, err := e.st.GetPlaystateRating(e.viewer.ID, e.movieID)
+	if err != nil {
+		t.Fatalf("get rating after invalid request: %v", err)
+	}
+	if likes == nil || *likes || rating == nil || *rating != 1 {
+		t.Fatalf("invalid likes changed stored rating: likes=%v rating=%v", likes, rating)
+	}
+
+	rec = rate("")
+	dto = decode(rec)
+	if dto.Likes != nil || dto.Rating != nil {
+		t.Fatalf("missing likes response = %+v, want both cleared", dto)
+	}
+	likes, rating, err = e.st.GetPlaystateRating(e.viewer.ID, e.movieID)
+	if err != nil {
+		t.Fatalf("get cleared rating: %v", err)
+	}
+	if likes != nil || rating != nil {
+		t.Fatalf("missing likes stored likes=%v rating=%v, want both nil", likes, rating)
+	}
+}

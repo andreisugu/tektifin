@@ -108,11 +108,8 @@ func (h *Handler) handleFilters2(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleGroupingOptions serves GET /UserViews/GroupingOptions and the legacy
-// alias GET /Users/{userId}/GroupingOptions. Returns real grouping options
-// derived from the user's accessible library collection types.
-//
-// PROBE-NEEDED: The exact set of grouping options returned by official Jellyfin
-// for each collection type has not been verified against a live server.
+// alias GET /Users/{userId}/GroupingOptions. Official 10.10.7 returns the
+// target user's accessible library root views as SpecialViewOptionDto entries.
 func (h *Handler) handleGroupingOptions(w http.ResponseWriter, r *http.Request, userID string) {
 	u := currentUser(r)
 

@@ -8,8 +8,8 @@
   "pinnedImageRef": "docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123",
   "engine": "podman-rootful",
   "harness": "scripts/jellyfin-harness.py",
-  "scenarioVersion": "tier1-scenarios-v3",
-  "capturedAt": "2026-12-19T21:56:24Z",
+  "scenarioVersion": "tier1-scenarios-v4",
+  "capturedAt": "2026-12-20T00:16:48Z",
   "redaction": {
    "rulesVersion": "tier1-redaction-v1",
    "rules": [
@@ -222,7 +222,7 @@
          "The secret field is required."
         ]
        },
-       "traceId": "00-f2790a264d9a824a16ed4206a7a8bb0f-ca70628b11cf5870-00"
+       "traceId": "00-4c9e8916706be9cf10bf8387913374bf-04ff7e3e38560a5c-00"
       }
      }
     }
@@ -1156,7 +1156,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Username | LineNumber: 0 | BytePositionInLine: 12."
         ]
        },
-       "traceId": "00-33992a3ffe2321d0b2204a595f17982b-26ed191c001fc35d-00"
+       "traceId": "00-0d8bbfb257217a1d7dc77cc610705905-d698da57e124735b-00"
       }
      }
     },
@@ -3441,7 +3441,7 @@
       "bodyKind": "json",
       "body": {
        "Action": "PinCode",
-       "PinFile": "/config/passwordreset04e9e013-c03a-40ab-81a5-f0721a3741ba.json",
+       "PinFile": "/config/passwordresetab37be93-316d-4855-a070-7d6ae14632a0.json",
        "PinExpirationDate": "2000-01-01T00:00:00.0000000Z"
       }
      }
@@ -3500,7 +3500,7 @@
          "The forgotPasswordRequest field is required."
         ]
        },
-       "traceId": "00-d55c1694b5a6c4ea6f747003202f2ca9-1fcc8c9366ac69ef-00"
+       "traceId": "00-a42b7bfeac1bd4055b1e0f7df6229530-fce49a033d2cb603-00"
       }
      }
     },
@@ -3549,7 +3549,7 @@
          "The forgotPasswordPinRequest field is required."
         ]
        },
-       "traceId": "00-a3dfce5fdf71c6a44606363adfe1e83a-302b949a2b810530-00"
+       "traceId": "00-e4e4dacbf38d9504856d314e2e67a71d-9330d6f14ee6a64a-00"
       }
      }
     }
@@ -4672,7 +4672,7 @@
          "The value 'not-a-guid' is not valid."
         ]
        },
-       "traceId": "00-f788662a5b22da1ebea0471b0cf4bf79-18a67dbdd9fde036-00"
+       "traceId": "00-8f0df5b460bb7da0c853da696c172248-e29d8a975783ef4c-00"
       }
      }
     },
@@ -4808,7 +4808,7 @@
          "The value 'not-a-guid' is not valid."
         ]
        },
-       "traceId": "00-75cab51ebc8379874fd24145597c5bcf-92e13f70e6abf0a8-00"
+       "traceId": "00-d690a5a2b59db4444ad5ff8e74d97140-7a781e547a5ad82d-00"
       }
      }
     },
@@ -5113,7 +5113,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Name | LineNumber: 0 | BytePositionInLine: 8."
         ]
        },
-       "traceId": "00-57c960c07e975942b18c4d785103573f-64b777a7d20d269d-00"
+       "traceId": "00-a17089a973cb9fa3f26fdcfd38822a6c-5f3cea29512f23cc-00"
       }
      }
     },
@@ -5697,7 +5697,7 @@
          "The value 'yes' is not valid."
         ]
        },
-       "traceId": "00-9e74dccd8f13014a7aea8a3cdb714a8e-d0be88b5fa0c3ba7-00"
+       "traceId": "00-4b50251d33e2c4c3a1f07ea37662265c-0859be3e6443dd5e-00"
       }
      }
     },
@@ -5729,7 +5729,7 @@
          "The value 'not-a-guid' is not valid."
         ]
        },
-       "traceId": "00-12bf0bfa5af9f94af7df6ce5fbf3bbce-75ddd998a067c690-00"
+       "traceId": "00-529e09d8fefc80ae27f81f7e0058e2ac-cc2aacfb043508d5-00"
       }
      }
     },
@@ -6000,6 +6000,3423 @@
       "contentType": null,
       "bodyKind": "empty",
       "body": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "p15_indexed_images",
+   "description": "P1-5 official single-slot Primary, indexed Backdrop reorder/delete and UserImage wire behavior.",
+   "steps": [
+    {
+     "id": "auth-admin",
+     "description": "Authenticate the admin for the P1 media workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id",
+      "session_id": "SessionInfo.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "movie-list",
+     "description": "Capture the deterministic one-movie library fixture",
+     "method": "GET",
+     "path": "/Items?Recursive=true&IncludeItemTypes=Movie",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "TotalRecordCount",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "fe2764ffd22df8e03819f3451e041f40"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "fe2764ffd22df8e03819f3451e041f40": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p15-primary-clear-initial",
+     "description": "DELETE Primary index zero establishes a deterministic empty slot",
+     "method": "DELETE",
+     "path": "/Items/{{movie_id}}/Images/Primary/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-primary-initial-missing",
+     "description": "Primary index zero starts absent",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Primary/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Fixture does not have an image of type Primary"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Fixture does not have an image of type Primary"
+     }
+    },
+    {
+     "id": "p15-primary-upload-zero",
+     "description": "POST base64 Primary index zero",
+     "method": "POST",
+     "path": "/Items/{{movie_id}}/Images/Primary/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "raw",
+      "value": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+      "contentType": "image/png"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-primary-get-zero",
+     "description": "GET Primary returns the exact uploaded bytes",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Primary/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-primary-upload-nonzero",
+     "description": "POST Primary nonzero replaces the single index-zero slot",
+     "method": "POST",
+     "path": "/Items/{{movie_id}}/Images/Primary/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "raw",
+      "value": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC",
+      "contentType": "image/png"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-primary-get-replaced",
+     "description": "GET Primary index zero returns the replacement bytes",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Primary/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "fce481932ea5d07a91c7991c09fdadb4bf78f9b4cc8f927188384231f9d12679",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-primary-get-nonzero-missing",
+     "description": "GET Primary nonzero remains absent",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Primary/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Fixture does not have an image of type Primary"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Fixture does not have an image of type Primary"
+     }
+    },
+    {
+     "id": "p15-primary-delete-nonzero",
+     "description": "DELETE Primary nonzero is a no-op",
+     "method": "DELETE",
+     "path": "/Items/{{movie_id}}/Images/Primary/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-primary-get-after-noop",
+     "description": "Primary index zero survives nonzero delete",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Primary/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "fce481932ea5d07a91c7991c09fdadb4bf78f9b4cc8f927188384231f9d12679",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-backdrop-upload-zero",
+     "description": "POST Backdrop index zero",
+     "method": "POST",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "raw",
+      "value": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+      "contentType": "image/png"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-backdrop-upload-one",
+     "description": "POST Backdrop index one",
+     "method": "POST",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "raw",
+      "value": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC",
+      "contentType": "image/png"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-backdrop-upload-two",
+     "description": "POST Backdrop index two",
+     "method": "POST",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/2",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "raw",
+      "value": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNg+M8AAAICAQB7CYF4AAAAAElFTkSuQmCC",
+      "contentType": "image/png"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-backdrop-get-zero",
+     "description": "GET Backdrop index zero bytes",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-backdrop-get-one",
+     "description": "GET Backdrop index one bytes",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "fce481932ea5d07a91c7991c09fdadb4bf78f9b4cc8f927188384231f9d12679",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-backdrop-get-two",
+     "description": "GET Backdrop index two bytes",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/2",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "64abf93fb4c16b4258aa6eff5660a6b97b013a1b9c0cc877fcceb14c6764680f",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-backdrop-reorder",
+     "description": "POST Backdrop reorder one to two",
+     "method": "POST",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/1/Index?newIndex=2",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-backdrop-get-one-reordered",
+     "description": "GET reordered Backdrop index one",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "64abf93fb4c16b4258aa6eff5660a6b97b013a1b9c0cc877fcceb14c6764680f",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-backdrop-get-two-reordered",
+     "description": "GET reordered Backdrop index two",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/2",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "fce481932ea5d07a91c7991c09fdadb4bf78f9b4cc8f927188384231f9d12679",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-backdrop-delete-one",
+     "description": "DELETE Backdrop index one compacts later indexes",
+     "method": "DELETE",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-backdrop-get-one-deleted",
+     "description": "GET compacted Backdrop index one",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/1",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "fce481932ea5d07a91c7991c09fdadb4bf78f9b4cc8f927188384231f9d12679",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-backdrop-get-two-deleted",
+     "description": "GET removed Backdrop index two is absent",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Images/Backdrop/2",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "$",
+       "equals": "Fixture does not have an image of type Backdrop"
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "Fixture does not have an image of type Backdrop"
+     }
+    },
+    {
+     "id": "p15-primary-reorder-rejected",
+     "description": "POST Primary reorder returns the official 400 text error",
+     "method": "POST",
+     "path": "/Items/{{movie_id}}/Images/Primary/1/Index?newIndex=2",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 400,
+      "contentType": "text/plain",
+      "bodyKind": "text",
+      "body": "Error processing request."
+     }
+    },
+    {
+     "id": "p15-user-image-post",
+     "description": "POST /UserImage with base64 PNG",
+     "method": "POST",
+     "path": "/UserImage?userId={{admin_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "raw",
+      "value": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+      "contentType": "image/png"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-user-image-get",
+     "description": "GET /UserImage returns exact avatar bytes",
+     "method": "GET",
+     "path": "/UserImage?userId={{admin_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "image/png",
+      "bodyKind": "binary",
+      "body": {
+       "sha256": "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640",
+       "size": 69
+      }
+     }
+    },
+    {
+     "id": "p15-user-image-delete",
+     "description": "DELETE /UserImage",
+     "method": "DELETE",
+     "path": "/UserImage?userId={{admin_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p15-user-image-deleted",
+     "description": "GET deleted /UserImage returns ProblemDetails",
+     "method": "GET",
+     "path": "/UserImage?userId={{admin_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 404
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+       "title": "Not Found",
+       "status": 404,
+       "traceId": "00-137b7348db8fbf0a0442ca55b3316cb1-8c90ab9202a9f1c4-00"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "p13_playstate_rating_intros",
+   "description": "P1-3 official playstate, likes/rating, repeated-stop and empty-intros behavior.",
+   "steps": [
+    {
+     "id": "auth-admin",
+     "description": "Authenticate the admin for the P1 media workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id",
+      "session_id": "SessionInfo.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "movie-list",
+     "description": "Capture the deterministic one-movie library fixture",
+     "method": "GET",
+     "path": "/Items?Recursive=true&IncludeItemTypes=Movie",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "TotalRecordCount",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "cdf6bf9606fc32c7216c50bbdc865161"
+         },
+         "BackdropImageTags": [
+          "3af033767841ef789fc8e6dcf473ce3e",
+          "fe1f8d2ef58b3b647904b719b4e6bbf9"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "3af033767841ef789fc8e6dcf473ce3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "fe1f8d2ef58b3b647904b719b4e6bbf9": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "cdf6bf9606fc32c7216c50bbdc865161": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p13-intros-empty",
+     "description": "GET /Items/{itemId}/Intros without intro media",
+     "method": "GET",
+     "path": "/Items/{{movie_id}}/Intros",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Items",
+       "equals": []
+      },
+      {
+       "path": "TotalRecordCount",
+       "equals": 0
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [],
+       "TotalRecordCount": 0,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p13-rating-true",
+     "description": "POST Rating with likes=true maps to Rating 10",
+     "method": "POST",
+     "path": "/UserItems/{{movie_id}}/Rating?likes=true",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Likes",
+       "equals": true
+      },
+      {
+       "path": "Rating",
+       "equals": 10
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Rating": 10,
+       "PlaybackPositionTicks": 0,
+       "PlayCount": 0,
+       "IsFavorite": false,
+       "Likes": true,
+       "Played": false,
+       "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+       "ItemId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p13-rating-false",
+     "description": "POST Rating with likes=false maps to Rating 1",
+     "method": "POST",
+     "path": "/UserItems/{{movie_id}}/Rating?likes=false",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Likes",
+       "equals": false
+      },
+      {
+       "path": "Rating",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Rating": 1,
+       "PlaybackPositionTicks": 0,
+       "PlayCount": 0,
+       "IsFavorite": false,
+       "Likes": false,
+       "Played": false,
+       "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+       "ItemId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p13-rating-invalid",
+     "description": "Invalid likes returns the official validation ProblemDetails",
+     "method": "POST",
+     "path": "/UserItems/{{movie_id}}/Rating?likes=notabool",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 400
+      }
+     ],
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "likes": [
+         "The value 'notabool' is not valid."
+        ]
+       },
+       "traceId": "00-3b2c2de5efac7bf31aa0c9f77fb92e97-f5f61929a7fe4990-00"
+      }
+     }
+    },
+    {
+     "id": "p13-rating-missing-clears",
+     "description": "Omitted likes clears Likes and Rating",
+     "method": "POST",
+     "path": "/UserItems/{{movie_id}}/Rating",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "PlayCount",
+       "equals": 0
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "PlaybackPositionTicks": 0,
+       "PlayCount": 0,
+       "IsFavorite": false,
+       "Played": false,
+       "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+       "ItemId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p13-rating-delete",
+     "description": "DELETE Rating returns cleared UserItemDataDto",
+     "method": "DELETE",
+     "path": "/UserItems/{{movie_id}}/Rating",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "PlayCount",
+       "equals": 0
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "PlaybackPositionTicks": 0,
+       "PlayCount": 0,
+       "IsFavorite": false,
+       "Played": false,
+       "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+       "ItemId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p13-playing-start",
+     "description": "POST /PlayingItems/{itemId} starts direct play",
+     "method": "POST",
+     "path": "/PlayingItems/{{movie_id}}?playSessionId=tier1-play&positionTicks=0&playMethod=DirectPlay&canSeek=true&mediaSourceId={{movie_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p13-playing-progress",
+     "description": "POST PlayingItems Progress updates playstate",
+     "method": "POST",
+     "path": "/PlayingItems/{{movie_id}}/Progress?playSessionId=tier1-play&positionTicks=1000000&isPaused=false&isMuted=true&canSeek=false&playMethod=DirectPlay",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p13-playing-stop",
+     "description": "DELETE PlayingItems stops at 90 percent",
+     "method": "DELETE",
+     "path": "/PlayingItems/{{movie_id}}?playSessionId=tier1-play&positionTicks=9000000&playMethod=DirectPlay",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p13-userdata-stopped",
+     "description": "GET UserData verifies played state and one play",
+     "method": "GET",
+     "path": "/UserItems/{{movie_id}}/UserData",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "PlayCount",
+       "equals": 1
+      },
+      {
+       "path": "Played",
+       "equals": true
+      },
+      {
+       "path": "PlaybackPositionTicks",
+       "equals": 0
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "PlaybackPositionTicks": 0,
+       "PlayCount": 1,
+       "IsFavorite": false,
+       "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+       "Played": true,
+       "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+       "ItemId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p13-playing-repeated-stop",
+     "description": "Repeated identical stop remains a 204",
+     "method": "DELETE",
+     "path": "/PlayingItems/{{movie_id}}?playSessionId=tier1-play&positionTicks=9000000&playMethod=DirectPlay",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p13-userdata-repeated-stop",
+     "description": "Repeated stop does not increment play count",
+     "method": "GET",
+     "path": "/UserItems/{{movie_id}}/UserData",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "PlayCount",
+       "equals": 1
+      },
+      {
+       "path": "Played",
+       "equals": true
+      },
+      {
+       "path": "PlaybackPositionTicks",
+       "equals": 0
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "PlaybackPositionTicks": 0,
+       "PlayCount": 1,
+       "IsFavorite": false,
+       "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+       "Played": true,
+       "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+       "ItemId": "<redacted-id>"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "p14_sessions_devices_tasks",
+   "description": "P1-4 official providers, capabilities, viewing, devices, scan tasks and system telemetry.",
+   "steps": [
+    {
+     "id": "auth-admin",
+     "description": "Authenticate the admin for the P1 media workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id",
+      "session_id": "SessionInfo.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "movie-list",
+     "description": "Capture the deterministic one-movie library fixture",
+     "method": "GET",
+     "path": "/Items?Recursive=true&IncludeItemTypes=Movie",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "TotalRecordCount",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 1,
+          "IsFavorite": false,
+          "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+          "Played": true,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "cdf6bf9606fc32c7216c50bbdc865161"
+         },
+         "BackdropImageTags": [
+          "3af033767841ef789fc8e6dcf473ce3e",
+          "fe1f8d2ef58b3b647904b719b4e6bbf9"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "3af033767841ef789fc8e6dcf473ce3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "fe1f8d2ef58b3b647904b719b4e6bbf9": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "cdf6bf9606fc32c7216c50bbdc865161": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p14-auth-providers",
+     "description": "GET /Auth/Providers",
+     "method": "GET",
+     "path": "/Auth/Providers",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "0.Name",
+       "equals": "Default"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "Name": "Default",
+        "Id": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider"
+       }
+      ]
+     }
+    },
+    {
+     "id": "p14-reset-providers",
+     "description": "GET /Auth/PasswordResetProviders",
+     "method": "GET",
+     "path": "/Auth/PasswordResetProviders",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "0.Name",
+       "equals": "Default Password Reset Provider"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "Name": "Default Password Reset Provider",
+        "Id": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+       }
+      ]
+     }
+    },
+    {
+     "id": "p14-system-endpoint",
+     "description": "GET /System/Endpoint",
+     "method": "GET",
+     "path": "/System/Endpoint",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "IsLocal": false,
+       "IsInNetwork": true
+      }
+     }
+    },
+    {
+     "id": "p14-utc-time",
+     "description": "GET /GetUtcTime",
+     "method": "GET",
+     "path": "/GetUtcTime",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "RequestReceptionTime": "2000-01-01T00:00:00.0000000Z",
+       "ResponseTransmissionTime": "2000-01-01T00:00:00.0000000Z"
+      }
+     }
+    },
+    {
+     "id": "p14-create-device-user",
+     "description": "Create an isolated user for session and device checks",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "p14device",
+       "Password": "tier1-p14-password"
+      }
+     },
+     "capture": {
+      "p14_user_id": "Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Name",
+       "equals": "p14device"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "p14device",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p14-device-auth",
+     "description": "Authenticate the isolated device session",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"P14Device\", DeviceId=\"p14-device\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "p14device",
+       "Pw": "tier1-p14-password"
+      }
+     },
+     "capture": {
+      "p14_token": "AccessToken",
+      "p14_session_id": "SessionInfo.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "p14device"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "p14device",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p14device",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "P14Device",
+        "DeviceId": "p14-device",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p14-sessions-initial",
+     "description": "GET Sessions filtered to the isolated device",
+     "method": "GET",
+     "path": "/Sessions?deviceId=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "0.DeviceId",
+       "equals": "p14-device"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p14device",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "P14Device",
+        "DeviceId": "p14-device",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       }
+      ]
+     }
+    },
+    {
+     "id": "p14-capabilities-full",
+     "description": "POST full capabilities with official GeneralCommandType values",
+     "method": "POST",
+     "path": "/Sessions/Capabilities/Full?id={{p14_session_id}}",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "PlayableMediaTypes": [
+        "Video"
+       ],
+       "SupportedCommands": [
+        "PlayState",
+        "Play"
+       ],
+       "SupportsMediaControl": true,
+       "SupportsPersistentIdentifier": true
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p14-sessions-full-result",
+     "description": "Sessions reflects full capabilities",
+     "method": "GET",
+     "path": "/Sessions?deviceId=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "0.Capabilities.SupportedCommands",
+       "equals": [
+        "PlayState",
+        "Play"
+       ]
+      },
+      {
+       "path": "0.Capabilities.PlayableMediaTypes",
+       "equals": [
+        "Video"
+       ]
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [
+          "Video"
+         ],
+         "SupportedCommands": [
+          "PlayState",
+          "Play"
+         ],
+         "SupportsMediaControl": true,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [
+         "Video"
+        ],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p14device",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "P14Device",
+        "DeviceId": "p14-device",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": [
+         "PlayState",
+         "Play"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "p14-capabilities-repeated",
+     "description": "POST capabilities with repeated command query keys",
+     "method": "POST",
+     "path": "/Sessions/Capabilities?id={{p14_session_id}}&playableMediaTypes=Video&supportedCommands=PlayState&supportedCommands=DisplayMessage&supportsMediaControl=true&supportsPersistentIdentifier=true",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p14-sessions-repeated-result",
+     "description": "Sessions preserves repeated query commands",
+     "method": "GET",
+     "path": "/Sessions?deviceId=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "0.Capabilities.SupportedCommands",
+       "equals": [
+        "PlayState",
+        "DisplayMessage"
+       ]
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [
+          "Video"
+         ],
+         "SupportedCommands": [
+          "PlayState",
+          "DisplayMessage"
+         ],
+         "SupportsMediaControl": true,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [
+         "Video"
+        ],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p14device",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "P14Device",
+        "DeviceId": "p14-device",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": [
+         "PlayState",
+         "DisplayMessage"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "p14-capabilities-invalid",
+     "description": "Full capabilities rejects a non-enum command",
+     "method": "POST",
+     "path": "/Sessions/Capabilities/Full?id={{p14_session_id}}",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "PlayableMediaTypes": [
+        "Video"
+       ],
+       "SupportedCommands": [
+        "PlayPause"
+       ],
+       "SupportsMediaControl": true,
+       "SupportsPersistentIdentifier": true
+      }
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 400
+      }
+     ],
+     "response": {
+      "status": 400,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+       "title": "One or more validation errors occurred.",
+       "status": 400,
+       "errors": {
+        "capabilities": [
+         "The capabilities field is required."
+        ],
+        "$[0]": [
+         "The JSON value could not be converted to MediaBrowser.Model.Session.GeneralCommandType. Path: $[0] | LineNumber: 0 | BytePositionInLine: 12."
+        ]
+       },
+       "traceId": "00-a6dc04ca1cac95afb4aa1011f51027f6-f7180bca86b12f74-00"
+      }
+     }
+    },
+    {
+     "id": "p14-viewing",
+     "description": "POST Sessions Viewing for the current session and movie",
+     "method": "POST",
+     "path": "/Sessions/Viewing?sessionId={{p14_session_id}}&itemId={{movie_id}}",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p14-sessions-viewing-result",
+     "description": "Sessions reflects NowViewingItem",
+     "method": "GET",
+     "path": "/Sessions?deviceId=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "0.NowViewingItem.Type",
+       "equals": "Movie"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [
+          "Video"
+         ],
+         "SupportedCommands": [
+          "PlayState",
+          "DisplayMessage"
+         ],
+         "SupportsMediaControl": true,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [
+         "Video"
+        ],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p14device",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "P14Device",
+        "NowViewingItem": {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "DateCreated": "2000-01-01T00:00:00.0000000Z",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "ExternalUrls": [],
+         "Path": "/media/Movies/Fixture (2024)/Fixture (2024).mp4",
+         "EnableMediaSourceDisplay": true,
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "Overview": "Synthetic parity fixture.",
+         "Taglines": [],
+         "Genres": [
+          "Action",
+          "Drama"
+         ],
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "ProviderIds": {},
+         "IsFolder": false,
+         "ParentId": "e675012a1892a87530d2c0b0d14a9026",
+         "Type": "Movie",
+         "Studios": [],
+         "GenreItems": [
+          {
+           "Name": "Action",
+           "Id": "<redacted-id>"
+          },
+          {
+           "Name": "Drama",
+           "Id": "<redacted-id>"
+          }
+         ],
+         "LocalTrailerCount": 0,
+         "SpecialFeatureCount": 0,
+         "PrimaryImageAspectRatio": 1,
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "cdf6bf9606fc32c7216c50bbdc865161"
+         },
+         "BackdropImageTags": [
+          "3af033767841ef789fc8e6dcf473ce3e",
+          "fe1f8d2ef58b3b647904b719b4e6bbf9"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "3af033767841ef789fc8e6dcf473ce3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "fe1f8d2ef58b3b647904b719b4e6bbf9": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "cdf6bf9606fc32c7216c50bbdc865161": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "Chapters": [],
+         "Trickplay": {},
+         "LocationType": "FileSystem",
+         "MediaType": "Video",
+         "Width": 64,
+         "Height": 64
+        },
+        "DeviceId": "p14-device",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": [
+         "PlayState",
+         "DisplayMessage"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "p14-devices-nonadmin-denied",
+     "description": "Non-admin Devices access returns an empty 403",
+     "method": "GET",
+     "path": "/Devices",
+     "headers": {
+      "X-Emby-Token": "{{p14_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 403,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p14-devices-list",
+     "description": "Admin GET Devices ignores userId and returns all devices",
+     "method": "GET",
+     "path": "/Devices?userId={{p14_user_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "P14Device",
+         "Id": "p14-device",
+         "LastUserName": "p14device",
+         "AppName": "Tier1Capture",
+         "AppVersion": "1.0",
+         "LastUserId": "362d4d8bdc264bf1969e2cc1c029ee7c",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+         "Capabilities": {
+          "PlayableMediaTypes": [],
+          "SupportedCommands": [],
+          "SupportsMediaControl": false,
+          "SupportsPersistentIdentifier": true
+         }
+        },
+        {
+         "Name": "Capture",
+         "Id": "tier1-capture",
+         "LastUserName": "admin",
+         "AppName": "Tier1Capture",
+         "AppVersion": "1.0",
+         "LastUserId": "8ddf66a76727439eb9fa1bffac61775e",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+         "Capabilities": {
+          "PlayableMediaTypes": [],
+          "SupportedCommands": [],
+          "SupportsMediaControl": false,
+          "SupportsPersistentIdentifier": true
+         }
+        },
+        {
+         "Name": "Capture",
+         "Id": "tier1-capture",
+         "LastUserName": "ploutsider",
+         "AppName": "Tier1Capture",
+         "AppVersion": "1.0",
+         "LastUserId": "25b83376ce854463a40e35c749659db3",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+         "Capabilities": {
+          "PlayableMediaTypes": [],
+          "SupportedCommands": [],
+          "SupportsMediaControl": false,
+          "SupportsPersistentIdentifier": true
+         }
+        },
+        {
+         "Name": "Capture",
+         "Id": "tier1-capture",
+         "LastUserName": "plviewer",
+         "AppName": "Tier1Capture",
+         "AppVersion": "1.0",
+         "LastUserId": "a17b96f0e2b7469cacd2893b2d09acbf",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+         "Capabilities": {
+          "PlayableMediaTypes": [],
+          "SupportedCommands": [],
+          "SupportsMediaControl": false,
+          "SupportsPersistentIdentifier": true
+         }
+        },
+        {
+         "Name": "Capture",
+         "Id": "tier1-capture",
+         "LastUserName": "pleditor",
+         "AppName": "Tier1Capture",
+         "AppVersion": "1.0",
+         "LastUserId": "3c1c192fbb5942a79f4eba89986ed91f",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+         "Capabilities": {
+          "PlayableMediaTypes": [],
+          "SupportedCommands": [],
+          "SupportsMediaControl": false,
+          "SupportsPersistentIdentifier": true
+         }
+        },
+        {
+         "Name": "Capture",
+         "Id": "tier1-capture",
+         "LastUserName": "shortuser",
+         "AppName": "Tier1Capture",
+         "AppVersion": "1.0",
+         "LastUserId": "e77e28c97b8f4ed18370bcdd34144af5",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+         "Capabilities": {
+          "PlayableMediaTypes": [],
+          "SupportedCommands": [],
+          "SupportsMediaControl": false,
+          "SupportsPersistentIdentifier": true
+         }
+        },
+        {
+         "Name": "Capture",
+         "Id": "tier1-capture",
+         "LastUserName": "viewer",
+         "AppName": "Tier1Capture",
+         "AppVersion": "1.0",
+         "LastUserId": "393555c0c71149fb9cb823027436b0e0",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+         "Capabilities": {
+          "PlayableMediaTypes": [],
+          "SupportedCommands": [],
+          "SupportsMediaControl": false,
+          "SupportsPersistentIdentifier": true
+         }
+        }
+       ],
+       "TotalRecordCount": 7,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p14-device-info",
+     "description": "Admin GET Devices Info by device ID",
+     "method": "GET",
+     "path": "/Devices/Info?id=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Id",
+       "equals": "p14-device"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "P14Device",
+       "Id": "p14-device",
+       "LastUserName": "p14device",
+       "AppName": "Tier1Capture",
+       "AppVersion": "1.0",
+       "LastUserId": "362d4d8bdc264bf1969e2cc1c029ee7c",
+       "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
+       "Capabilities": {
+        "PlayableMediaTypes": [],
+        "SupportedCommands": [],
+        "SupportsMediaControl": false,
+        "SupportsPersistentIdentifier": true
+       }
+      }
+     }
+    },
+    {
+     "id": "p14-device-options-missing",
+     "description": "Admin GET Devices Options before a row exists returns ProblemDetails",
+     "method": "GET",
+     "path": "/Devices/Options?id=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "status",
+       "equals": 404
+      }
+     ],
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+       "title": "Not Found",
+       "status": 404,
+       "traceId": "00-edab6c59132612667ac1b4a18791558b-8f461275c8cdc19b-00"
+      }
+     }
+    },
+    {
+     "id": "p14-device-options-set",
+     "description": "Admin POST Devices Options custom name",
+     "method": "POST",
+     "path": "/Devices/Options?id=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Id": 0,
+       "DeviceId": "p14-device",
+       "CustomName": "Probe Device"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p14-device-options-get",
+     "description": "Admin GET Devices Options returns the persisted name",
+     "method": "GET",
+     "path": "/Devices/Options?id=p14-device",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "DeviceId",
+       "equals": "p14-device"
+      },
+      {
+       "path": "CustomName",
+       "equals": "Probe Device"
+      },
+      {
+       "path": "Id",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Id": 1,
+       "DeviceId": "p14-device",
+       "CustomName": "Probe Device"
+      }
+     }
+    },
+    {
+     "id": "p14-tasks-list",
+     "description": "GET ScheduledTasks exposes real tasks only",
+     "method": "GET",
+     "path": "/ScheduledTasks",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "Name": "Audio Normalization",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Scans files for audio normalization data.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "AudioNormalization"
+       },
+       {
+        "Name": "Clean Activity Log",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [],
+        "Description": "Deletes activity log entries older than the configured age.",
+        "Category": "Maintenance",
+        "IsHidden": false,
+        "Key": "CleanActivityLog"
+       },
+       {
+        "Name": "Clean Cache Directory",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Deletes cache files no longer needed by the system.",
+        "Category": "Maintenance",
+        "IsHidden": false,
+        "Key": "DeleteCacheFiles"
+       },
+       {
+        "Name": "Clean Log Directory",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Deletes log files that are more than 3 days old.",
+        "Category": "Maintenance",
+        "IsHidden": false,
+        "Key": "CleanLogFiles"
+       },
+       {
+        "Name": "Clean Transcode Directory",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "LastExecutionResult": {
+         "StartTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "EndTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "Status": "Completed",
+         "Name": "Clean Transcode Directory",
+         "Key": "DeleteTranscodeFiles",
+         "Id": "<redacted-id>"
+        },
+        "Triggers": [
+         {
+          "Type": "StartupTrigger"
+         },
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Deletes transcode files more than one day old.",
+        "Category": "Maintenance",
+        "IsHidden": false,
+        "Key": "DeleteTranscodeFiles"
+       },
+       {
+        "Name": "Clean up collections and playlists",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "LastExecutionResult": {
+         "StartTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "EndTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "Status": "Completed",
+         "Name": "Clean up collections and playlists",
+         "Key": "CleanCollectionsAndPlaylists",
+         "Id": "<redacted-id>"
+        },
+        "Triggers": [
+         {
+          "Type": "StartupTrigger"
+         }
+        ],
+        "Description": "Removes items from collections and playlists that no longer exist.",
+        "Category": "Maintenance",
+        "IsHidden": false,
+        "Key": "CleanCollectionsAndPlaylists"
+       },
+       {
+        "Name": "Download missing lyrics",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Downloads lyrics for songs",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "DownloadLyrics"
+       },
+       {
+        "Name": "Download missing subtitles",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Searches the internet for missing subtitles based on metadata configuration.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "DownloadSubtitles"
+       },
+       {
+        "Name": "Extract Chapter Images",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "DailyTrigger",
+          "TimeOfDayTicks": 72000000000,
+          "MaxRuntimeTicks": 144000000000
+         }
+        ],
+        "Description": "Creates thumbnails for videos that have chapters.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "RefreshChapterImages"
+       },
+       {
+        "Name": "Generate Trickplay Images",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "DailyTrigger",
+          "TimeOfDayTicks": 108000000000
+         }
+        ],
+        "Description": "Creates trickplay previews for videos in enabled libraries.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "RefreshTrickplayImages"
+       },
+       {
+        "Name": "Keyframe Extractor",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [],
+        "Description": "Extracts keyframes from video files to create more precise HLS playlists. This task may run for a long time.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "KeyframeExtraction"
+       },
+       {
+        "Name": "Media Segment Scan",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 432000000000
+         }
+        ],
+        "Description": "Extracts or obtains media segments from MediaSegment enabled plugins.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "TaskExtractMediaSegments"
+       },
+       {
+        "Name": "Migrate Trickplay Image Location",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [],
+        "Description": "Moves existing trickplay files according to the library settings.",
+        "Category": "Maintenance",
+        "IsHidden": false,
+        "Key": "MoveTrickplayImages"
+       },
+       {
+        "Name": "Optimize database",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Compacts database and truncates free space. Running this task after scanning the library or doing other changes that imply database modifications might improve performance.",
+        "Category": "Maintenance",
+        "IsHidden": false,
+        "Key": "OptimizeDatabaseTask"
+       },
+       {
+        "Name": "Refresh Guide",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Downloads channel information from live tv services.",
+        "Category": "Live TV",
+        "IsHidden": true,
+        "Key": "RefreshGuide"
+       },
+       {
+        "Name": "Refresh People",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 6048000000000
+         }
+        ],
+        "Description": "Updates metadata for actors and directors in your media library.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "RefreshPeople"
+       },
+       {
+        "Name": "Scan Media Library",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "LastExecutionResult": {
+         "StartTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "EndTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "Status": "Completed",
+         "Name": "Scan Media Library",
+         "Key": "RefreshLibrary",
+         "Id": "<redacted-id>"
+        },
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 432000000000
+         }
+        ],
+        "Description": "Scans your media library for new files and refreshes metadata.",
+        "Category": "Library",
+        "IsHidden": false,
+        "Key": "RefreshLibrary"
+       },
+       {
+        "Name": "TasksRefreshChannels",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "Triggers": [
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "TasksRefreshChannelsDescription",
+        "Category": "Internet Channels",
+        "IsHidden": true,
+        "Key": "RefreshInternetChannels"
+       },
+       {
+        "Name": "Update Plugins",
+        "State": "Idle",
+        "Id": "<redacted-id>",
+        "LastExecutionResult": {
+         "StartTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "EndTimeUtc": "2000-01-01T00:00:00.0000000Z",
+         "Status": "Completed",
+         "Name": "Update Plugins",
+         "Key": "PluginUpdates",
+         "Id": "<redacted-id>"
+        },
+        "Triggers": [
+         {
+          "Type": "StartupTrigger"
+         },
+         {
+          "Type": "IntervalTrigger",
+          "IntervalTicks": 864000000000
+         }
+        ],
+        "Description": "Downloads and installs updates for plugins that are configured to update automatically.",
+        "Category": "Application",
+        "IsHidden": false,
+        "Key": "PluginUpdates"
+       }
+      ]
+     }
+    },
+    {
+     "id": "p14-task-get",
+     "description": "GET the official RefreshLibrary task ID",
+     "method": "GET",
+     "path": "/ScheduledTasks/7738148ffcd07979c7ceb148e06b3aed",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "Key",
+       "equals": "RefreshLibrary"
+      },
+      {
+       "path": "Name",
+       "equals": "Scan Media Library"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "Scan Media Library",
+       "State": "Idle",
+       "Id": "<redacted-id>",
+       "LastExecutionResult": {
+        "StartTimeUtc": "2000-01-01T00:00:00.0000000Z",
+        "EndTimeUtc": "2000-01-01T00:00:00.0000000Z",
+        "Status": "Completed",
+        "Name": "Scan Media Library",
+        "Key": "RefreshLibrary",
+        "Id": "<redacted-id>"
+       },
+       "Triggers": [
+        {
+         "Type": "IntervalTrigger",
+         "IntervalTicks": 432000000000
+        }
+       ],
+       "Description": "Scans your media library for new files and refreshes metadata.",
+       "Category": "Library",
+       "IsHidden": false,
+       "Key": "RefreshLibrary"
+      }
+     }
+    },
+    {
+     "id": "p14-task-triggers",
+     "description": "POST RefreshLibrary interval trigger",
+     "method": "POST",
+     "path": "/ScheduledTasks/7738148ffcd07979c7ceb148e06b3aed/Triggers",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": [
+       {
+        "Type": "IntervalTrigger",
+        "IntervalTicks": 864000000000
+       }
+      ]
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p14-task-triggers-result",
+     "description": "GET task verifies the persisted trigger",
+     "method": "GET",
+     "path": "/ScheduledTasks/7738148ffcd07979c7ceb148e06b3aed",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "Triggers.0.IntervalTicks",
+       "equals": 864000000000
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "Scan Media Library",
+       "State": "Idle",
+       "Id": "<redacted-id>",
+       "LastExecutionResult": {
+        "StartTimeUtc": "2000-01-01T00:00:00.0000000Z",
+        "EndTimeUtc": "2000-01-01T00:00:00.0000000Z",
+        "Status": "Completed",
+        "Name": "Scan Media Library",
+        "Key": "RefreshLibrary",
+        "Id": "<redacted-id>"
+       },
+       "Triggers": [
+        {
+         "Type": "IntervalTrigger",
+         "IntervalTicks": 864000000000
+        }
+       ],
+       "Description": "Scans your media library for new files and refreshes metadata.",
+       "Category": "Library",
+       "IsHidden": false,
+       "Key": "RefreshLibrary"
+      }
+     }
+    },
+    {
+     "id": "p14-task-start",
+     "description": "POST starts the real library scan task",
+     "method": "POST",
+     "path": "/ScheduledTasks/Running/7738148ffcd07979c7ceb148e06b3aed",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p14-task-stop",
+     "description": "DELETE cancels the real library scan task",
+     "method": "DELETE",
+     "path": "/ScheduledTasks/Running/7738148ffcd07979c7ceb148e06b3aed",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "p16_filters_views_keys",
+   "description": "P1-6 official Filters2, library grouping views and API-key lifecycle with documented safe-secret divergences.",
+   "steps": [
+    {
+     "id": "auth-admin",
+     "description": "Authenticate the admin for the P1 media workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id",
+      "session_id": "SessionInfo.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "movie-list",
+     "description": "Capture the deterministic one-movie library fixture",
+     "method": "GET",
+     "path": "/Items?Recursive=true&IncludeItemTypes=Movie",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "TotalRecordCount",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 1,
+          "IsFavorite": false,
+          "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+          "Played": true,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "cdf6bf9606fc32c7216c50bbdc865161"
+         },
+         "BackdropImageTags": [
+          "3af033767841ef789fc8e6dcf473ce3e",
+          "fe1f8d2ef58b3b647904b719b4e6bbf9"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "3af033767841ef789fc8e6dcf473ce3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "fe1f8d2ef58b3b647904b719b4e6bbf9": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "cdf6bf9606fc32c7216c50bbdc865161": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p16-filters2",
+     "description": "GET /Items/Filters2 for the NFO metadata fixture",
+     "method": "GET",
+     "path": "/Items/Filters2?userId={{admin_id}}&includeItemTypes=Movie&recursive=true",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Genres": [
+        {
+         "Name": "Action",
+         "Id": "<redacted-id>"
+        },
+        {
+         "Name": "Drama",
+         "Id": "<redacted-id>"
+        }
+       ],
+       "Tags": []
+      }
+     }
+    },
+    {
+     "id": "p16-grouping-options",
+     "description": "GET /UserViews/GroupingOptions returns library views",
+     "method": "GET",
+     "path": "/UserViews/GroupingOptions",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "0.Name",
+       "equals": "Movies"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "Name": "Movies",
+        "Id": "<redacted-id>"
+       }
+      ]
+     }
+    },
+    {
+     "id": "p16-grouping-options-alias",
+     "description": "GET user GroupingOptions alias returns the same library view",
+     "method": "GET",
+     "path": "/Users/{{admin_id}}/GroupingOptions",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "0.Name",
+       "equals": "Movies"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "Name": "Movies",
+        "Id": "<redacted-id>"
+       }
+      ]
+     }
+    },
+    {
+     "id": "p16-api-key-create",
+     "description": "POST /Auth/Keys creates an API key",
+     "method": "POST",
+     "path": "/Auth/Keys?app=Tier1Key",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {}
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p16-api-key-list",
+     "description": "GET /Auth/Keys lists the created key",
+     "method": "GET",
+     "path": "/Auth/Keys",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "api_key_id": "Items.0.Id"
+     },
+     "shapeDepth": 2,
+     "valueChecks": [
+      {
+       "path": "TotalRecordCount",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Id": 0,
+         "AccessToken": "<redacted>",
+         "DeviceId": "",
+         "AppName": "Tier1Key",
+         "AppVersion": "",
+         "DeviceName": "",
+         "UserId": "<redacted-id>",
+         "IsActive": false,
+         "DateCreated": "2000-01-01T00:00:00.0000000Z",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p16-api-key-revoke",
+     "description": "DELETE /Auth/Keys/{key} with the listed ID",
+     "method": "DELETE",
+     "path": "/Auth/Keys/{{api_key_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p16-api-key-list-after-revoke",
+     "description": "GET /Auth/Keys after revoke",
+     "method": "GET",
+     "path": "/Auth/Keys",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 2,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Id": 0,
+         "AccessToken": "<redacted>",
+         "DeviceId": "",
+         "AppName": "Tier1Key",
+         "AppVersion": "",
+         "DeviceName": "",
+         "UserId": "<redacted-id>",
+         "IsActive": false,
+         "DateCreated": "2000-01-01T00:00:00.0000000Z",
+         "DateLastActivity": "2000-01-01T00:00:00.0000000Z"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
      }
     }
    ]

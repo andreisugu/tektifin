@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import base64
 import hashlib
 import json
 import os
@@ -24,11 +25,13 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
+import zlib
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -41,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v3"
+SCENARIO_VERSION = "tier1-scenarios-v4"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -51,6 +54,13 @@ VIEWER_PASSWORD = "tier1-viewer-password"
 CLIENT_AUTH = 'MediaBrowser Client="Tier1Capture", Device="Capture", DeviceId="tier1-capture", Version="1.0"'
 DEFAULT_AUTH_PROVIDER = "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider"
 DEFAULT_RESET_PROVIDER = "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider"
+MEDIA_LIBRARY = "Movies"
+MEDIA_TITLE = "Fixture"
+MEDIA_YEAR = 2024
+MEDIA_RATING = "PG-13"
+MEDIA_GENRES = ["Action", "Drama"]
+MEDIA_TAGS = ["fixture"]
+MEDIA_OVERVIEW = "Synthetic parity fixture."
 
 _HEX_ID = re.compile(r"^[0-9a-fA-F]{32}$|^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
@@ -202,6 +212,138 @@ def complete_startup(base_url: str) -> None:
         raise HarnessError(f"official Jellyfin admin login failed after wizard: {status} {body[:200]!r}")
 
 
+def fixture_png_base64(rgb: tuple[int, int, int]) -> str:
+    """Build a tiny valid RGB PNG without an image-library dependency."""
+    def chunk(kind: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(kind + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", crc)
+
+    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    pixels = b"\x00" + bytes(rgb)
+    encoded = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(pixels))
+        + chunk(b"IEND", b"")
+    )
+    return base64.b64encode(encoded).decode("ascii")
+
+
+def generate_media_fixture(media_root: Path) -> None:
+    """Generate one disposable movie; ffmpeg is test setup only, never runtime."""
+    movie_dir = media_root / MEDIA_LIBRARY / f"{MEDIA_TITLE} ({MEDIA_YEAR})"
+    movie_dir.mkdir(parents=True, exist_ok=True)
+    movie = movie_dir / f"{MEDIA_TITLE} ({MEDIA_YEAR}).mp4"
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise HarnessError("ffmpeg is required only to generate the disposable capture movie")
+    env = {key: value for key, value in os.environ.items() if key != "LD_LIBRARY_PATH"}
+    proc = subprocess.run([
+        ffmpeg, "-hide_banner", "-loglevel", "error",
+        "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=5:d=1",
+        "-frames:v", "5", "-c:v", "libx264", "-preset", "ultrafast",
+        "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", "-y", str(movie),
+    ], env=env, text=True, capture_output=True, timeout=60)
+    if proc.returncode != 0:
+        raise HarnessError(f"failed to generate disposable capture movie: {proc.stderr.strip()}")
+    nfo = f"""<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<movie><title>{MEDIA_TITLE}</title><originaltitle>{MEDIA_TITLE}</originaltitle><plot>{MEDIA_OVERVIEW}</plot><year>{MEDIA_YEAR}</year><genre>{MEDIA_GENRES[0]}</genre><genre>{MEDIA_GENRES[1]}</genre><mpaa>{MEDIA_RATING}</mpaa><tag>{MEDIA_TAGS[0]}</tag></movie>
+"""
+    (movie_dir / "movie.nfo").write_text(nfo)
+    (movie_dir / f"{MEDIA_TITLE} ({MEDIA_YEAR}).nfo").write_text(nfo)
+
+
+def ensure_official_media_library(base_url: str) -> None:
+    """Create and verify the same one-movie library used by Tektifin replay."""
+    status, _, body = http_request(
+        base_url,
+        "POST",
+        "/Users/AuthenticateByName",
+        headers={"Authorization": CLIENT_AUTH, "Content-Type": "application/json"},
+        body=json.dumps({"Username": ADMIN_USER, "Pw": ADMIN_PASSWORD}).encode(),
+    )
+    if status != 200:
+        raise HarnessError(f"media setup admin login = {status}: {body[:200]!r}")
+    token = json.loads(body)["AccessToken"]
+    headers = {"X-Emby-Token": token, "Content-Type": "application/json"}
+    path = (
+        f"/Library/VirtualFolders?name={MEDIA_LIBRARY}&collectionType=movies"
+        f"&paths=%2Fmedia%2F{MEDIA_LIBRARY}&refreshLibrary=false"
+    )
+    options = {
+        "LibraryOptions": {
+            "PathInfos": [{"Path": f"/media/{MEDIA_LIBRARY}"}],
+            "EnableInternetProviders": False,
+            "MetadataSavers": ["NfoSaver"],
+        }
+    }
+    status, _, body = http_request(base_url, "POST", path, headers=headers, body=json.dumps(options).encode())
+    if status != 204:
+        raise HarnessError(f"media setup virtual folder = {status}: {body[:300]!r}")
+    status, _, body = http_request(base_url, "POST", "/Library/Refresh", headers=headers)
+    if status != 204:
+        raise HarnessError(f"media setup refresh = {status}: {body[:300]!r}")
+
+    deadline = time.monotonic() + 90
+    item: dict[str, Any] | None = None
+    while time.monotonic() < deadline:
+        status, _, body = http_request(
+            base_url,
+            "GET",
+            "/Items?Recursive=true&IncludeItemTypes=Movie",
+            headers={"X-Emby-Token": token},
+        )
+        data = json.loads(body) if body else {}
+        if data.get("TotalRecordCount", 0) == 1:
+            item = data["Items"][0]
+            break
+        time.sleep(1)
+    if item is None:
+        raise HarnessError("official media scan did not produce exactly one movie")
+
+    item.update({
+        "Name": MEDIA_TITLE,
+        "ProductionYear": MEDIA_YEAR,
+        "OfficialRating": MEDIA_RATING,
+        "Genres": MEDIA_GENRES,
+        "Tags": MEDIA_TAGS,
+        "Overview": MEDIA_OVERVIEW,
+    })
+    editable = {
+        key: item[key]
+        for key in ("Id", "Name", "ProductionYear", "OfficialRating", "Genres", "Tags", "Overview")
+    }
+    # Keep the fixture offline and deterministic even if a previous scan found
+    # an external provider match. No real provider ID is part of this fixture.
+    editable["ProviderIds"] = {}
+    update_status, _, update_body = http_request(
+        base_url,
+        "POST",
+        f"/Items/{item['Id']}",
+        headers=headers,
+        body=json.dumps(editable).encode(),
+    )
+    # 10.10.7 can return 400 after applying editable fields. The verified read
+    # below, not that setup response, is the authority for the fixture state.
+    if update_status not in (200, 204, 400):
+        raise HarnessError(f"media metadata update = {update_status}: {update_body[:300]!r}")
+    status, _, body = http_request(base_url, "GET", f"/Items/{item['Id']}", headers={"X-Emby-Token": token})
+    if status != 200:
+        raise HarnessError(f"media metadata verification = {status}: {body[:300]!r}")
+    stored = json.loads(body)
+    expected = {
+        "Name": MEDIA_TITLE,
+        "ProductionYear": MEDIA_YEAR,
+        "OfficialRating": MEDIA_RATING,
+        "Genres": MEDIA_GENRES,
+        "Tags": MEDIA_TAGS,
+        "Overview": MEDIA_OVERVIEW,
+    }
+    actual = {key: stored.get(key) for key in expected}
+    if actual != expected:
+        raise HarnessError(f"media metadata did not persist: update={update_status}, actual={actual!r}")
+
+
 class JellyfinContainer:
     def __init__(self, image: str, *, memory: str = "1g") -> None:
         self.image = image
@@ -227,6 +369,7 @@ class JellyfinContainer:
         media_dir = Path(self.tmpdir) / "media"
         for directory in (config_dir, cache_dir, media_dir):
             directory.mkdir(parents=True, exist_ok=True)
+        generate_media_fixture(media_dir)
         self.name = f"tektifin-jf-{os.getpid()}-{port}"
         run_podman([
             "run", "--rm", "-d",
@@ -243,6 +386,7 @@ class JellyfinContainer:
         try:
             wait_for_jellyfin(self.base_url, self.name)
             complete_startup(self.base_url)
+            ensure_official_media_library(self.base_url)
         except Exception:
             self.__exit__(None, None, None)
             raise
@@ -339,6 +483,13 @@ def normalize_response(status: int, headers: dict[str, str], body: bytes) -> dic
             }
         except json.JSONDecodeError:
             pass
+    if content_type and content_type.startswith("image/"):
+        return {
+            "status": status,
+            "contentType": content_type,
+            "bodyKind": "binary",
+            "body": {"sha256": hashlib.sha256(body).hexdigest(), "size": len(body)},
+        }
     return {
         "status": status,
         "contentType": content_type,
@@ -460,6 +611,206 @@ def p11_policy_providers() -> dict[str, str]:
     return {
         "AuthenticationProviderId": DEFAULT_AUTH_PROVIDER,
         "PasswordResetProviderId": DEFAULT_RESET_PROVIDER,
+    }
+
+
+def p1_step(step_id: str, description: str, method: str, path: str, token: str | None = "{{admin_token}}", **extra: Any) -> dict[str, Any]:
+    step: dict[str, Any] = {
+        "id": step_id,
+        "description": description,
+        "method": method,
+        "path": path,
+    }
+    if token:
+        step["headers"] = {"X-Emby-Token": token}
+    step.update(extra)
+    return step
+
+
+def p1_media_auth_steps() -> list[dict[str, Any]]:
+    return [
+        p1_step(
+            "auth-admin",
+            "Authenticate the admin for the P1 media workflow",
+            "POST",
+            "/Users/AuthenticateByName",
+            token=None,
+            headers={"Authorization": CLIENT_AUTH},
+            body={"type": "json", "value": {"Username": ADMIN_USER, "Pw": ADMIN_PASSWORD}},
+            capture={"admin_token": "AccessToken", "admin_id": "User.Id", "session_id": "SessionInfo.Id"},
+            shapeDepth=1,
+            valueChecks=[{"path": "User.Name", "equals": ADMIN_USER}],
+        ),
+        p1_step(
+            "movie-list",
+            "Capture the deterministic one-movie library fixture",
+            "GET",
+            "/Items?Recursive=true&IncludeItemTypes=Movie",
+            capture={"movie_id": "Items.0.Id"},
+            shapeDepth=1,
+            valueChecks=[{"path": "TotalRecordCount", "equals": 1}],
+        ),
+    ]
+
+
+def p1_image_body(rgb: tuple[int, int, int]) -> dict[str, Any]:
+    # Jellyfin 10.10.7 base64-decodes this stream despite the OpenAPI binary
+    # schema. Raw ASCII base64 is therefore the authoritative wire payload.
+    return {"type": "raw", "value": fixture_png_base64(rgb), "contentType": "image/png"}
+
+
+def p13_scenario() -> dict[str, Any]:
+    steps = p1_media_auth_steps()
+    steps.extend([
+        p1_step("p13-intros-empty", "GET /Items/{itemId}/Intros without intro media", "GET", "/Items/{{movie_id}}/Intros", shapeDepth=1, valueChecks=[{"path": "Items", "equals": []}, {"path": "TotalRecordCount", "equals": 0}]),
+        p1_step("p13-rating-true", "POST Rating with likes=true maps to Rating 10", "POST", "/UserItems/{{movie_id}}/Rating?likes=true", shapeDepth=1, valueChecks=[{"path": "Likes", "equals": True}, {"path": "Rating", "equals": 10}]),
+        p1_step("p13-rating-false", "POST Rating with likes=false maps to Rating 1", "POST", "/UserItems/{{movie_id}}/Rating?likes=false", shapeDepth=1, valueChecks=[{"path": "Likes", "equals": False}, {"path": "Rating", "equals": 1}]),
+        p1_step("p13-rating-invalid", "Invalid likes returns the official validation ProblemDetails", "POST", "/UserItems/{{movie_id}}/Rating?likes=notabool", shapeDepth=2, valueChecks=[{"path": "status", "equals": 400}]),
+        p1_step("p13-rating-missing-clears", "Omitted likes clears Likes and Rating", "POST", "/UserItems/{{movie_id}}/Rating", shapeDepth=1, valueChecks=[{"path": "PlayCount", "equals": 0}]),
+        p1_step("p13-rating-delete", "DELETE Rating returns cleared UserItemDataDto", "DELETE", "/UserItems/{{movie_id}}/Rating", shapeDepth=1, valueChecks=[{"path": "PlayCount", "equals": 0}]),
+        p1_step("p13-playing-start", "POST /PlayingItems/{itemId} starts direct play", "POST", "/PlayingItems/{{movie_id}}?playSessionId=tier1-play&positionTicks=0&playMethod=DirectPlay&canSeek=true&mediaSourceId={{movie_id}}", shapeDepth=1),
+        p1_step("p13-playing-progress", "POST PlayingItems Progress updates playstate", "POST", "/PlayingItems/{{movie_id}}/Progress?playSessionId=tier1-play&positionTicks=1000000&isPaused=false&isMuted=true&canSeek=false&playMethod=DirectPlay", shapeDepth=1),
+        p1_step("p13-playing-stop", "DELETE PlayingItems stops at 90 percent", "DELETE", "/PlayingItems/{{movie_id}}?playSessionId=tier1-play&positionTicks=9000000&playMethod=DirectPlay", shapeDepth=1),
+        p1_step("p13-userdata-stopped", "GET UserData verifies played state and one play", "GET", "/UserItems/{{movie_id}}/UserData", shapeDepth=1, valueChecks=[{"path": "PlayCount", "equals": 1}, {"path": "Played", "equals": True}, {"path": "PlaybackPositionTicks", "equals": 0}]),
+        p1_step("p13-playing-repeated-stop", "Repeated identical stop remains a 204", "DELETE", "/PlayingItems/{{movie_id}}?playSessionId=tier1-play&positionTicks=9000000&playMethod=DirectPlay", shapeDepth=1),
+        p1_step("p13-userdata-repeated-stop", "Repeated stop does not increment play count", "GET", "/UserItems/{{movie_id}}/UserData", shapeDepth=1, valueChecks=[{"path": "PlayCount", "equals": 1}, {"path": "Played", "equals": True}, {"path": "PlaybackPositionTicks", "equals": 0}]),
+    ])
+    return {
+        "id": "p13_playstate_rating_intros",
+        "description": "P1-3 official playstate, likes/rating, repeated-stop and empty-intros behavior.",
+        "steps": steps,
+    }
+
+
+def p14_scenario() -> dict[str, Any]:
+    steps = p1_media_auth_steps()
+    steps.extend([
+        p1_step("p14-auth-providers", "GET /Auth/Providers", "GET", "/Auth/Providers", shapeDepth=1, valueChecks=[{"path": "0.Name", "equals": "Default"}]),
+        p1_step("p14-reset-providers", "GET /Auth/PasswordResetProviders", "GET", "/Auth/PasswordResetProviders", shapeDepth=1, valueChecks=[{"path": "0.Name", "equals": "Default Password Reset Provider"}]),
+        p1_step("p14-system-endpoint", "GET /System/Endpoint", "GET", "/System/Endpoint", shapeDepth=1),
+        p1_step("p14-utc-time", "GET /GetUtcTime", "GET", "/GetUtcTime", shapeDepth=1),
+        p1_step(
+            "p14-create-device-user",
+            "Create an isolated user for session and device checks",
+            "POST",
+            "/Users/New",
+            body={"type": "json", "value": {"Name": "p14device", "Password": "tier1-p14-password"}},
+            capture={"p14_user_id": "Id"},
+            shapeDepth=1,
+            valueChecks=[{"path": "Name", "equals": "p14device"}],
+        ),
+        p1_step(
+            "p14-device-auth",
+            "Authenticate the isolated device session",
+            "POST",
+            "/Users/AuthenticateByName",
+            token=None,
+            headers={"Authorization": 'MediaBrowser Client="Tier1Capture", Device="P14Device", DeviceId="p14-device", Version="1.0"'},
+            body={"type": "json", "value": {"Username": "p14device", "Pw": "tier1-p14-password"}},
+            capture={"p14_token": "AccessToken", "p14_session_id": "SessionInfo.Id"},
+            shapeDepth=1,
+            valueChecks=[{"path": "User.Name", "equals": "p14device"}],
+        ),
+        p1_step("p14-sessions-initial", "GET Sessions filtered to the isolated device", "GET", "/Sessions?deviceId=p14-device", token="{{p14_token}}", shapeDepth=1, valueChecks=[{"path": "0.DeviceId", "equals": "p14-device"}]),
+        p1_step(
+            "p14-capabilities-full",
+            "POST full capabilities with official GeneralCommandType values",
+            "POST",
+            "/Sessions/Capabilities/Full?id={{p14_session_id}}",
+            token="{{p14_token}}",
+            body={"type": "json", "value": {"PlayableMediaTypes": ["Video"], "SupportedCommands": ["PlayState", "Play"], "SupportsMediaControl": True, "SupportsPersistentIdentifier": True}},
+            shapeDepth=1,
+        ),
+        p1_step("p14-sessions-full-result", "Sessions reflects full capabilities", "GET", "/Sessions?deviceId=p14-device", token="{{p14_token}}", shapeDepth=1, valueChecks=[{"path": "0.Capabilities.SupportedCommands", "equals": ["PlayState", "Play"]}, {"path": "0.Capabilities.PlayableMediaTypes", "equals": ["Video"]}]),
+        p1_step("p14-capabilities-repeated", "POST capabilities with repeated command query keys", "POST", "/Sessions/Capabilities?id={{p14_session_id}}&playableMediaTypes=Video&supportedCommands=PlayState&supportedCommands=DisplayMessage&supportsMediaControl=true&supportsPersistentIdentifier=true", token="{{p14_token}}", shapeDepth=1),
+        p1_step("p14-sessions-repeated-result", "Sessions preserves repeated query commands", "GET", "/Sessions?deviceId=p14-device", token="{{p14_token}}", shapeDepth=1, valueChecks=[{"path": "0.Capabilities.SupportedCommands", "equals": ["PlayState", "DisplayMessage"]}]),
+        p1_step(
+            "p14-capabilities-invalid",
+            "Full capabilities rejects a non-enum command",
+            "POST",
+            "/Sessions/Capabilities/Full?id={{p14_session_id}}",
+            token="{{p14_token}}",
+            body={"type": "json", "value": {"PlayableMediaTypes": ["Video"], "SupportedCommands": ["PlayPause"], "SupportsMediaControl": True, "SupportsPersistentIdentifier": True}},
+            shapeDepth=2,
+            valueChecks=[{"path": "status", "equals": 400}],
+        ),
+        p1_step("p14-viewing", "POST Sessions Viewing for the current session and movie", "POST", "/Sessions/Viewing?sessionId={{p14_session_id}}&itemId={{movie_id}}", token="{{p14_token}}", shapeDepth=1),
+        p1_step("p14-sessions-viewing-result", "Sessions reflects NowViewingItem", "GET", "/Sessions?deviceId=p14-device", token="{{p14_token}}", shapeDepth=1, valueChecks=[{"path": "0.NowViewingItem.Type", "equals": "Movie"}]),
+        p1_step("p14-devices-nonadmin-denied", "Non-admin Devices access returns an empty 403", "GET", "/Devices", token="{{p14_token}}", shapeDepth=1),
+        p1_step("p14-devices-list", "Admin GET Devices ignores userId and returns all devices", "GET", "/Devices?userId={{p14_user_id}}", shapeDepth=2),
+        p1_step("p14-device-info", "Admin GET Devices Info by device ID", "GET", "/Devices/Info?id=p14-device", shapeDepth=1, valueChecks=[{"path": "Id", "equals": "p14-device"}]),
+        p1_step("p14-device-options-missing", "Admin GET Devices Options before a row exists returns ProblemDetails", "GET", "/Devices/Options?id=p14-device", shapeDepth=1, valueChecks=[{"path": "status", "equals": 404}]),
+        p1_step("p14-device-options-set", "Admin POST Devices Options custom name", "POST", "/Devices/Options?id=p14-device", body={"type": "json", "value": {"Id": 0, "DeviceId": "p14-device", "CustomName": "Probe Device"}}, shapeDepth=1),
+        p1_step("p14-device-options-get", "Admin GET Devices Options returns the persisted name", "GET", "/Devices/Options?id=p14-device", shapeDepth=1, valueChecks=[{"path": "DeviceId", "equals": "p14-device"}, {"path": "CustomName", "equals": "Probe Device"}, {"path": "Id", "equals": 1}]),
+        p1_step("p14-tasks-list", "GET ScheduledTasks exposes real tasks only", "GET", "/ScheduledTasks", shapeDepth=1),
+        p1_step("p14-task-get", "GET the official RefreshLibrary task ID", "GET", "/ScheduledTasks/7738148ffcd07979c7ceb148e06b3aed", shapeDepth=1, valueChecks=[{"path": "Key", "equals": "RefreshLibrary"}, {"path": "Name", "equals": "Scan Media Library"}]),
+        p1_step("p14-task-triggers", "POST RefreshLibrary interval trigger", "POST", "/ScheduledTasks/7738148ffcd07979c7ceb148e06b3aed/Triggers", body={"type": "json", "value": [{"Type": "IntervalTrigger", "IntervalTicks": 864000000000}]}, shapeDepth=1),
+        p1_step("p14-task-triggers-result", "GET task verifies the persisted trigger", "GET", "/ScheduledTasks/7738148ffcd07979c7ceb148e06b3aed", shapeDepth=2, valueChecks=[{"path": "Triggers.0.IntervalTicks", "equals": 864000000000}]),
+        p1_step("p14-task-start", "POST starts the real library scan task", "POST", "/ScheduledTasks/Running/7738148ffcd07979c7ceb148e06b3aed", shapeDepth=1),
+        p1_step("p14-task-stop", "DELETE cancels the real library scan task", "DELETE", "/ScheduledTasks/Running/7738148ffcd07979c7ceb148e06b3aed", shapeDepth=1),
+    ])
+    return {
+        "id": "p14_sessions_devices_tasks",
+        "description": "P1-4 official providers, capabilities, viewing, devices, scan tasks and system telemetry.",
+        "steps": steps,
+    }
+
+
+def p15_scenario() -> dict[str, Any]:
+    red = (255, 0, 0)
+    blue = (0, 0, 255)
+    green = (0, 255, 0)
+    steps = p1_media_auth_steps()
+    steps.extend([
+        p1_step("p15-primary-clear-initial", "DELETE Primary index zero establishes a deterministic empty slot", "DELETE", "/Items/{{movie_id}}/Images/Primary/0", shapeDepth=1),
+        p1_step("p15-primary-initial-missing", "Primary index zero starts absent", "GET", "/Items/{{movie_id}}/Images/Primary/0", shapeDepth=1, valueChecks=[{"path": "$", "equals": "Fixture does not have an image of type Primary"}]),
+        p1_step("p15-primary-upload-zero", "POST base64 Primary index zero", "POST", "/Items/{{movie_id}}/Images/Primary/0", body=p1_image_body(red), shapeDepth=1),
+        p1_step("p15-primary-get-zero", "GET Primary returns the exact uploaded bytes", "GET", "/Items/{{movie_id}}/Images/Primary/0", shapeDepth=1),
+        p1_step("p15-primary-upload-nonzero", "POST Primary nonzero replaces the single index-zero slot", "POST", "/Items/{{movie_id}}/Images/Primary/1", body=p1_image_body(blue), shapeDepth=1),
+        p1_step("p15-primary-get-replaced", "GET Primary index zero returns the replacement bytes", "GET", "/Items/{{movie_id}}/Images/Primary/0", shapeDepth=1),
+        p1_step("p15-primary-get-nonzero-missing", "GET Primary nonzero remains absent", "GET", "/Items/{{movie_id}}/Images/Primary/1", shapeDepth=1, valueChecks=[{"path": "$", "equals": "Fixture does not have an image of type Primary"}]),
+        p1_step("p15-primary-delete-nonzero", "DELETE Primary nonzero is a no-op", "DELETE", "/Items/{{movie_id}}/Images/Primary/1", shapeDepth=1),
+        p1_step("p15-primary-get-after-noop", "Primary index zero survives nonzero delete", "GET", "/Items/{{movie_id}}/Images/Primary/0", shapeDepth=1),
+        p1_step("p15-backdrop-upload-zero", "POST Backdrop index zero", "POST", "/Items/{{movie_id}}/Images/Backdrop/0", body=p1_image_body(red), shapeDepth=1),
+        p1_step("p15-backdrop-upload-one", "POST Backdrop index one", "POST", "/Items/{{movie_id}}/Images/Backdrop/1", body=p1_image_body(blue), shapeDepth=1),
+        p1_step("p15-backdrop-upload-two", "POST Backdrop index two", "POST", "/Items/{{movie_id}}/Images/Backdrop/2", body=p1_image_body(green), shapeDepth=1),
+        p1_step("p15-backdrop-get-zero", "GET Backdrop index zero bytes", "GET", "/Items/{{movie_id}}/Images/Backdrop/0", shapeDepth=1),
+        p1_step("p15-backdrop-get-one", "GET Backdrop index one bytes", "GET", "/Items/{{movie_id}}/Images/Backdrop/1", shapeDepth=1),
+        p1_step("p15-backdrop-get-two", "GET Backdrop index two bytes", "GET", "/Items/{{movie_id}}/Images/Backdrop/2", shapeDepth=1),
+        p1_step("p15-backdrop-reorder", "POST Backdrop reorder one to two", "POST", "/Items/{{movie_id}}/Images/Backdrop/1/Index?newIndex=2", shapeDepth=1),
+        p1_step("p15-backdrop-get-one-reordered", "GET reordered Backdrop index one", "GET", "/Items/{{movie_id}}/Images/Backdrop/1", shapeDepth=1),
+        p1_step("p15-backdrop-get-two-reordered", "GET reordered Backdrop index two", "GET", "/Items/{{movie_id}}/Images/Backdrop/2", shapeDepth=1),
+        p1_step("p15-backdrop-delete-one", "DELETE Backdrop index one compacts later indexes", "DELETE", "/Items/{{movie_id}}/Images/Backdrop/1", shapeDepth=1),
+        p1_step("p15-backdrop-get-one-deleted", "GET compacted Backdrop index one", "GET", "/Items/{{movie_id}}/Images/Backdrop/1", shapeDepth=1),
+        p1_step("p15-backdrop-get-two-deleted", "GET removed Backdrop index two is absent", "GET", "/Items/{{movie_id}}/Images/Backdrop/2", shapeDepth=1, valueChecks=[{"path": "$", "equals": "Fixture does not have an image of type Backdrop"}]),
+        p1_step("p15-primary-reorder-rejected", "POST Primary reorder returns the official 400 text error", "POST", "/Items/{{movie_id}}/Images/Primary/1/Index?newIndex=2", shapeDepth=1),
+        p1_step("p15-user-image-post", "POST /UserImage with base64 PNG", "POST", "/UserImage?userId={{admin_id}}", body=p1_image_body(red), shapeDepth=1),
+        p1_step("p15-user-image-get", "GET /UserImage returns exact avatar bytes", "GET", "/UserImage?userId={{admin_id}}", shapeDepth=1),
+        p1_step("p15-user-image-delete", "DELETE /UserImage", "DELETE", "/UserImage?userId={{admin_id}}", shapeDepth=1),
+        p1_step("p15-user-image-deleted", "GET deleted /UserImage returns ProblemDetails", "GET", "/UserImage?userId={{admin_id}}", shapeDepth=1, valueChecks=[{"path": "status", "equals": 404}]),
+    ])
+    return {
+        "id": "p15_indexed_images",
+        "description": "P1-5 official single-slot Primary, indexed Backdrop reorder/delete and UserImage wire behavior.",
+        "steps": steps,
+    }
+
+
+def p16_scenario() -> dict[str, Any]:
+    steps = p1_media_auth_steps()
+    steps.extend([
+        p1_step("p16-filters2", "GET /Items/Filters2 for the NFO metadata fixture", "GET", "/Items/Filters2?userId={{admin_id}}&includeItemTypes=Movie&recursive=true", shapeDepth=2),
+        p1_step("p16-grouping-options", "GET /UserViews/GroupingOptions returns library views", "GET", "/UserViews/GroupingOptions", shapeDepth=2, valueChecks=[{"path": "0.Name", "equals": "Movies"}]),
+        p1_step("p16-grouping-options-alias", "GET user GroupingOptions alias returns the same library view", "GET", "/Users/{{admin_id}}/GroupingOptions", shapeDepth=2, valueChecks=[{"path": "0.Name", "equals": "Movies"}]),
+        p1_step("p16-api-key-create", "POST /Auth/Keys creates an API key", "POST", "/Auth/Keys?app=Tier1Key", body={"type": "json", "value": {}}, shapeDepth=1),
+        p1_step("p16-api-key-list", "GET /Auth/Keys lists the created key", "GET", "/Auth/Keys", capture={"api_key_id": "Items.0.Id"}, shapeDepth=2, valueChecks=[{"path": "TotalRecordCount", "equals": 1}]),
+        p1_step("p16-api-key-revoke", "DELETE /Auth/Keys/{key} with the listed ID", "DELETE", "/Auth/Keys/{{api_key_id}}", shapeDepth=1),
+        p1_step("p16-api-key-list-after-revoke", "GET /Auth/Keys after revoke", "GET", "/Auth/Keys", shapeDepth=2),
+    ])
+    return {
+        "id": "p16_filters_views_keys",
+        "description": "P1-6 official Filters2, library grouping views and API-key lifecycle with documented safe-secret divergences.",
+        "steps": steps,
     }
 
 
@@ -1863,6 +2214,10 @@ def tier1_scenarios() -> list[dict[str, Any]]:
                 },
             ],
         },
+        p15_scenario(),
+        p13_scenario(),
+        p14_scenario(),
+        p16_scenario(),
     ]
 
 
@@ -1971,6 +2326,7 @@ class TektifinServer:
         images_dir = data_dir / "images"
         for directory in (data_dir, media_dir, images_dir):
             directory.mkdir(parents=True, exist_ok=True)
+        generate_media_fixture(media_dir)
         port = free_loopback_port()
         config_path = root / "config.yml"
         config = "\n".join([
@@ -1982,10 +2338,22 @@ class TektifinServer:
             f"secrets_path: {json.dumps(str(root / 'secrets.yml'))}",
             f"stream_secret_path: {json.dumps(str(root / 'stream.secret'))}",
             "scan_interval_minutes: 0",
-            "libraries: []",
+            "libraries:",
+            f"  - name: {MEDIA_LIBRARY}",
+            "    collection_type: movies",
+            f"    prefix: {MEDIA_LIBRARY}",
             "",
         ])
         config_path.write_text(config)
+        scan_proc = subprocess.run(
+            [str(self.binary), "scan", "-config", str(config_path), "-offline"],
+            text=True,
+            capture_output=True,
+            timeout=120,
+        )
+        if scan_proc.returncode != 0:
+            self.stop()
+            raise HarnessError(f"failed seeding Tektifin media: {scan_proc.stderr.strip()}")
         add_proc = subprocess.run(
             [str(self.binary), "user", "add", "-config", str(config_path), "-admin", ADMIN_USER],
             input=ADMIN_PASSWORD + "\n",
@@ -2265,16 +2633,23 @@ def tier2_compare_live(
                 allowed.append("text body differs (explicitly allowlisted)")
         elif official["bodyKind"] == "json":
             diff: dict[str, list[str]] = {"missing": [], "extra": [], "kind": [], "length": []}
-            tier2_compare_shape(official["body"], tektifin["body"], 1, "", diff)
+            tier2_compare_shape(official["body"], tektifin["body"], depth, "", diff)
             if any(diff[category] for category in ("missing", "extra", "kind", "length")):
                 used = True
                 allowed.append("JSON body shape differs (explicitly allowlisted)")
+        elif official["bodyKind"] == "binary" and official["body"] != tektifin["body"]:
+            used = True
+            allowed.append("binary hash/size differs (explicitly allowlisted)")
         return unexpected, allowed, used
     if official["bodyKind"] == "text":
         if official["body"] != tektifin["body"]:
             unexpected.append(f"text body: official={official['body']!r} tektifin={tektifin['body']!r}")
         return unexpected, allowed, used
     if official["bodyKind"] == "empty":
+        return unexpected, allowed, used
+    if official["bodyKind"] == "binary":
+        if official["body"] != tektifin["body"]:
+            unexpected.append(f"binary body: official={official['body']!r} tektifin={tektifin['body']!r}")
         return unexpected, allowed, used
     # Both JSON: compare structural shape at the configured depth.
     return tier2_compare_json_shapes(key, official["body"], tektifin["body"], rule, unexpected, allowed, used, depth)
@@ -2325,6 +2700,8 @@ def tier2_fixture_drift(step: dict[str, Any], live_official: dict[str, Any]) -> 
         return drifted
     if expected["bodyKind"] == "text" and live_official["body"] != expected["body"]:
         drifted.append("text body differs from stored fixture")
+    if expected["bodyKind"] == "binary" and live_official["body"] != expected["body"]:
+        drifted.append("binary hash/size differs from stored fixture")
     if expected["bodyKind"] == "json":
         diff: dict[str, list[str]] = {"missing": [], "extra": [], "kind": [], "length": []}
         depth = int(step.get("shapeDepth") or 1)

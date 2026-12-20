@@ -37,6 +37,106 @@
     "AppName",
     "AppVersion"
    ]
+  },
+  {
+   "step": "p14_sessions_devices_tasks/p14-sessions-initial",
+   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
+   "allowMissingKeys": [
+    "[0].PlayState",
+    "[0].AdditionalUsers",
+    "[0].RemoteEndPoint",
+    "[0].LastPlaybackCheckIn",
+    "[0].NowPlayingQueue",
+    "[0].NowPlayingQueueFullItems",
+    "[0].HasCustomDeviceName"
+   ]
+  },
+  {
+   "step": "p14_sessions_devices_tasks/p14-sessions-full-result",
+   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
+   "allowMissingKeys": [
+    "[0].PlayState",
+    "[0].AdditionalUsers",
+    "[0].RemoteEndPoint",
+    "[0].LastPlaybackCheckIn",
+    "[0].NowPlayingQueue",
+    "[0].NowPlayingQueueFullItems",
+    "[0].HasCustomDeviceName"
+   ]
+  },
+  {
+   "step": "p14_sessions_devices_tasks/p14-sessions-repeated-result",
+   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
+   "allowMissingKeys": [
+    "[0].PlayState",
+    "[0].AdditionalUsers",
+    "[0].RemoteEndPoint",
+    "[0].LastPlaybackCheckIn",
+    "[0].NowPlayingQueue",
+    "[0].NowPlayingQueueFullItems",
+    "[0].HasCustomDeviceName"
+   ]
+  },
+  {
+   "step": "p14_sessions_devices_tasks/p14-sessions-viewing-result",
+   "reason": "SESSION_LIST_DEFERRED_FIELDS: this idle projection omits official PlayState, AdditionalUsers, RemoteEndPoint, LastPlaybackCheckIn, NowPlayingQueue, NowPlayingQueueFullItems and HasCustomDeviceName; active playstate is covered separately and remote queues/check-in are deferred",
+   "allowMissingKeys": [
+    "[0].PlayState",
+    "[0].AdditionalUsers",
+    "[0].RemoteEndPoint",
+    "[0].LastPlaybackCheckIn",
+    "[0].NowPlayingQueue",
+    "[0].NowPlayingQueueFullItems",
+    "[0].HasCustomDeviceName"
+   ]
+  },
+  {
+   "step": "p14_sessions_devices_tasks/p14-tasks-list",
+   "reason": "REAL_TASKS_ONLY: official lists 19 built-in tasks; Tektifin exposes only its real library scan rather than fabricating 18 unused maintenance/transcode tasks (frugality anti-goal)",
+   "allowBody": true
+  },
+  {
+   "step": "p14_sessions_devices_tasks/p14-task-get",
+   "reason": "SCAN_HISTORY_PROJECTION: official includes LastExecutionResult; Tektifin only reports an in-memory completed scan and does not reconstruct the earlier CLI/startup scan in this process",
+   "allowMissingKeys": [
+    "LastExecutionResult"
+   ]
+  },
+  {
+   "step": "p14_sessions_devices_tasks/p14-task-triggers-result",
+   "reason": "SCAN_HISTORY_PROJECTION: official includes LastExecutionResult; Tektifin only reports an in-memory completed scan and does not reconstruct the earlier CLI/startup scan in this process",
+   "allowMissingKeys": [
+    "LastExecutionResult"
+   ]
+  },
+  {
+   "step": "p16_filters_views_keys/p16-filters2",
+   "reason": "NFO_TAG_FACET_DIVERGENCE: official 10.10.7 returns Tags=[] for the NFO fixture while Tektifin exposes its real local item_tags facet ([fixture]); genres match",
+   "allowBody": true
+  },
+  {
+   "step": "p16_filters_views_keys/p16-api-key-create",
+   "reason": "API_KEY_SAFE_SECRET_CREATE: official returns 204 empty; Tektifin returns 200 JSON once so the caller receives the raw secret, with stable positive rowid; listings never expose secrets",
+   "allowStatus": true,
+   "allowContentType": true,
+   "allowBody": true
+  },
+  {
+   "step": "p16_filters_views_keys/p16-api-key-list",
+   "reason": "API_KEY_SAFE_SECRET_LIST: official lists raw AccessToken with Id=0 and empty DeviceId/AppVersion and no UserName; Tektifin intentionally omits the secret and empty fields, uses a stable positive rowid and retains its non-secret UserName projection",
+   "allowMissingKeys": [
+    "Items[0].AccessToken",
+    "Items[0].DeviceId",
+    "Items[0].AppVersion"
+   ],
+   "allowExtraKeys": [
+    "Items[0].UserName"
+   ]
+  },
+  {
+   "step": "p16_filters_views_keys/p16-api-key-list-after-revoke",
+   "reason": "API_KEY_SAFE_REVOKE: official numeric Id=0 revoke is a no-op and raw-token revoke is required; Tektifin revokes the published stable positive rowid, so the listed key is removed",
+   "allowBody": true
   }
  ]
 }

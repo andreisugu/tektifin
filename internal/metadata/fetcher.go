@@ -316,6 +316,12 @@ func (f *Fetcher) CacheImageBytes(itemID, kind string, data []byte) (string, str
 	if kind == "Logo" {
 		ext = ".png"
 	}
+	switch {
+	case len(data) >= 4 && data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G':
+		ext = ".png"
+	case len(data) >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF:
+		ext = ".jpg"
+	}
 	dst := filepath.Join(dir, kind+ext)
 	tmp := dst + ".tmp"
 	if err := os.WriteFile(tmp, data, 0640); err != nil {
@@ -323,6 +329,14 @@ func (f *Fetcher) CacheImageBytes(itemID, kind string, data []byte) (string, str
 	}
 	if err := os.Rename(tmp, dst); err != nil {
 		_ = os.Remove(tmp)
+		return "", "", err
+	}
+	alternateExt := ".jpg"
+	if ext == alternateExt {
+		alternateExt = ".png"
+	}
+	if err := os.Remove(filepath.Join(dir, kind+alternateExt)); err != nil && !os.IsNotExist(err) {
+		_ = os.Remove(dst)
 		return "", "", err
 	}
 	sum := sha256.Sum256(data)
