@@ -1799,6 +1799,242 @@ func (s *Store) ListPeople(searchTerm string, limit int) ([]Person, error) {
 	return out, rows.Err()
 }
 
+// GenreFilter controls filtering, sorting, and pagination for ListGenres queries.
+type GenreFilter struct {
+	SearchTerm              string
+	NameStartsWith          string
+	NameStartsWithOrGreater string
+	NameLessThan            string
+	SortBy                  string
+	SortOrder               string // "Ascending" | "Descending"
+	StartIndex              int
+	Limit                   int
+}
+
+// StudioFilter controls filtering, sorting, and pagination for ListStudios queries.
+type StudioFilter struct {
+	SearchTerm              string
+	NameStartsWith          string
+	NameStartsWithOrGreater string
+	NameLessThan            string
+	SortBy                  string
+	SortOrder               string // "Ascending" | "Descending"
+	StartIndex              int
+	Limit                   int
+}
+
+// PersonFilter controls filtering, sorting, and pagination for ListPeople queries.
+type PersonFilter struct {
+	SearchTerm         string
+	PersonTypes        []string
+	ExcludePersonTypes []string
+	AppearsInItemID    string
+	SortBy             string
+	SortOrder          string // "Ascending" | "Descending"
+	StartIndex         int
+	Limit              int
+}
+
+// ListGenresFiltered returns distinct genres matching the filter, sorted.
+func (s *Store) ListGenresFiltered(parentID string, f GenreFilter) ([]string, error) {
+	genres, _, err := s.ListGenresPaged(parentID, f, false)
+	return genres, err
+}
+
+// ListGenresPaged returns distinct genres with pagination and total count.
+func (s *Store) ListGenresPaged(parentID string, f GenreFilter, withTotal bool) ([]string, int, error) {
+	return s.facetNamesPaged("item_genres", "genre", "genre_lower", NormalizeID(parentID), facetFilter{
+		searchTerm:              f.SearchTerm,
+		nameStartsWith:          f.NameStartsWith,
+		nameStartsWithOrGreater: f.NameStartsWithOrGreater,
+		nameLessThan:            f.NameLessThan,
+		sortOrder:               f.SortOrder,
+		startIndex:              f.StartIndex,
+		limit:                   f.Limit,
+	}, withTotal)
+}
+
+// ListStudiosFiltered returns distinct studios matching the filter, sorted.
+func (s *Store) ListStudiosFiltered(parentID string, f StudioFilter) ([]string, error) {
+	studios, _, err := s.ListStudiosPaged(parentID, f, false)
+	return studios, err
+}
+
+// ListStudiosPaged returns distinct studios with pagination and total count.
+func (s *Store) ListStudiosPaged(parentID string, f StudioFilter, withTotal bool) ([]string, int, error) {
+	return s.facetNamesPaged("item_studios", "studio", "studio_lower", NormalizeID(parentID), facetFilter{
+		searchTerm:              f.SearchTerm,
+		nameStartsWith:          f.NameStartsWith,
+		nameStartsWithOrGreater: f.NameStartsWithOrGreater,
+		nameLessThan:            f.NameLessThan,
+		sortOrder:               f.SortOrder,
+		startIndex:              f.StartIndex,
+		limit:                   f.Limit,
+	}, withTotal)
+}
+
+// facetFilter holds common filtering options for facet name queries.
+type facetFilter struct {
+	searchTerm              string
+	nameStartsWith          string
+	nameStartsWithOrGreater string
+	nameLessThan            string
+	sortOrder               string
+	startIndex              int
+	limit                   int
+}
+
+// facetNamesPaged lists distinct facet values with filtering, sorting, and pagination.
+func (s *Store) facetNamesPaged(table, valueCol, lowerCol, parentID string, ff facetFilter, withTotal bool) ([]string, int, error) {
+	subWhere := seriesMovieScope
+	subArgs := []any{}
+	if parentID != "" {
+		subWhere += ` AND i.library_id = ?`
+		subArgs = append(subArgs, parentID)
+	}
+	baseWhere := `f.item_id IN (SELECT id FROM items i WHERE ` + subWhere + `)`
+	args := append([]any{}, subArgs...)
+
+	where := baseWhere
+	if term := strings.ToLower(strings.TrimSpace(ff.searchTerm)); term != "" {
+		where += ` AND LOWER(f.` + valueCol + `) LIKE ?`
+		args = append(args, "%"+term+"%")
+	}
+	if sw := strings.ToLower(strings.TrimSpace(ff.nameStartsWith)); sw != "" {
+		where += ` AND LOWER(f.` + lowerCol + `) LIKE ?`
+		args = append(args, sw+"%")
+	}
+	if swg := strings.ToLower(strings.TrimSpace(ff.nameStartsWithOrGreater)); swg != "" {
+		where += ` AND LOWER(f.` + lowerCol + `) >= ?`
+		args = append(args, swg)
+	}
+	if lt := strings.ToLower(strings.TrimSpace(ff.nameLessThan)); lt != "" {
+		where += ` AND LOWER(f.` + lowerCol + `) < ?`
+		args = append(args, lt)
+	}
+
+	orderDir := "ASC"
+	if strings.EqualFold(ff.sortOrder, "Descending") {
+		orderDir = "DESC"
+	}
+
+	// Count total if requested
+	total := 0
+	if withTotal {
+		countQ := `SELECT COUNT(DISTINCT f.` + lowerCol + `) FROM ` + table + ` f WHERE ` + where
+		_ = s.reader().QueryRow(countQ, args...).Scan(&total)
+	}
+
+	limit := ff.limit
+	if limit <= 0 || limit > 500 {
+		limit = 500 // reasonable upper bound to avoid unbounded queries
+	}
+	startIndex := ff.startIndex
+	if startIndex < 0 {
+		startIndex = 0
+	}
+
+	q := `SELECT MIN(f.` + valueCol + `) FROM ` + table + ` f WHERE ` + where +
+		` GROUP BY f.` + lowerCol + ` ORDER BY f.` + lowerCol + ` ` + orderDir +
+		` LIMIT ? OFFSET ?`
+	args = append(args, limit, startIndex)
+
+	rows, err := s.reader().Query(q, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, v)
+	}
+	return nonNilSlice(out), total, rows.Err()
+}
+
+// ListPeopleFiltered returns distinct people matching the filter.
+func (s *Store) ListPeopleFiltered(f PersonFilter) ([]Person, error) {
+	people, _, err := s.ListPeoplePaged(f, false)
+	return people, err
+}
+
+// ListPeoplePaged returns distinct people with pagination and total count.
+func (s *Store) ListPeoplePaged(f PersonFilter, withTotal bool) ([]Person, int, error) {
+	where := `i.kind IN ('Series', 'Movie')`
+	args := []any{}
+
+	if term := strings.ToLower(strings.TrimSpace(f.SearchTerm)); term != "" {
+		where += ` AND ip.name_lower LIKE ?`
+		args = append(args, "%"+term+"%")
+	}
+	if len(f.PersonTypes) > 0 {
+		ph := make([]string, len(f.PersonTypes))
+		for i, pt := range f.PersonTypes {
+			ph[i] = "?"
+			args = append(args, pt)
+		}
+		where += ` AND ip.person_type IN (` + strings.Join(ph, ",") + `)`
+	}
+	if len(f.ExcludePersonTypes) > 0 {
+		ph := make([]string, len(f.ExcludePersonTypes))
+		for i, pt := range f.ExcludePersonTypes {
+			ph[i] = "?"
+			args = append(args, pt)
+		}
+		where += ` AND ip.person_type NOT IN (` + strings.Join(ph, ",") + `)`
+	}
+	if f.AppearsInItemID != "" {
+		where += ` AND ip.item_id = ?`
+		args = append(args, NormalizeID(f.AppearsInItemID))
+	}
+
+	orderDir := "ASC"
+	if strings.EqualFold(f.SortOrder, "Descending") {
+		orderDir = "DESC"
+	}
+
+	// Count total if requested
+	total := 0
+	if withTotal {
+		countQ := `SELECT COUNT(DISTINCT ip.person_id) FROM item_people ip JOIN items i ON i.id = ip.item_id WHERE ` + where
+		_ = s.reader().QueryRow(countQ, args...).Scan(&total)
+	}
+
+	limit := f.Limit
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	startIndex := f.StartIndex
+	if startIndex < 0 {
+		startIndex = 0
+	}
+
+	q := `SELECT MIN(ip.name), MIN(ip.role), MIN(ip.person_type)
+		FROM item_people ip JOIN items i ON i.id = ip.item_id
+		WHERE ` + where + `
+		GROUP BY ip.person_id ORDER BY MIN(ip.name_lower) ` + orderDir + `
+		LIMIT ? OFFSET ?`
+	args = append(args, limit, startIndex)
+
+	rows, err := s.reader().Query(q, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []Person{}
+	for rows.Next() {
+		var p Person
+		if err := rows.Scan(&p.Name, &p.Role, &p.Type); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, p)
+	}
+	return out, total, rows.Err()
+}
+
 // ListStudios returns distinct studios sorted alphabetically.
 func (s *Store) ListStudios(parentID string) ([]string, error) {
 	studios, err := s.facetNames("item_studios", "studio", "studio_lower", NormalizeID(parentID))

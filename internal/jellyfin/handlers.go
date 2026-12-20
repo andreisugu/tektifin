@@ -1902,8 +1902,38 @@ func (h *Handler) handleFavoriteToggle(w http.ResponseWriter, r *http.Request, i
 // --- Genres, People, Studios, Search, Similar & Recommendations ---
 
 func (h *Handler) handleGenres(w http.ResponseWriter, r *http.Request) {
-	parentID := queryAny(r.URL.Query(), "parentId", "ParentId")
-	genres, _ := h.store.ListGenres(parentID)
+	u := currentUser(r)
+	q := r.URL.Query()
+
+	// ACL: userId targeting - self or admin only
+	targetUID := queryAny(q, "userId", "UserId")
+	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
+		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+		return
+	}
+
+	parentID := queryAny(q, "parentId", "ParentId")
+	filter := store.GenreFilter{
+		SearchTerm:              queryAny(q, "searchTerm", "SearchTerm"),
+		NameStartsWith:          queryAny(q, "nameStartsWith", "NameStartsWith"),
+		NameStartsWithOrGreater: queryAny(q, "nameStartsWithOrGreater", "NameStartsWithOrGreater"),
+		NameLessThan:            queryAny(q, "nameLessThan", "NameLessThan"),
+		SortBy:                  queryAny(q, "sortBy", "SortBy"),
+		SortOrder:               queryAny(q, "sortOrder", "SortOrder"),
+		StartIndex:              queryInt(q, 0, "startIndex", "StartIndex"),
+		Limit:                   queryInt(q, 0, "limit", "Limit"),
+	}
+	enableTotal := strings.EqualFold(queryAny(q, "enableTotalRecordCount", "EnableTotalRecordCount"), "true")
+
+	genres, total, err := h.store.ListGenresPaged(parentID, filter, enableTotal)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, "Failed to list genres")
+		return
+	}
+	if !enableTotal {
+		total = len(genres)
+	}
+
 	dtos := make([]BaseItemDto, 0, len(genres))
 	for _, g := range genres {
 		gid := store.DeterministicID("genre:" + strings.ToLower(g))
@@ -1921,14 +1951,37 @@ func (h *Handler) handleGenres(w http.ResponseWriter, r *http.Request) {
 			UserData:          UserItemDataDto{Key: gid, ItemId: gid},
 		})
 	}
-	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: total, StartIndex: filter.StartIndex})
 }
 
 func (h *Handler) handlePersons(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
 	q := r.URL.Query()
-	term := queryAny(q, "searchTerm", "SearchTerm")
-	limit := queryInt(q, 50, "limit", "Limit")
-	people, _ := h.store.ListPeople(term, limit)
+
+	// ACL: userId targeting - self or admin only
+	targetUID := queryAny(q, "userId", "UserId")
+	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
+		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+		return
+	}
+
+	filter := store.PersonFilter{
+		SearchTerm:         queryAny(q, "searchTerm", "SearchTerm"),
+		PersonTypes:        splitMulti(queryAny(q, "personTypes", "PersonTypes")),
+		ExcludePersonTypes: splitMulti(queryAny(q, "excludePersonTypes", "ExcludePersonTypes")),
+		AppearsInItemID:    queryAny(q, "appearsInItemId", "AppearsInItemId"),
+		SortBy:             queryAny(q, "sortBy", "SortBy"),
+		SortOrder:          queryAny(q, "sortOrder", "SortOrder"),
+		StartIndex:         queryInt(q, 0, "startIndex", "StartIndex"),
+		Limit:              queryInt(q, 50, "limit", "Limit"),
+	}
+
+	people, total, err := h.store.ListPeoplePaged(filter, true)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, "Failed to list persons")
+		return
+	}
+
 	dtos := make([]BaseItemDto, 0, len(people))
 	for _, p := range people {
 		pid := store.DeterministicID("person:" + strings.ToLower(p.Name))
@@ -1946,7 +1999,7 @@ func (h *Handler) handlePersons(w http.ResponseWriter, r *http.Request) {
 			UserData:          UserItemDataDto{Key: pid, ItemId: pid},
 		})
 	}
-	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: total, StartIndex: filter.StartIndex})
 }
 
 func (h *Handler) handleGetPerson(w http.ResponseWriter, r *http.Request, nameOrID string) {
@@ -1973,8 +2026,38 @@ func (h *Handler) handleGetPerson(w http.ResponseWriter, r *http.Request, nameOr
 }
 
 func (h *Handler) handleStudios(w http.ResponseWriter, r *http.Request) {
-	parentID := queryAny(r.URL.Query(), "parentId", "ParentId")
-	studios, _ := h.store.ListStudios(parentID)
+	u := currentUser(r)
+	q := r.URL.Query()
+
+	// ACL: userId targeting - self or admin only
+	targetUID := queryAny(q, "userId", "UserId")
+	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
+		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+		return
+	}
+
+	parentID := queryAny(q, "parentId", "ParentId")
+	filter := store.StudioFilter{
+		SearchTerm:              queryAny(q, "searchTerm", "SearchTerm"),
+		NameStartsWith:          queryAny(q, "nameStartsWith", "NameStartsWith"),
+		NameStartsWithOrGreater: queryAny(q, "nameStartsWithOrGreater", "NameStartsWithOrGreater"),
+		NameLessThan:            queryAny(q, "nameLessThan", "NameLessThan"),
+		SortBy:                  queryAny(q, "sortBy", "SortBy"),
+		SortOrder:               queryAny(q, "sortOrder", "SortOrder"),
+		StartIndex:              queryInt(q, 0, "startIndex", "StartIndex"),
+		Limit:                   queryInt(q, 0, "limit", "Limit"),
+	}
+	enableTotal := strings.EqualFold(queryAny(q, "enableTotalRecordCount", "EnableTotalRecordCount"), "true")
+
+	studios, total, err := h.store.ListStudiosPaged(parentID, filter, enableTotal)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, "Failed to list studios")
+		return
+	}
+	if !enableTotal {
+		total = len(studios)
+	}
+
 	dtos := make([]BaseItemDto, 0, len(studios))
 	for _, st := range studios {
 		sid := store.DeterministicID("studio:" + strings.ToLower(st))
@@ -1992,27 +2075,69 @@ func (h *Handler) handleStudios(w http.ResponseWriter, r *http.Request) {
 			UserData:          UserItemDataDto{Key: sid, ItemId: sid},
 		})
 	}
-	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: len(dtos), StartIndex: 0})
+	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: total, StartIndex: filter.StartIndex})
 }
 
 func (h *Handler) handleSearchHints(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	q := r.URL.Query()
+
+	// ACL: userId targeting - self or admin only
+	targetUID := queryAny(q, "userId", "UserId")
+	if targetUID != "" && targetUID != u.ID && !u.IsAdmin {
+		writeJSON(w, http.StatusForbidden, "Cannot access another user's data")
+		return
+	}
+	effectiveUID := u.ID
+	if targetUID != "" {
+		effectiveUID = targetUID
+	}
+
 	term := queryAny(q, "searchTerm", "SearchTerm")
+	startIndex := queryInt(q, 0, "startIndex", "StartIndex")
 	limit := queryInt(q, 24, "limit", "Limit")
+
 	kinds := splitCSV(queryAny(q, "includeItemTypes", "IncludeItemTypes"))
-	if len(kinds) == 0 {
+	excludeKinds := splitCSV(queryAny(q, "excludeItemTypes", "ExcludeItemTypes"))
+	if len(kinds) == 0 && len(excludeKinds) == 0 {
 		kinds = []string{"Series", "Movie", "Episode"}
 	}
-	items, total, _ := h.store.QueryItems(store.ItemFilter{
-		UserID:            u.ID,
+
+	parentID := queryAny(q, "parentId", "ParentId")
+
+	// isMovie / isSeries shortcuts
+	if strings.EqualFold(queryAny(q, "isMovie", "IsMovie"), "true") {
+		kinds = []string{"Movie"}
+	}
+	if strings.EqualFold(queryAny(q, "isSeries", "IsSeries"), "true") {
+		kinds = []string{"Series"}
+	}
+
+	// mediaTypes filter is parsed but not yet applied to QueryItems
+	// (requires ItemFilter.MediaTypes field which is a later wave)
+	_ = splitMulti(queryAny(q, "mediaTypes", "MediaTypes"))
+
+	items, total, err := h.store.QueryItems(store.ItemFilter{
+		UserID:            effectiveUID,
+		ParentID:          parentID,
 		SearchTerm:        term,
 		IncludeKinds:      kinds,
+		ExcludeKinds:      excludeKinds,
 		AllowedLibraryIDs: u.EnabledLibraries,
 		MaxParentalRating: u.MaxParentalRating,
+		StartIndex:        startIndex,
 		Limit:             limit,
 		IncludeSeriesInfo: true,
 	})
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, "Search failed")
+		return
+	}
+
+	// Note: includePeople/includeMedia/includeGenres/includeStudios/includeArtists
+	// are SearchHint DTO field expansion concerns for a later shared-DTO wave.
+	// The current SearchHint struct does not support these fields yet.
+
 	hints := make([]SearchHint, 0, len(items))
 	for _, it := range items {
 		sh := SearchHint{
