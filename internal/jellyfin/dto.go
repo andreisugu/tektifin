@@ -727,7 +727,7 @@ func toCollectionDto(col store.Collection, serverID string) BaseItemDto {
 func toUpcomingEpisodeDto(u store.UpcomingEpisode, serverID string) BaseItemDto {
 	sn, en := u.SeasonNum, u.EpisodeNum
 	id := store.DeterministicID(fmt.Sprintf("upcoming:%s:S%dE%d", u.SeriesID, u.SeasonNum, u.EpisodeNum))
-	return BaseItemDto{
+	dto := BaseItemDto{
 		Name:              u.Name,
 		ServerId:          serverID,
 		Id:                id,
@@ -746,6 +746,11 @@ func toUpcomingEpisodeDto(u store.UpcomingEpisode, serverID string) BaseItemDto 
 		BackdropImageTags: []string{},
 		UserData:          UserItemDataDto{Key: id, ItemId: id},
 	}
+	if parsed, err := time.Parse("2006-01-02", u.AirDate); err == nil {
+		year := parsed.Year()
+		dto.ProductionYear = &year
+	}
+	return dto
 }
 
 func toBaseItemDto(it *store.Item, serverID string, includeMediaSources bool) BaseItemDto {
@@ -796,9 +801,17 @@ func toBaseItemDtoForUser(it *store.Item, serverID string, includeMediaSources b
 	if it.Tagline != "" {
 		dto.Taglines = []string{it.Tagline}
 	}
-	if it.Year > 0 {
-		y := it.Year
-		dto.ProductionYear = &y
+	year := it.Year
+	if year == 0 {
+		premiere := strings.TrimSpace(it.PremiereDate)
+		if len(premiere) >= 10 {
+			if parsed, err := time.Parse("2006-01-02", premiere[:10]); err == nil {
+				year = parsed.Year()
+			}
+		}
+	}
+	if year > 0 {
+		dto.ProductionYear = &year
 	}
 	if it.Rating > 0 {
 		r := it.Rating

@@ -43,10 +43,12 @@ func p17BoolParamP17(w http.ResponseWriter, q map[string][]string, key string) (
 func p17ClientDTOOptionsP17(enableUserData, enableImages *bool) dtoWireOptionsP17 {
 	omitUserData := enableUserData != nil && !*enableUserData
 	omitImages := enableImages != nil && !*enableImages
+	// Official 10.10.7 emits ImageBlurHashes even when no hashes exist. With
+	// enableImages=false it emits an empty object rather than the real hashes.
 	return dtoWireOptionsP17{
 		omitUserData:             omitUserData,
 		omitImages:               omitImages,
-		emitEmptyImageBlurHashes: omitImages,
+		emitEmptyImageBlurHashes: true,
 	}
 }
 

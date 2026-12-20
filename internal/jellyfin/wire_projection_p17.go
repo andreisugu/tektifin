@@ -55,7 +55,12 @@ func (w baseItemDTOWireP17) MarshalJSON() ([]byte, error) {
 		out.ImageTags = &w.dto.ImageTags
 		out.BackdropImageTags = &w.dto.BackdropImageTags
 	}
-	if len(w.dto.ImageBlurHashes) > 0 || w.options.emitEmptyImageBlurHashes {
+	if w.options.omitImages {
+		if w.options.emitEmptyImageBlurHashes {
+			empty := map[string]map[string]string{}
+			out.ImageBlurHashes = &empty
+		}
+	} else if len(w.dto.ImageBlurHashes) > 0 || w.options.emitEmptyImageBlurHashes {
 		if w.dto.ImageBlurHashes == nil {
 			empty := map[string]map[string]string{}
 			out.ImageBlurHashes = &empty
