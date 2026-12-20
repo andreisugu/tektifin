@@ -58,14 +58,15 @@ type SeriesMeta struct {
 
 // EpisodeMeta holds per-episode title/overview/airdate/still from TVMaze, TMDB, or a local .nfo sidecar.
 type EpisodeMeta struct {
-	Title        string
-	Overview     string
-	PremiereDate string
-	Rating       float64
-	SeasonNum    int
-	EpisodeNum   int
-	RuntimeMin   int
-	ThumbURL     string
+	Title          string
+	Overview       string
+	PremiereDate   string
+	Rating         float64
+	SeasonNum      int
+	EpisodeNum     int
+	RuntimeMin     int
+	ThumbURL       string
+	OfficialRating string
 }
 
 // MovieMeta holds fetched metadata for a Movie.

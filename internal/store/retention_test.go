@@ -70,8 +70,12 @@ func TestPruneStaleSessions(t *testing.T) {
 }
 
 // TestPropagateSeriesParentalRating pins the inheritance rule that keeps a
-// restricted user out of a mature show's episodes: a Series rating reaches its
-// Season and Episode rows, an explicit higher rating is never downgraded, and
+// restricted user out of a mature show's episodes under the official 10.10.7
+// model (digest-pinned probes Q1-Q3): the Series' numeric level reaches its
+// unrated Season and Episode rows, official_rating itself is NEVER copied
+// (it is direct-only), a child with its own rating keeps its own string and
+// level even when lower than the series' (own-wins, probe Q2), the raise is
+// one-sided (probe Q3: a plain refresh never lowers inherited values), and
 // the "latest" ordering is unaffected because updated_at is not touched.
 func TestPropagateSeriesParentalRating(t *testing.T) {
 	st, err := Open(":memory:")
@@ -87,19 +91,41 @@ func TestPropagateSeriesParentalRating(t *testing.T) {
 	serID := DeterministicID("series:Shows/Grown")
 	seaID := DeterministicID("season:Shows/Grown:S1")
 	epID := DeterministicID("episode:Shows/Grown/S01E01.mkv")
-	customEpID := DeterministicID("episode:Shows/Grown/S01E02.mkv")
+	higherEpID := DeterministicID("episode:Shows/Grown/S01E02.mkv")
+	lowerEpID := DeterministicID("episode:Shows/Grown/S01E03.mkv")
 
+	// Children are upserted BEFORE the series row exists, so the own-wins
+	// derivation in UpsertItem falls back to 0 for the unrated ones and
+	// propagation below is what repairs them (the scanner order can do this).
 	items := []*Item{
-		{ID: serID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Grown", OfficialRating: "TV-MA"},
 		{ID: seaID, LibraryID: libID, ParentID: serID, SeriesID: serID, Kind: "Season", Name: "Season 1", SeasonNum: 1},
 		{ID: epID, LibraryID: libID, ParentID: seaID, SeriesID: serID, SeasonID: seaID, Kind: "Episode", Name: "Pilot", SeasonNum: 1, EpisodeNum: 1},
-		// A row that already carries its own, higher level must survive untouched.
-		{ID: customEpID, LibraryID: libID, ParentID: seaID, SeriesID: serID, SeasonID: seaID, Kind: "Episode", Name: "Uncut", OfficialRating: "NC-17", SeasonNum: 1, EpisodeNum: 2},
+		// Own HIGHER rating than the series: must keep its own string and level.
+		{ID: higherEpID, LibraryID: libID, ParentID: seaID, SeriesID: serID, SeasonID: seaID, Kind: "Episode", Name: "Uncut", OfficialRating: "NC-17", SeasonNum: 1, EpisodeNum: 2},
+		// Own LOWER rating than the series: own-wins pin from probe Q2 — the
+		// old max() propagation used to raise this child to the series level.
+		{ID: lowerEpID, LibraryID: libID, ParentID: seaID, SeriesID: serID, SeasonID: seaID, Kind: "Episode", Name: "Edited", OfficialRating: "TV-PG", SeasonNum: 1, EpisodeNum: 3},
 	}
 	for _, it := range items {
 		if err := st.UpsertItem(it); err != nil {
 			t.Fatalf("upsert %s: %v", it.Name, err)
 		}
+	}
+
+	// Precondition: unrated children sit at 0 while the series row is missing.
+	for _, id := range []string{seaID, epID} {
+		var lvl int
+		if err := st.reader().QueryRow(`SELECT parental_level FROM items WHERE id = ?`, id).Scan(&lvl); err != nil {
+			t.Fatalf("read level: %v", err)
+		}
+		if lvl != 0 {
+			t.Fatalf("precondition: %s parental_level = %d, want 0 before the series row exists", id, lvl)
+		}
+	}
+
+	// The series row arrives with its rating.
+	if err := st.UpsertItem(&Item{ID: serID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Grown", OfficialRating: "TV-MA"}); err != nil {
+		t.Fatalf("upsert series: %v", err)
 	}
 
 	before, err := st.GetItem(epID, "", false)
@@ -111,74 +137,94 @@ func TestPropagateSeriesParentalRating(t *testing.T) {
 		t.Fatalf("propagate: %v", err)
 	}
 
-	gotSea, err := st.GetItem(seaID, "", false)
-	if err != nil {
-		t.Fatal(err)
+	// The numeric level reaches the unrated children...
+	for _, id := range []string{seaID, epID} {
+		var lvl int
+		var rating string
+		if err := st.reader().QueryRow(`SELECT parental_level, official_rating FROM items WHERE id = ?`, id).Scan(&lvl, &rating); err != nil {
+			t.Fatalf("read %s: %v", id, err)
+		}
+		if lvl != RatingLevel("TV-MA") {
+			t.Fatalf("%s parental_level = %d, want %d", id, lvl, RatingLevel("TV-MA"))
+		}
+		// ...but the rating string itself is direct-only and is never copied.
+		if rating != "" {
+			t.Fatalf("%s official_rating = %q, want empty (direct-only, probe Q1)", id, rating)
+		}
 	}
-	if gotSea.OfficialRating != "TV-MA" {
-		t.Fatalf("season rating = %q, want TV-MA", gotSea.OfficialRating)
-	}
+
 	gotEp, err := st.GetItem(epID, "", false)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if gotEp.OfficialRating != "TV-MA" {
-		t.Fatalf("episode rating = %q, want TV-MA", gotEp.OfficialRating)
 	}
 	if gotEp.UpdatedAt != before.UpdatedAt {
 		t.Fatalf("propagation bumped updated_at from %d to %d", before.UpdatedAt, gotEp.UpdatedAt)
 	}
 
-	// The parental level, not just the label, must reach the SQL filter.
-	var lvl int
-	if err := st.reader().QueryRow(`SELECT parental_level FROM items WHERE id = ?`, epID).Scan(&lvl); err != nil {
-		t.Fatalf("read parental_level: %v", err)
+	// Own-rated children keep their own string and level in both directions.
+	var higherRating, lowerRating string
+	var higherLvl, lowerLvl int
+	if err := st.reader().QueryRow(`SELECT official_rating, parental_level FROM items WHERE id = ?`, higherEpID).Scan(&higherRating, &higherLvl); err != nil {
+		t.Fatalf("read higher episode: %v", err)
 	}
-	if lvl != RatingLevel("TV-MA") {
-		t.Fatalf("episode parental_level = %d, want %d", lvl, RatingLevel("TV-MA"))
+	if higherRating != "NC-17" || higherLvl != RatingLevel("NC-17") {
+		t.Fatalf("own-higher episode rewritten to %q/%d", higherRating, higherLvl)
 	}
-	var customLvl int
-	var customRating string
-	if err := st.reader().QueryRow(`SELECT parental_level, official_rating FROM items WHERE id = ?`, customEpID).Scan(&customLvl, &customRating); err != nil {
-		t.Fatalf("read custom episode: %v", err)
+	if err := st.reader().QueryRow(`SELECT official_rating, parental_level FROM items WHERE id = ?`, lowerEpID).Scan(&lowerRating, &lowerLvl); err != nil {
+		t.Fatalf("read lower episode: %v", err)
 	}
-	if customRating != "NC-17" || customLvl != RatingLevel("NC-17") {
-		t.Fatalf("explicitly rated episode was rewritten to %q/%d", customRating, customLvl)
+	if lowerRating != "TV-PG" || lowerLvl != RatingLevel("TV-PG") {
+		t.Fatalf("own-lower episode rewritten to %q/%d (own-wins violated)", lowerRating, lowerLvl)
 	}
 
-	// The capped query the API runs must now exclude the mature episode.
+	// The capped query the API runs must exclude the inherited TV-MA episode
+	// while the own-lower-rated episode stays visible (probe Q2 list ACL:
+	// own-wins with ancestor fallback).
 	items2, _, err := st.QueryItems(ItemFilter{
 		IncludeKinds:      []string{"Episode"},
 		SeriesID:          serID,
-		MaxParentalRating: 5,
+		MaxParentalRating: RatingLevel("PG"),
 		Limit:             50,
 	})
 	if err != nil {
 		t.Fatalf("query with cap: %v", err)
 	}
+	gotIDs := map[string]bool{}
 	for _, it := range items2 {
-		if it.ID == epID {
-			t.Fatal("capped query still returned the TV-MA episode")
-		}
+		gotIDs[it.ID] = true
 	}
-	// An unrestricted filter still sees it.
+	if gotIDs[epID] {
+		t.Fatal("capped query still returned the inherited TV-MA episode")
+	}
+	if gotIDs[higherEpID] {
+		t.Fatal("capped query returned the own-NC-17 episode")
+	}
+	if !gotIDs[lowerEpID] {
+		t.Fatal("capped query hid the own-TV-PG episode (own-wins violated, probe Q2)")
+	}
+	// An unrestricted filter still sees everything.
 	all, _, err := st.QueryItems(ItemFilter{IncludeKinds: []string{"Episode"}, SeriesID: serID, Limit: 50})
 	if err != nil {
 		t.Fatalf("query without cap: %v", err)
 	}
-	found := false
-	for _, it := range all {
-		if it.ID == epID {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("uncapped query lost the episode")
+	if len(all) != 3 {
+		t.Fatalf("uncapped query returned %d episodes, want 3", len(all))
 	}
 
-	// Propagation is idempotent and cheap to re-run.
+	// Propagation is idempotent, raise-only, and cheap to re-run.
 	if err := st.PropagateSeriesParentalRating(serID, "TV-MA"); err != nil {
 		t.Fatalf("re-propagate: %v", err)
+	}
+	// A lower rating must never lower an inherited level (probe Q3 asymmetry).
+	if err := st.PropagateSeriesParentalRating(serID, "TV-PG"); err != nil {
+		t.Fatalf("propagate lower rating: %v", err)
+	}
+	var lvl int
+	if err := st.reader().QueryRow(`SELECT parental_level FROM items WHERE id = ?`, epID).Scan(&lvl); err != nil {
+		t.Fatalf("read level after lower propagate: %v", err)
+	}
+	if lvl != RatingLevel("TV-MA") {
+		t.Fatalf("raise-only violated: level dropped to %d after propagating a lower rating", lvl)
 	}
 	if err := st.PropagateSeriesParentalRating("", "TV-MA"); err != nil {
 		t.Fatalf("propagate with no series id must be a no-op: %v", err)

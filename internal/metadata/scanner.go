@@ -630,8 +630,10 @@ func (sc *Scanner) scanShowFolderChildren(ctx context.Context, lib store.Library
 
 	// Apply local custom folder art & tvshow.nfo overrides immediately if present!
 	sc.applyLocalFolderAssets(ctx, serItem, localArt, forceMetadata)
-	// tvshow.nfo carries <mpaa>; hand it to the seasons and episodes already
-	// cached so the parental cap gates them.
+	// tvshow.nfo carries <mpaa>; raise the parental LEVEL of the already-cached
+	// unrated seasons and episodes so the parental cap gates them. The rating
+	// string itself is direct-only (official probe Q1) and is never copied down;
+	// episodes read their own episode NFO mpaa in saveEpisode instead.
 	sc.propagateParentalRating(serItem)
 
 	// A newly discovered episode must bubble its Series to the front of Latest /
@@ -1778,9 +1780,12 @@ func (sc *Scanner) applyLocalFolderAssets(ctx context.Context, it *store.Item, a
 	}
 }
 
-// propagateParentalRating copies a show's official rating onto its already-cached
-// seasons and episodes, so the parental cap can gate them. Without it a Series
-// rating never reaches its episodes and a capped user sees the whole show.
+// propagateParentalRating raises the parental level of a show's already-cached
+// unrated seasons and episodes to the series' level, so the parental cap can
+// gate them. Only the numeric level propagates (raise-only, matching official's
+// plain-refresh asymmetry from probe Q3); official_rating stays direct-only.
+// Without it a Series rating never reaches its episodes and a capped user sees
+// the whole show.
 func (sc *Scanner) propagateParentalRating(ser *store.Item) {
 	if ser == nil || ser.OfficialRating == "" {
 		return
@@ -1838,6 +1843,16 @@ func (sc *Scanner) applyLocalEpisodeSidecars(ctx context.Context, epItem *store.
 				if nfo.Rating > 0 {
 					epItem.Rating = nfo.Rating
 				}
+				// Official 10.10.7 reads <mpaa> from the episode's OWN episodedetails
+				// NFO (digest-pinned probe Q2/S2); the series tvshow.nfo mpaa is never
+				// handed down anymore. The NFO is the episode's direct rating source,
+				// so a parsed sidecar rewrites the stored rating from it: a metadata
+				// refresh restores true direct values on databases that still carry
+				// ratings the old propagation copied onto children - direct episode
+				// ratings survive because their mpaa is parsed here, while propagated
+				// copies on unrated episodes are cleared. Plain periodic scans keep
+				// the P2-7 frugality gate above and do not re-parse fetched episodes.
+				epItem.OfficialRating = nfo.OfficialRating
 				epItem.MetadataFetched = true
 			}
 		}

@@ -514,8 +514,12 @@ func TestRemoteSubtitleHandlersEnforceItemAccess(t *testing.T) {
 	}
 }
 
-// TestSeriesRatingEditPropagates covers POST /Items/{id}: editing a Series' rating
-// must reach the Seasons and Episodes the parental cap reads.
+// TestSeriesRatingEditPropagates covers POST /Items/{id}: editing a Series'
+// rating must reach the Seasons and Episodes the parental cap reads. Under the
+// official 10.10.7 model (digest-pinned probes Q1-Q3) only the numeric level
+// propagates and only to UNRATED children: a child with its own direct rating
+// keeps it (own-wins, probe Q2), so the own-TV-PG episode stays visible to the
+// PG-capped child while the unrated season inherits the new TV-MA level.
 func TestSeriesRatingEditPropagates(t *testing.T) {
 	e := newACLEnv(t)
 
@@ -528,25 +532,46 @@ func TestSeriesRatingEditPropagates(t *testing.T) {
 	rec = e.do(http.MethodPost, "/Items/"+e.familySeries.ID, e.adminTok, `{"OfficialRating":"TV-MA"}`)
 	e.requireStatus(t, rec, http.StatusNoContent, "admin editing the series rating")
 
-	// Season and Episode inherit the new level, so a PG-capped query sees neither.
-	for _, kind := range []string{"Season", "Episode"} {
-		got, total, err := e.st.QueryItems(store.ItemFilter{
-			SeriesID:          e.familySeries.ID,
-			IncludeKinds:      []string{kind},
-			MaxParentalRating: store.RatingLevel("PG"),
-			Limit:             10,
-		})
-		if err != nil {
-			t.Fatalf("query %s under the PG cap: %v", kind, err)
-		}
-		if total != 0 || len(got) != 0 {
-			t.Fatalf("re-rated %s still passes the PG cap: %d rows", kind, len(got))
-		}
+	// The unrated Season inherits the new level, so a PG-capped query sees it no more.
+	got, total, err := e.st.QueryItems(store.ItemFilter{
+		SeriesID:          e.familySeries.ID,
+		IncludeKinds:      []string{"Season"},
+		MaxParentalRating: store.RatingLevel("PG"),
+		Limit:             10,
+	})
+	if err != nil {
+		t.Fatalf("query Season under the PG cap: %v", err)
+	}
+	if total != 0 || len(got) != 0 {
+		t.Fatalf("re-rated unrated Season still passes the PG cap: %d rows", len(got))
 	}
 
+	// Own-wins (probe Q2): the episode carries its OWN direct TV-PG rating, so
+	// it keeps its own level and remains visible to the PG-capped child even
+	// though the series was re-rated TV-MA. The rating string is never copied
+	// onto it either (direct-only, probe Q1).
+	got, total, err = e.st.QueryItems(store.ItemFilter{
+		SeriesID:          e.familySeries.ID,
+		IncludeKinds:      []string{"Episode"},
+		MaxParentalRating: store.RatingLevel("PG"),
+		Limit:             10,
+	})
+	if err != nil {
+		t.Fatalf("query Episode under the PG cap: %v", err)
+	}
+	if total != 1 || len(got) != 1 || got[0].ID != e.familyEp.ID {
+		t.Fatalf("own-wins violated: PG-capped episode query returned %d rows (total %d), want only the own-TV-PG episode", len(got), total)
+	}
+	if got[0].OfficialRating != "TV-PG" {
+		t.Fatalf("own episode rating rewritten to %q, want its direct TV-PG", got[0].OfficialRating)
+	}
+
+	// The child keeps access to the own-rated episode (canAccessItem is
+	// own-wins with series fallback; the official detail-GET 404 for this
+	// shape is an accepted, unproven-mechanism divergence - probe S3).
 	rec = e.do(http.MethodGet, "/Items/"+e.familyEp.ID+"/PlaybackInfo", e.kidTok, "")
-	if rec.Code == http.StatusOK {
-		t.Fatalf("kid still reached an episode the series re-rated as TV-MA: %s", truncateBody(rec.Body.String()))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("kid lost the own-TV-PG episode after the series re-rate: %d (body=%s)", rec.Code, truncateBody(rec.Body.String()))
 	}
 }
 

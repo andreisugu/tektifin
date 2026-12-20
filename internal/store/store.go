@@ -606,15 +606,27 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 	return s.backfillFacets()
 }
 
-// backfillInheritedParentalLevels copies each Series' rating onto the Season and
-// Episode rows that still have no level of their own. One statement, idempotent,
-// and it never touches updated_at so "latest" ordering is unaffected.
+// backfillInheritedParentalLevels raises the parental_level of unrated Season
+// and Episode rows to their Series row's level. One statement, idempotent, and
+// it never touches updated_at so "latest" ordering is unaffected.
+//
+// Official 10.10.7 (digest-pinned probe Q1): OfficialRating is a DIRECT-only
+// property — child DTOs omit the key entirely unless the item has its own
+// rating, and inheritance exists only via the computed
+// InheritedParentalRatingValue (BaseItem.cs:669, :1568). official_rating is
+// therefore never copied here; only the numeric level is inherited. Rows that
+// already carry an own official_rating keep their own level (own-wins, probe
+// Q2). Databases upgraded from builds that propagated official_rating onto
+// children keep those stale strings: they are indistinguishable from direct
+// ratings, so they are deliberately NOT heuristic-cleared — a metadata refresh
+// re-parses each item's own NFO and rewrites official_rating from it (episode
+// mpaa is parsed since the P17 rating work), restoring true direct values.
 func (s *Store) backfillInheritedParentalLevels() error {
 	_, err := s.db.Exec(`
 		UPDATE items
-		SET official_rating = (SELECT p.official_rating FROM items p WHERE p.id = items.series_id),
-		    parental_level  = (SELECT p.parental_level  FROM items p WHERE p.id = items.series_id)
+		SET parental_level = (SELECT p.parental_level FROM items p WHERE p.id = items.series_id)
 		WHERE parental_level = 0
+		  AND official_rating = ''
 		  AND series_id != ''
 		  AND kind IN ('Season', 'Episode')
 		  AND EXISTS (SELECT 1 FROM items p WHERE p.id = items.series_id AND p.parental_level > 0)`)
@@ -864,9 +876,14 @@ func (s *Store) backfillParentalLevels() error {
 	return tx.Commit()
 }
 
-// PropagateSeriesParentalRating copies a Series' official rating onto the Season
-// and Episode rows that are unrated or below it, so the parental cap can gate
-// them. updated_at is left alone: inheriting a rating must not reorder "latest".
+// PropagateSeriesParentalRating raises the parental_level of a Series' unrated
+// Season and Episode rows to the series' level, so the parental cap can gate
+// them. official_rating is never written: per the official 10.10.7 probe (Q1)
+// it is direct-only, and per Q2 the list ACL is own-wins — a child with its own
+// rating keeps its own level even when it is lower than the series'. The raise
+// is one-sided (parental_level < ?): probe Q3 proved a plain refresh never
+// lowers or clears inherited values, so removal asymmetry matches official.
+// updated_at is left alone: inheriting a level must not reorder "latest".
 func (s *Store) PropagateSeriesParentalRating(seriesID, officialRating string) error {
 	seriesID = NormalizeID(seriesID)
 	officialRating = strings.TrimSpace(officialRating)
@@ -876,11 +893,12 @@ func (s *Store) PropagateSeriesParentalRating(seriesID, officialRating string) e
 	lvl := RatingLevel(officialRating)
 	_, err := s.db.Exec(`
 		UPDATE items
-		SET official_rating = ?, parental_level = ?
+		SET parental_level = ?
 		WHERE series_id = ?
 		  AND kind IN ('Season', 'Episode')
-		  AND (official_rating = '' OR parental_level < ?)`,
-		officialRating, lvl, seriesID, lvl)
+		  AND official_rating = ''
+		  AND parental_level < ?`,
+		lvl, seriesID, lvl)
 	return err
 }
 

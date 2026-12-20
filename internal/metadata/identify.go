@@ -68,7 +68,9 @@ func ParseSeriesNFO(raw []byte) *SeriesMeta {
 	}
 }
 
-// ParseEpisodeNFO extracts a Kodi/Jellyfin <episodedetails> sidecar (title, plot, aired, rating, season, episode).
+// ParseEpisodeNFO extracts a Kodi/Jellyfin <episodedetails> sidecar (title, plot, aired, rating, season, episode, mpaa).
+// Official 10.10.7 reads <mpaa> from episode-level NFOs (digest-pinned probe Q2/S2),
+// so an mpaa-only sidecar is a valid document too.
 func ParseEpisodeNFO(raw []byte) *EpisodeMeta {
 	if len(raw) == 0 {
 		return nil
@@ -80,20 +82,22 @@ func ParseEpisodeNFO(raw []byte) *EpisodeMeta {
 		Rating  float64 `xml:"rating"`
 		Season  int     `xml:"season"`
 		Episode int     `xml:"episode"`
+		MPAA    string  `xml:"mpaa"`
 	}
 	if xml.Unmarshal(raw, &doc) != nil {
 		return nil
 	}
-	if doc.Title == "" && doc.Plot == "" && doc.Aired == "" {
+	if doc.Title == "" && doc.Plot == "" && doc.Aired == "" && strings.TrimSpace(doc.MPAA) == "" {
 		return nil
 	}
 	return &EpisodeMeta{
-		Title:        strings.TrimSpace(doc.Title),
-		Overview:     strings.TrimSpace(doc.Plot),
-		PremiereDate: strings.TrimSpace(doc.Aired),
-		Rating:       doc.Rating,
-		SeasonNum:    doc.Season,
-		EpisodeNum:   doc.Episode,
+		Title:          strings.TrimSpace(doc.Title),
+		Overview:       strings.TrimSpace(doc.Plot),
+		PremiereDate:   strings.TrimSpace(doc.Aired),
+		Rating:         doc.Rating,
+		SeasonNum:      doc.Season,
+		EpisodeNum:     doc.Episode,
+		OfficialRating: strings.TrimSpace(doc.MPAA),
 	}
 }
 

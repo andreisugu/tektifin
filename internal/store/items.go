@@ -281,6 +281,14 @@ func (s *Store) UpsertItem(it *Item) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	// parental_level is own-wins with ancestor fallback, matching official
+	// 10.10.7 InheritedParentalRatingValue (probe Q2): a Season/Episode with its
+	// OWN official_rating keeps its own RatingLevel - even when lower than the
+	// series' - and only an unrated child derives the level from its series row
+	// (episodes and seasons both carry series_id; the nearest-ancestor nuance for
+	// rated Seasons is unproven, so no season-link inheritance). The lookup stays
+	// inside this single INSERT (no per-upsert round trip); a missing series row
+	// falls back to 0 and propagation/backfill repairs it later, as today.
 	if _, err := tx.Exec(`
 		INSERT INTO items(
 			id, library_id, parent_id, series_id, season_id, kind,
@@ -292,7 +300,10 @@ func (s *Store) UpsertItem(it *Item) error {
 			primary_blurhash, backdrop_blurhash,
 			thumb_url, chapters_json, segments_json, segments_fetched, people_json, versions_json,
 			parental_level, created_at, updated_at
-		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ? IN ('Season','Episode') AND ? = '' THEN
+				COALESCE((SELECT p.parental_level FROM items p WHERE p.id = ?), 0)
+			ELSE ?
+			END,?,?)
 		ON CONFLICT(id) DO UPDATE SET
 			library_id = excluded.library_id,
 			parent_id = excluded.parent_id,
@@ -345,7 +356,7 @@ func (s *Store) UpsertItem(it *Item) error {
 		boolInt(it.Probed), boolInt(it.MetadataFetched), it.PrimaryImageTag, it.BackdropImageTag, it.ThumbImageTag, it.LogoImageTag,
 		it.PrimaryBlurHash, it.BackdropBlurHash,
 		it.ThumbURL, string(chaptersJSON), string(segmentsJSON), boolInt(it.SegmentsFetched), string(peopleJSON), string(versionsJSON),
-		RatingLevel(it.OfficialRating), it.CreatedAt, it.UpdatedAt,
+		it.Kind, it.OfficialRating, it.SeriesID, RatingLevel(it.OfficialRating), it.CreatedAt, it.UpdatedAt,
 	); err != nil {
 		return err
 	}
