@@ -1394,14 +1394,43 @@ func (h *Handler) handleNextUpForSeries(w http.ResponseWriter, r *http.Request, 
 }
 
 func (h *Handler) serveNextUp(w http.ResponseWriter, r *http.Request, seriesID string) {
-	u := currentUser(r)
 	q := r.URL.Query()
+	startIndex, ok := p17Int32ParamP17(w, q, "startIndex", 0)
+	if !ok {
+		return
+	}
+	limit, ok := p17Int32ParamP17(w, q, "limit", 20)
+	if !ok {
+		return
+	}
+	enableTotal, ok := p17BoolParamP17(w, q, "enableTotalRecordCount")
+	if !ok {
+		return
+	}
+	enableUserData, ok := p17BoolParamP17(w, q, "enableUserData")
+	if !ok {
+		return
+	}
+	enableImages, ok := p17BoolParamP17(w, q, "enableImages")
+	if !ok {
+		return
+	}
+	enableResumable, ok := p17BoolParamP17(w, q, "enableResumable")
+	if !ok {
+		return
+	}
+	// PROBE-NEEDED: nextUpDateCutoff (including the captured zero-valued 400),
+	// disableFirstEpisode, and enableRewatching semantics remain unimplemented.
 	parentID := queryAny(q, "parentId", "ParentId")
 	if seriesID == "" {
 		seriesID = queryAny(q, "seriesId", "SeriesId")
 	}
-	limit := queryInt(q, 20, "limit", "Limit")
-	enableResumable := strings.EqualFold(queryAny(q, "enableResumable", "EnableResumable"), "true")
+	// PROBE-NEEDED: NextUp's unknown-user wire shape is not captured; the
+	// shared resolver currently uses the proven UserData ProblemDetails shape.
+	u, ok := h.resolveUserDataTargetP17(w, r, "")
+	if !ok {
+		return
+	}
 	// A pinned series is user input, so it needs the same access rule as the
 	// episodes it would return; MAX/NextUp otherwise infers series from history.
 	if seriesID != "" {
@@ -1415,16 +1444,15 @@ func (h *Handler) serveNextUp(w http.ResponseWriter, r *http.Request, seriesID s
 			return
 		}
 	}
-	items, total, err := h.store.NextUpItems(u.ID, parentID, seriesID, u.EnabledLibraries, limit, enableResumable, u.MaxParentalRating)
+	includeTotal := enableTotal == nil || *enableTotal
+	resumable := enableResumable != nil && *enableResumable
+	items, total, err := h.store.NextUpItemsPagedP17(u.ID, parentID, seriesID, u.EnabledLibraries, u.MaxParentalRating, startIndex, limit, resumable, includeTotal)
 	if err != nil {
-		writeJSON(w, http.StatusOK, QueryResult{Items: []BaseItemDto{}})
+		writeWireException(w, wireExceptionInternal)
 		return
 	}
-	dtos := make([]BaseItemDto, 0, len(items))
-	for _, it := range items {
-		dtos = append(dtos, toBaseItemDto(it, h.serverID, false))
-	}
-	writeJSON(w, http.StatusOK, QueryResult{Items: dtos, TotalRecordCount: total, StartIndex: 0})
+	dtos := p17ClientItemDTOsP17(items, u, h.serverID)
+	writeJSON(w, http.StatusOK, newQueryResultWireP17(dtos, total, startIndex, p17ClientDTOOptionsP17(enableUserData, enableImages)))
 }
 
 func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {

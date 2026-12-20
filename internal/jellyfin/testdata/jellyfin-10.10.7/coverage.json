@@ -2040,7 +2040,7 @@
    "operationId": "GetNextUp",
    "tag": "TvShows",
    "status": "implemented",
-   "note": "reads limit/seriesId/parentId/enableResumable only of 15 query params"
+   "note": "self/admin userId target ACL; strict Int32/boolean parsing and UserData/image omission; set-based SQL startIndex/limit paging without the legacy 100-series window; independent eligible-candidate total survives empty/deep/nonpositive-limit pages while disabled count is 0; seriesId/parentId/enableResumable and pinned-series ACL preserved; nextUpDateCutoff (zero officially 400), disableFirstEpisode, enableRewatching, fields/imageTypeLimit/enableImageTypes, unknown-user shape, and no-remaining-episode total semantics PROBE-NEEDED"
   },
   {
    "method": "GET",

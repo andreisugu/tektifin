@@ -1068,7 +1068,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Shows/NextUp` | implemented | Q15 | reads limit/seriesId/parentId/enableResumable only of 15 query params |
+| GET | `/Shows/NextUp` | implemented | Q15 | self/admin userId target ACL; strict Int32/boolean parsing and UserData/image omission; set-based SQL startIndex/limit paging without the legacy 100-series window; independent eligible-candidate total survives empty/deep/nonpositive-limit pages while disabled count is 0; seriesId/parentId/enableResumable and pinned-series ACL preserved; nextUpDateCutoff (zero officially 400), disableFirstEpisode, enableRewatching, fields/imageTypeLimit/enableImageTypes, unknown-user shape, and no-remaining-episode total semantics PROBE-NEEDED |
 | GET | `/Shows/Upcoming` | implemented | Q9 | SQL startIndex/limit paging with page-length totals enabled/disabled; zero limit empty, negative limit defaults 30, negative start uses zero offset and echoes; self/admin userId target ACL, strict Int32/booleans and DTO omissions; local positive cap 100 (official >100 and unknown-user shape PROBE-NEEDED) |
 | GET | `/Shows/{seriesId}/Episodes` | implemented | Q14 | honors season/startIndex/limit/sortBy subset; BaseItemDto field omissions apply |
 | GET | `/Shows/{seriesId}/Seasons` | implemented | Q9 | BaseItemDto field omissions apply; ignores image/userdata query params |
