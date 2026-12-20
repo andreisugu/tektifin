@@ -2276,8 +2276,8 @@ func TestFullAuditPlaylists(t *testing.T) {
 		if len(list.Items) != 0 {
 			t.Fatalf("playlist survived deletion: %v", auditIDs(list))
 		}
-		if rec := f.do(http.MethodDelete, "/Items/"+playlistID, f.tok, ""); rec.Code != http.StatusForbidden {
-			t.Fatalf("deleting a missing playlist = %d, want 403", rec.Code)
+		if rec := f.do(http.MethodDelete, "/Items/"+playlistID, f.tok, ""); rec.Code != http.StatusNotFound {
+			t.Fatalf("deleting a missing playlist as admin = %d, want 404", rec.Code)
 		}
 	})
 }

@@ -261,11 +261,25 @@ func (h *Handler) handleP22DeleteItems(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleP22DeleteItem(w http.ResponseWriter, r *http.Request, itemID string) {
-	if _, ok := p22RequireAdmin(w, r); !ok {
+	u, ok := p22RequireUser(w, r)
+	if !ok {
 		return
 	}
 	if h.store == nil {
 		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	// Preserve playlist owner deletion on DELETE /Items/{id}.
+	if err := h.store.DeletePlaylist(u.ID, itemID); err == nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if !u.IsAdmin {
+		writeAuthorizationDenied(w)
+		return
+	}
+	if err := h.store.DeleteCollection(itemID); err == nil {
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	_, err := h.store.GetItem(itemID, "", false)

@@ -246,8 +246,8 @@ func TestP2_4_SubtitleUploadValidation(t *testing.T) {
 func TestP2_4_BrandingRoutes(t *testing.T) {
 	env := newP15Env(t)
 	rec, handled := p2Invoke(env.h, http.MethodGet, "/Branding/Css", nil, nil)
-	if !handled || rec.Code != http.StatusNoContent {
-		t.Fatalf("empty CSS: handled=%v code=%d", handled, rec.Code)
+	if !handled || rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+		t.Fatalf("empty CSS: handled=%v code=%d body=%q", handled, rec.Code, rec.Body.String())
 	}
 	if err := env.st.SetMeta("branding_css", ".brand{color:red}"); err != nil {
 		t.Fatalf("set CSS: %v", err)

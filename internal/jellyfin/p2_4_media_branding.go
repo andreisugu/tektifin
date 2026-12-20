@@ -1286,6 +1286,9 @@ func p2TransformSubtitle(raw []byte, sourceFormat string, opts p2SubtitleOptions
 	if sourceFormat == outFormat && sourceFormat != "srt" && sourceFormat != "vtt" {
 		return raw, nil
 	}
+	if sourceFormat == "srt" && outFormat == "vtt" && opts.startTicks == 0 && !opts.hasEnd && !opts.addVttTimeMap && !opts.copyTimestamps {
+		return srtToWebVTT(raw), nil
+	}
 	needsProcessing := sourceFormat != outFormat || opts.startTicks != 0 || (opts.hasEnd && opts.endTicks > 0) || (outFormat == "vtt" && opts.addVttTimeMap)
 	if !needsProcessing {
 		return raw, nil
@@ -1332,14 +1335,17 @@ func p2SubtitleOptionsFromRequest(r *http.Request, itemID, sourceID, indexRaw, r
 	if value := queryAny(q, "format", "Format"); value != "" {
 		opts.format = value
 	}
-	startRaw := routeStart
 	if value := queryAny(q, "startPositionTicks", "StartPositionTicks"); value != "" {
-		startRaw = value
-	}
-	if startRaw != "" {
-		opts.startTicks, err = strconv.ParseInt(startRaw, 10, 64)
+		opts.startTicks, err = strconv.ParseInt(value, 10, 64)
 		if err != nil || opts.startTicks < 0 {
 			return opts, fmt.Errorf("invalid start position")
+		}
+	} else if routeStart != "" {
+		if parsed, perr := strconv.ParseInt(routeStart, 10, 64); perr == nil {
+			if parsed < 0 {
+				return opts, fmt.Errorf("invalid start position")
+			}
+			opts.startTicks = parsed
 		}
 	}
 	if value := queryAny(q, "endPositionTicks", "EndPositionTicks"); value != "" {
@@ -1482,7 +1488,8 @@ func (h *Handler) handleGetBrandingCss(w http.ResponseWriter, r *http.Request) {
 		css, _ = h.store.GetMeta("branding_css")
 	}
 	if css == "" {
-		w.WriteHeader(http.StatusNoContent)
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	p2WriteBytes(w, r, []byte(css), "text/css; charset=utf-8", p2BytesETag([]byte(css)), p2BrandingCacheMaxAge)

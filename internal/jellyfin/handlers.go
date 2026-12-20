@@ -245,10 +245,6 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case lowerTrim == "/branding/configuration":
 		writeJSON(w, http.StatusOK, map[string]any{"LoginDisclaimer": "", "CustomCss": "", "SplashscreenEnabled": false})
 		return
-	case lowerTrim == "/branding/css" || lowerTrim == "/branding/css.css":
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		return
 	case lowerTrim == "/quickconnect/enabled":
 		if w.Header().Get("Cache-Control") == "" {
 			w.Header().Set("Cache-Control", "no-store")
@@ -325,6 +321,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		h.handleGetUserImage(w, r, segs[1])
 		return
 	}
+	if h.routeP2MediaBrandingPublic(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
 
 	// --- Authenticate all remaining Jellyfin endpoints ---
 	cm := ParseMediaBrowserAuth(r)
@@ -345,6 +344,21 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// --- Authenticated Endpoints ---
+	if h.routeP2LibraryStructure(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
+	if h.routeP2LibraryItems(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
+	if h.routeP2MetadataRemote(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
+	if h.routeP2MediaBrandingAuth(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
+	if h.routeP2Diagnostics(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
 	switch {
 	case lowerTrim == "/socket" && r.Method == http.MethodGet:
 		// Jellyfin's realtime API; unauthenticated callers already got 401 above.
