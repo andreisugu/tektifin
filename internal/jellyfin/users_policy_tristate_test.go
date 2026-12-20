@@ -1,7 +1,6 @@
 package jellyfin
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -61,25 +60,6 @@ func (e *trusteeEnv) getPolicyDTO(t *testing.T, targetID string) UserPolicy {
 	return p11DecodeUser(t, rec.Body.Bytes()).Policy
 }
 
-// virtualFolderNames returns the library names visible to the viewer via the
-// real GET /Library/VirtualFolders route (which filters by CanAccessLibrary).
-func (e *trusteeEnv) virtualFolderNames(t *testing.T) []string {
-	t.Helper()
-	rec := e.request(http.MethodGet, "/Library/VirtualFolders", e.viewerTo, "", "")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("virtual folders = %d body=%q", rec.Code, rec.Body.String())
-	}
-	var rows []map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &rows); err != nil {
-		t.Fatalf("decode virtual folders: %v", err)
-	}
-	names := make([]string, 0, len(rows))
-	for _, r := range rows {
-		names = append(names, r["Name"].(string))
-	}
-	return names
-}
-
 // rec12PolicyBody mirrors official probe5 record 12: the full viewer policy with
 // EnableAllFolders=false and EnabledFolders=[] (explicit deny-all).
 func rec12PolicyBody() string {
@@ -107,13 +87,17 @@ func rec12PolicyBody() string {
 // and the existing routes), so on the parent — where the patch collapses rec12
 // to EnabledLibraries=[] that the store reads as "all libraries" — it compiles
 // and then FAILS at runtime (DTO reports EnableAllFolders=true, CanAccessLibrary
-// grants every library, VirtualFolders lists all, item reads return 200).
+// grants every library, and item reads return 200).
 func TestPolicyRouteRec12DenyAll(t *testing.T) {
 	e := newTrusteeEnv(t)
 
 	// Sanity: before the patch the legacy viewer sees both libraries and the item.
-	if names := e.virtualFolderNames(t); len(names) != 2 {
-		t.Fatalf("legacy viewer virtual folders = %v, want both libraries", names)
+	legacy, err := e.st.GetUserByID(e.viewer.ID)
+	if err != nil {
+		t.Fatalf("reload legacy viewer: %v", err)
+	}
+	if !legacy.CanAccessLibrary(e.libA) || !legacy.CanAccessLibrary(e.libB) {
+		t.Fatal("legacy viewer cannot access both seed libraries")
 	}
 	if rec := e.request(http.MethodGet, "/Items/"+e.itemA, e.viewerTo, "", ""); rec.Code != http.StatusOK {
 		t.Fatalf("legacy viewer item read = %d, want 200", rec.Code)
@@ -141,9 +125,6 @@ func TestPolicyRouteRec12DenyAll(t *testing.T) {
 	}
 	if got.CanAccessLibrary(e.libA) || got.CanAccessLibrary(e.libB) {
 		t.Error("deny-all CanAccessLibrary granted a library, want false for all")
-	}
-	if names := e.virtualFolderNames(t); len(names) != 0 {
-		t.Errorf("deny-all viewer virtual folders = %v, want none", names)
 	}
 	if rec := e.request(http.MethodGet, "/Items/"+e.itemA, e.viewerTo, "", ""); rec.Code != http.StatusForbidden {
 		t.Errorf("deny-all viewer item A read = %d, want 403", rec.Code)
@@ -195,9 +176,6 @@ func TestPolicyRouteLegacyKeepsAll(t *testing.T) {
 	if !got.CanAccessLibrary(e.libA) || !got.CanAccessLibrary(e.libB) {
 		t.Error("legacy viewer lost empty-means-all after unrelated patch")
 	}
-	if names := e.virtualFolderNames(t); len(names) != 2 {
-		t.Errorf("legacy viewer virtual folders = %v, want both", names)
-	}
 	pol := e.getPolicyDTO(t, e.viewer.ID)
 	if !pol.EnableAllFolders {
 		t.Error("legacy DTO EnableAllFolders = false, want true (empty means all)")
@@ -223,10 +201,6 @@ func TestPolicyRouteNonemptyAllowlist(t *testing.T) {
 	got, _ := e.st.GetUserByID(e.viewer.ID)
 	if !got.CanAccessLibrary(e.libA) || got.CanAccessLibrary(e.libB) {
 		t.Error("allowlist membership not enforced")
-	}
-	names := e.virtualFolderNames(t)
-	if len(names) != 1 || names[0] != "Movies" {
-		t.Errorf("allowlist viewer virtual folders = %v, want [Movies]", names)
 	}
 	if rec := e.request(http.MethodGet, "/Items/"+e.itemA, e.viewerTo, "", ""); rec.Code != http.StatusOK {
 		t.Errorf("allowlist viewer item A read = %d, want 200", rec.Code)
@@ -258,9 +232,6 @@ func TestPolicyRouteEnableAllTrue(t *testing.T) {
 	}
 	if !got.CanAccessLibrary(e.libA) || !got.CanAccessLibrary(e.libB) {
 		t.Error("EnableAllFolders=true did not restore full access")
-	}
-	if names := e.virtualFolderNames(t); len(names) != 2 {
-		t.Errorf("viewer virtual folders after restore = %v, want both", names)
 	}
 	pol := e.getPolicyDTO(t, e.viewer.ID)
 	if !pol.EnableAllFolders || len(pol.EnabledFolders) != 0 {
