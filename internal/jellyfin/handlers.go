@@ -1656,6 +1656,26 @@ func (h *Handler) handleQueryItems(w http.ResponseWriter, r *http.Request) {
 		t := true
 		f.HasSubtitles = &t
 	}
+	if strings.EqualFold(queryAny(q, "hasOverview", "HasOverview"), "true") {
+		t := true
+		f.HasOverview = &t
+	}
+	if strings.EqualFold(queryAny(q, "hasOfficialRating", "HasOfficialRating"), "true") {
+		t := true
+		f.HasOfficialRating = &t
+	}
+	if strings.EqualFold(queryAny(q, "hasImdbId", "HasImdbId"), "true") {
+		t := true
+		f.HasImdbID = &t
+	}
+	if strings.EqualFold(queryAny(q, "hasTmdbId", "HasTmdbId"), "true") {
+		t := true
+		f.HasTmdbID = &t
+	}
+	if strings.EqualFold(queryAny(q, "hasTvdbId", "HasTvdbId"), "true") {
+		t := true
+		f.HasTvdbID = &t
+	}
 	if v := queryAny(q, "isPlayed", "IsPlayed"); v != "" {
 		t := true
 		if strings.EqualFold(v, "true") {

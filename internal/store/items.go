@@ -147,6 +147,11 @@ type ItemFilter struct {
 	Is4K              *bool
 	IsHD              *bool
 	HasSubtitles      *bool
+	HasOverview       *bool
+	HasOfficialRating *bool
+	HasImdbID         *bool
+	HasTmdbID         *bool
+	HasTvdbID         *bool
 	AllowedLibraryIDs []string
 	MaxParentalRating int
 	SortBy            string
@@ -675,6 +680,25 @@ func (s *Store) QueryItems(f ItemFilter) ([]*Item, int, error) {
 	}
 	if f.HasSubtitles != nil && *f.HasSubtitles {
 		where = append(where, "EXISTS (SELECT 1 FROM media_streams ms WHERE (ms.item_id = i.id OR ms.item_id IN (SELECT e.id FROM items e WHERE e.series_id = i.id)) AND ms.stream_type = 'Subtitle')")
+	}
+	if f.HasOverview != nil && *f.HasOverview {
+		where = append(where, "LENGTH(TRIM(i.overview)) > 0")
+	}
+	if f.HasOfficialRating != nil && *f.HasOfficialRating {
+		where = append(where, "LENGTH(TRIM(i.official_rating)) > 0")
+	}
+	// Provider-ID presence reads the provider_ids_json document with SQLite's
+	// JSON1 functions. The column is always written by json.Marshal (default
+	// '{}'), so json_type never raises; a missing key yields NULL. These are
+	// filter predicates on an already-bounded result set, not scan drivers.
+	if f.HasImdbID != nil && *f.HasImdbID {
+		where = append(where, "json_type(i.provider_ids_json, '$.Imdb') IS NOT NULL")
+	}
+	if f.HasTmdbID != nil && *f.HasTmdbID {
+		where = append(where, "json_type(i.provider_ids_json, '$.Tmdb') IS NOT NULL")
+	}
+	if f.HasTvdbID != nil && *f.HasTvdbID {
+		where = append(where, "json_type(i.provider_ids_json, '$.Tvdb') IS NOT NULL")
 	}
 	if f.UserID != "" && f.IsFavorite != nil && *f.IsFavorite {
 		where = append(where, "EXISTS (SELECT 1 FROM user_data ud WHERE ud.user_id = ? AND ud.item_id = i.id AND ud.is_favorite = 1)")
