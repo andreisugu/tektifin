@@ -526,7 +526,28 @@ func (h *Handler) handleUpdateItemMetadata(w http.ResponseWriter, r *http.Reques
 		Tags            []string          `json:"Tags"`
 		ProviderIds     map[string]string `json:"ProviderIds"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&body); err != nil {
+	raw, err := readP17BoundedBody(r, 64*1024)
+	if err != nil {
+		writeWireRequestValidationProblem(w)
+		return
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		writeWireRequestValidationProblem(w)
+		return
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &fields); err != nil {
+		writeWireRequestValidationProblem(w)
+		return
+	}
+	if len(fields) == 0 {
+		// Official 10.10.7 returns 400 for {} and then corrupts subsequent GETs.
+		// Return the same error without reproducing that destructive divergence.
+		writeWireException(w, wireExceptionArgument)
+		return
+	}
+	if err := json.Unmarshal(trimmed, &body); err != nil {
 		writeWireRequestValidationProblem(w)
 		return
 	}

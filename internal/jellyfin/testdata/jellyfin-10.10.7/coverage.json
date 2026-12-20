@@ -664,7 +664,7 @@
    "operationId": "UpdateItem",
    "tag": "ItemUpdate",
    "status": "implemented",
-   "note": "metadata subset (Name/OriginalTitle/SortName/Overview/Taglines/ProductionYear/CommunityRating/OfficialRating/Genres/Tags/ProviderIds); 204"
+   "note": "strict bounded metadata subset (Name/OriginalTitle/SortName/Overview/Taglines/ProductionYear/CommunityRating/OfficialRating/Genres/Tags/ProviderIds); empty/malformed/null/wrong types 400 ProblemDetails; {} returns safe 400 text without official subsequent-GET corruption; valid update 204"
   },
   {
    "method": "DELETE",
@@ -832,7 +832,7 @@
    "operationId": "GetPlaybackInfo",
    "tag": "MediaInfo",
    "status": "implemented",
-   "note": "PlaybackInfoResponse lacks ErrorCode; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex"
+   "note": "optional ErrorCode; self/admin query userId target with target library/parental ACL; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex query overrides"
   },
   {
    "method": "POST",
@@ -840,7 +840,7 @@
    "operationId": "GetPostedPlaybackInfo",
    "tag": "MediaInfo",
    "status": "implemented",
-   "note": "PlaybackInfoResponse lacks ErrorCode; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex"
+   "note": "strict bounded PlaybackInfoDto decoding; empty/null 200, malformed/trailing/wrong types 400; body UserId ignored while query userId uses self/admin target ACL; honors source overrides and optional ErrorCode"
   },
   {
    "method": "POST",

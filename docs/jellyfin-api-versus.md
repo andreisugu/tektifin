@@ -691,7 +691,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| POST | `/Items/{itemId}` | implemented | B:BaseItemDto | metadata subset (Name/OriginalTitle/SortName/Overview/Taglines/ProductionYear/CommunityRating/OfficialRating/Genres/Tags/ProviderIds); 204 |
+| POST | `/Items/{itemId}` | implemented | B:BaseItemDto | strict bounded metadata subset (Name/OriginalTitle/SortName/Overview/Taglines/ProductionYear/CommunityRating/OfficialRating/Genres/Tags/ProviderIds); empty/malformed/null/wrong types 400 ProblemDetails; {} returns safe 400 text without official subsequent-GET corruption; valid update 204 |
 | POST | `/Items/{itemId}/ContentType` | missing | Q1 | — |
 | GET | `/Items/{itemId}/MetadataEditor` | missing | — | — |
 
@@ -817,8 +817,8 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Items/{itemId}/PlaybackInfo` | implemented | Q1 | PlaybackInfoResponse lacks ErrorCode; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex |
-| POST | `/Items/{itemId}/PlaybackInfo` | implemented | Q14 · B:PlaybackInfoDto | PlaybackInfoResponse lacks ErrorCode; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex |
+| GET | `/Items/{itemId}/PlaybackInfo` | implemented | Q1 | optional ErrorCode; self/admin query userId target with target library/parental ACL; honors MediaSourceId/AudioStreamIndex/SubtitleStreamIndex query overrides |
+| POST | `/Items/{itemId}/PlaybackInfo` | implemented | Q14 · B:PlaybackInfoDto | strict bounded PlaybackInfoDto decoding; empty/null 200, malformed/trailing/wrong types 400; body UserId ignored while query userId uses self/admin target ACL; honors source overrides and optional ErrorCode |
 | POST | `/LiveStreams/Close` | missing | Q1 | — |
 | POST | `/LiveStreams/Open` | missing | Q12 · B:OpenLiveStreamDto | — |
 | GET | `/Playback/BitrateTest` | missing | Q1 | — |

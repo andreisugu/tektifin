@@ -1,0 +1,97 @@
+package jellyfin
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func TestP17PlaybackInfoBodyValidationAndUserTarget(t *testing.T) {
+	e := newBatch1Env(t)
+	path := "/Items/" + e.movieID + "/PlaybackInfo"
+	for _, body := range []string{"", `null`, `{}`} {
+		rec := e.do(http.MethodPost, path, e.adminTok, []byte(body))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("POST %q = %d body=%s, want 200", body, rec.Code, rec.Body.String())
+		}
+		var info PlaybackInfoResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil || len(info.MediaSources) != 2 {
+			t.Fatalf("POST %q response = %+v err=%v", body, info, err)
+		}
+	}
+	for _, body := range []string{`{"MediaSourceId":`, `{}garbage`, `{"AudioStreamIndex":"abc"}`, `{"EnableDirectPlay":"yes"}`, `{"DeviceProfile":[]}`} {
+		rec := e.do(http.MethodPost, path, e.adminTok, []byte(body))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("POST %q = %d body=%s, want 400", body, rec.Code, rec.Body.String())
+		}
+	}
+
+	// Body UserId is ignored for targeting, including an unknown ID.
+	rec := e.do(http.MethodPost, path, e.viewerTok, []byte(`{"UserId":"`+e.admin.ID+`"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("viewer body UserId = %d body=%s, want 200", rec.Code, rec.Body.String())
+	}
+	rec = e.do(http.MethodPost, path, e.adminTok, []byte(`{"UserId":"`+strings.Repeat("a", 32)+`"}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin unknown body UserId = %d body=%s, want 200", rec.Code, rec.Body.String())
+	}
+
+	if err := e.st.UpdateUserPermissions(e.viewer.ID, []string{e.movieLibID}, 0); err != nil {
+		t.Fatalf("restrict viewer: %v", err)
+	}
+	rec = e.do(http.MethodPost, path+"?userId="+e.viewer.ID, e.adminTok, []byte(`{}`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin query target = %d body=%s, want 200", rec.Code, rec.Body.String())
+	}
+	rec = e.do(http.MethodGet, "/Items/"+e.epID+"/PlaybackInfo?userId="+e.viewer.ID, e.adminTok, nil)
+	assertProductionError(t, rec, http.StatusForbidden)
+	rec = e.do(http.MethodGet, path+"?userId="+e.admin.ID, e.viewerTok, nil)
+	assertProductionError(t, rec, http.StatusForbidden)
+}
+
+func TestP17ItemUpdateRejectsInvalidBodyWithoutMutation(t *testing.T) {
+	e := newBatch1Env(t)
+	path := "/Items/" + e.movieID
+	original, err := e.st.GetItem(e.movieID, "", false)
+	if err != nil {
+		t.Fatalf("get original: %v", err)
+	}
+	assertUnchanged := func() {
+		t.Helper()
+		current, err := e.st.GetItem(e.movieID, "", false)
+		if err != nil {
+			t.Fatalf("get current: %v", err)
+		}
+		if current.Name != original.Name || current.SortName != original.SortName || current.Overview != original.Overview ||
+			current.Year != original.Year || current.Rating != original.Rating || current.Tagline != original.Tagline {
+			t.Fatalf("invalid update mutated item: original=%+v current=%+v", original, current)
+		}
+	}
+
+	for _, body := range []string{"", `{"Name":`, `null`, `{"Name":"Changed"} garbage`, `{"ProductionYear":"2025"}`} {
+		rec := e.do(http.MethodPost, path, e.adminTok, []byte(body))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("POST %q = %d body=%s, want 400", body, rec.Code, rec.Body.String())
+		}
+		assertUnchanged()
+	}
+
+	// Official 10.10.7 returns 400 for {} and then corrupts subsequent GETs.
+	// Tektifin deliberately returns the same safe error without that corruption.
+	rec := e.do(http.MethodPost, path, e.adminTok, []byte(`{}`))
+	assertProductionError(t, rec, http.StatusBadRequest)
+	assertUnchanged()
+
+	rec = e.do(http.MethodPost, path, e.adminTok, []byte(`{"Name":"Updated","Taglines":["first","second"],"ProductionYear":2025}`))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("valid update = %d body=%s, want 204", rec.Code, rec.Body.String())
+	}
+	updated, err := e.st.GetItem(e.movieID, "", false)
+	if err != nil {
+		t.Fatalf("get updated: %v", err)
+	}
+	if updated.Name != "Updated" || updated.SortName != "updated" || updated.Tagline != "first" || updated.Year != 2025 {
+		t.Fatalf("valid update = %+v", updated)
+	}
+}

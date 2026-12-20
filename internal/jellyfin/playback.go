@@ -19,8 +19,60 @@ import (
 	"github.com/andreisugu/tektifin/internal/subtitles"
 )
 
+const maxPlaybackInfoBodyP17Bytes = 16 * 1024
+
+// playbackInfoBodyP17 mirrors the scalar PlaybackInfoDto contract. Fields not
+// used by the direct-play server are still decoded so wrong JSON types are
+// rejected instead of being silently ignored. Body UserId is deliberately not
+// a targeting input.
+type playbackInfoBodyP17 struct {
+	AllowAudioStreamCopy                *bool          `json:"AllowAudioStreamCopy"`
+	AllowVideoStreamCopy                *bool          `json:"AllowVideoStreamCopy"`
+	AlwaysBurnInSubtitleWhenTranscoding *bool          `json:"AlwaysBurnInSubtitleWhenTranscoding"`
+	AudioStreamIndex                    *int           `json:"AudioStreamIndex"`
+	AutoOpenLiveStream                  *bool          `json:"AutoOpenLiveStream"`
+	DeviceProfile                       map[string]any `json:"DeviceProfile"`
+	EnableDirectPlay                    *bool          `json:"EnableDirectPlay"`
+	EnableDirectStream                  *bool          `json:"EnableDirectStream"`
+	EnableTranscoding                   *bool          `json:"EnableTranscoding"`
+	LiveStreamID                        string         `json:"LiveStreamId"`
+	MaxAudioChannels                    *int           `json:"MaxAudioChannels"`
+	MaxStreamingBitrate                 *int           `json:"MaxStreamingBitrate"`
+	MediaSourceID                       string         `json:"MediaSourceId"`
+	StartTimeTicks                      *int64         `json:"StartTimeTicks"`
+	SubtitleStreamIndex                 *int           `json:"SubtitleStreamIndex"`
+	UserID                              string         `json:"UserId"`
+}
+
+func decodePlaybackInfoBodyP17(r *http.Request) (playbackInfoBodyP17, error) {
+	var body playbackInfoBodyP17
+	if r.Method != http.MethodPost {
+		return body, nil
+	}
+	raw, err := readP17BoundedBody(r, maxPlaybackInfoBodyP17Bytes)
+	if err != nil {
+		return body, err
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return body, nil
+	}
+	if err := json.Unmarshal(trimmed, &body); err != nil {
+		return body, err
+	}
+	return body, nil
+}
+
 func (h *Handler) handlePlaybackInfo(w http.ResponseWriter, r *http.Request, itemID string) {
-	u := currentUser(r)
+	body, err := decodePlaybackInfoBodyP17(r)
+	if err != nil {
+		writeWireRequestValidationProblem(w)
+		return
+	}
+	u, ok := h.resolveUserDataTargetP17(w, r, "")
+	if !ok {
+		return
+	}
 	it, err := h.store.GetItem(itemID, u.ID, true)
 	if err != nil {
 		writeWireException(w, wireExceptionResourceNotFound)
@@ -35,7 +87,7 @@ func (h *Handler) handlePlaybackInfo(w http.ResponseWriter, r *http.Request, ite
 		sp, _ = h.store.GetSeriesPref(u.ID, it.SeriesID)
 	}
 	sources := buildMediaSources(it, u, sp)
-	applySourceOverrides(r, sources)
+	applySourceOverrides(r, sources, body)
 	writeJSON(w, http.StatusOK, PlaybackInfoResponse{
 		MediaSources:  sources,
 		PlaySessionId: store.NewRandomID(),
@@ -44,17 +96,9 @@ func (h *Handler) handlePlaybackInfo(w http.ResponseWriter, r *http.Request, ite
 
 // applySourceOverrides honors the MediaSourceId / AudioStreamIndex /
 // SubtitleStreamIndex a client sends when it starts or resumes playback.
-func applySourceOverrides(r *http.Request, sources []MediaSourceInfo) {
-	var body struct {
-		MediaSourceId       string `json:"MediaSourceId"`
-		AudioStreamIndex    *int   `json:"AudioStreamIndex"`
-		SubtitleStreamIndex *int   `json:"SubtitleStreamIndex"`
-	}
-	if r.Method == http.MethodPost {
-		_ = json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body)
-	}
+func applySourceOverrides(r *http.Request, sources []MediaSourceInfo, body playbackInfoBodyP17) {
 	q := r.URL.Query()
-	mediaSourceID := store.NormalizeID(body.MediaSourceId)
+	mediaSourceID := store.NormalizeID(body.MediaSourceID)
 	if mediaSourceID == "" {
 		mediaSourceID = store.NormalizeID(queryAny(q, "mediaSourceId", "MediaSourceId"))
 	}
