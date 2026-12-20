@@ -44,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v10"
+SCENARIO_VERSION = "tier1-scenarios-v11"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -1148,9 +1148,84 @@ def p17_scenario() -> dict[str, Any]:
         ]),
         p1_step("p17-deny-all-recommendations", "Deny-all Movies Recommendations returns a bare empty array", "GET", "/Movies/Recommendations", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": []}),
     ])
+
+    boolean_cases = (
+        ("isHd", "Movie", 0, 1), ("isHd", "Series", 0, 0), ("isHd", "Episode", 0, 6),
+        ("is4K", "Movie", 0, 1), ("is4K", "Series", 0, 0), ("is4K", "Episode", 0, 6),
+        ("hasSubtitles", "Movie", 0, 1), ("hasSubtitles", "Series", 0, 0),
+        ("hasSubtitles", "Season", 0, 0), ("hasSubtitles", "Episode", 0, 6),
+        ("isFavorite", "Movie", 0, 1), ("isFavorite", "Series", 0, 2),
+        ("isPlayed", "Movie", 1, 0), ("isPlayed", "Series", 0, 2),
+    )
+    for field, kind, true_total, false_total in boolean_cases:
+        for raw_value, expected_total in (("true", true_total), ("false", false_total)):
+            checks = [{"path": "TotalRecordCount", "equals": expected_total}]
+            if expected_total == 0:
+                checks.append({"path": "Items", "equals": []})
+            steps.append(p1_step(
+                f"p17-boolean-{field.lower()}-{kind.lower()}-{raw_value}",
+                f"{kind} {field}={raw_value} applies the official boolean polarity",
+                "GET", f"/Items?Recursive=true&IncludeItemTypes={kind}&{field}={raw_value}",
+                shapeDepth=1, valueChecks=checks,
+            ))
+    for field in ("isHd", "is4K", "hasSubtitles", "isFavorite", "isPlayed"):
+        steps.append(p1_step(
+            f"p17-boolean-{field.lower()}-invalid",
+            f"{field} rejects a non-boolean value",
+            "GET", f"/Items?Recursive=true&IncludeItemTypes=Movie&{field}=garbage",
+            shapeDepth=2, valueChecks=[
+                {"path": "status", "equals": 400},
+                {"path": f"errors.{field}.0", "equals": "The value 'garbage' is not valid."},
+            ],
+        ))
+
+    steps.extend([
+        p1_step("p17-boolean-favorite-movie", "Set the admin movie favorite for polarity coverage", "POST", "/UserItems/{{movie_id}}/UserData", body=json_body({"IsFavorite": True}), shapeDepth=1, valueChecks={"path": "IsFavorite", "equals": True}),
+        p1_step("p17-boolean-favorite-series", "Set the admin series favorite for polarity coverage", "POST", "/UserItems/{{p17_p1_series_id}}/UserData", body=json_body({"IsFavorite": True}), shapeDepth=1, valueChecks={"path": "IsFavorite", "equals": True}),
+    ])
+    favorite_results = (
+        ("base-true", "/Items?Recursive=true&IncludeItemTypes=Movie,Series&isFavorite=true", 2, None),
+        ("base-false", "/Items?Recursive=true&IncludeItemTypes=Movie,Series&isFavorite=false", 1, "Probe Show 2"),
+        ("movie-true", "/Items?Recursive=true&IncludeItemTypes=Movie&isFavorite=true", 1, "Fixture"),
+        ("movie-false", "/Items?Recursive=true&IncludeItemTypes=Movie&isFavorite=false", 0, None),
+        ("series-true", "/Items?Recursive=true&IncludeItemTypes=Series&isFavorite=true", 1, "Probe Show 1"),
+        ("series-false", "/Items?Recursive=true&IncludeItemTypes=Series&isFavorite=false", 1, "Probe Show 2"),
+    )
+    for label, path, expected_total, expected_name in favorite_results:
+        checks = [{"path": "TotalRecordCount", "equals": expected_total}]
+        if expected_total == 0:
+            checks.append({"path": "Items", "equals": []})
+        if expected_name is not None:
+            checks.append({"path": "Items.0.Name", "equals": expected_name})
+        steps.append(p1_step(
+            f"p17-boolean-favorite-after-{label}",
+            "Favorite-present filtering includes missing user data only in the false polarity",
+            "GET", path, shapeDepth=1, valueChecks=checks,
+        ))
+
+    steps.extend([
+        p1_step("p17-boolean-played-p1e1", "Mark admin P1E1 played for series aggregate coverage", "POST", "/UserItems/{{p17_p1e1_id}}/UserData", body=json_body({"Played": True}), shapeDepth=1, valueChecks={"path": "Played", "equals": True}),
+        p1_step("p17-boolean-played-p1e2", "Mark admin P1E2 played for series aggregate coverage", "POST", "/UserItems/{{p17_p1e2_id}}/UserData", body=json_body({"Played": True}), shapeDepth=1, valueChecks={"path": "Played", "equals": True}),
+        p1_step("p17-boolean-played-p1e3", "Mark admin P1E3 played for series aggregate coverage", "POST", "/UserItems/{{p17_p1e3_id}}/UserData", body=json_body({"Played": True}), shapeDepth=1, valueChecks={"path": "Played", "equals": True}),
+    ])
+    played_results = (
+        ("series-true", "/Items?Recursive=true&IncludeItemTypes=Series&isPlayed=true", 1, "Probe Show 1"),
+        ("series-false", "/Items?Recursive=true&IncludeItemTypes=Series&isPlayed=false", 1, "Probe Show 2"),
+        ("mixed-true", "/Items?Recursive=true&IncludeItemTypes=Movie,Series&isPlayed=true", 1, "Fixture"),
+        ("mixed-false", "/Items?Recursive=true&IncludeItemTypes=Movie,Series&isPlayed=false", 2, None),
+    )
+    for label, path, expected_total, expected_name in played_results:
+        checks = [{"path": "TotalRecordCount", "equals": expected_total}]
+        if expected_name is not None:
+            checks.append({"path": "Items.0.Name", "equals": expected_name})
+        steps.append(p1_step(
+            f"p17-boolean-played-after-{label}",
+            "Played filtering distinguishes Series-only aggregate and mixed-kind own-row semantics",
+            "GET", path, shapeDepth=1, valueChecks=checks,
+        ))
     return {
         "id": "p17_client_flow",
-        "description": "P1-7 official client paging, target ACL, deny-all library scope, DTO omission, presence filters, UserData, PlaybackInfo, Sessions and item-body behavior.",
+        "description": "P1-7 official client paging, target ACL, deny-all library scope, DTO omission, presence and boolean filters, UserData, PlaybackInfo, Sessions and item-body behavior.",
         "steps": steps,
     }
 

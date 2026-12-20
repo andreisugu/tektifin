@@ -396,6 +396,17 @@ func tier1JoinKey(path, key string) string {
 	return path + "." + key
 }
 
+func seedTier1VideoStream(t *testing.T, st *store.Store, itemID string, frameRate float64) {
+	t.Helper()
+	if err := st.ReplaceMediaStreams(itemID, []store.MediaStream{{
+		StreamIndex: 0, StreamType: "Video", Codec: "h264", Language: "und",
+		Width: 64, Height: 64, BitDepth: 8, FrameRate: frameRate,
+		VideoRange: "SDR", VideoRangeType: "SDR", IsDefault: true,
+	}}); err != nil {
+		t.Fatalf("seed video stream %s: %v", itemID, err)
+	}
+}
+
 func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
 	t.Helper()
 	for seriesIndex, seriesName := range []string{"Probe Show 1", "Probe Show 2"} {
@@ -427,8 +438,9 @@ func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
 			episodeNumber := episodeIndex + 1
 			title := fmt.Sprintf("P%dE%d", seriesNumber, episodeNumber)
 			relPath := fmt.Sprintf("TV/%s/Season 01/%s - S01E%02d.mp4", seriesDir, seriesName, episodeNumber)
+			episodeID := store.DeterministicID("episode:" + relPath)
 			if err := st.UpsertItem(&store.Item{
-				ID: store.DeterministicID("episode:" + relPath), LibraryID: libraryID,
+				ID: episodeID, LibraryID: libraryID,
 				ParentID: seasonID, SeriesID: seriesID, SeasonID: seasonID,
 				Kind: "Episode", Name: title, SortName: store.SortName(title), RelPath: relPath,
 				SizeBytes: 1024, Container: "mp4", SeasonNum: 1, EpisodeNum: episodeNumber,
@@ -436,6 +448,7 @@ func seedTier1TVFixture(t *testing.T, st *store.Store, libraryID string) {
 			}); err != nil {
 				t.Fatalf("seed episode %s: %v", title, err)
 			}
+			seedTier1VideoStream(t, st, episodeID, 1)
 			if aired == "2099-01-01" {
 				upcoming = append(upcoming, store.UpcomingEpisode{
 					SeasonNum: 1, EpisodeNum: episodeNumber, Name: title,
@@ -512,6 +525,7 @@ func TestTier1GoldenFixtureReplay(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed movie: %v", err)
 	}
+	seedTier1VideoStream(t, st, store.DeterministicID("movie:Fixture"), 5)
 	seedTier1TVFixture(t, st, tvLibraryID)
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)

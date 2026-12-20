@@ -34,13 +34,13 @@ python3 scripts/gen-jellyfin-contract.py --spec /path/to/spec-20250515174440.jso
 
 `golden/tier1.json` is an authentic capture from unmodified
 `docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`
-running in rootful Podman. Its 10 scenarios and 346 steps cover public
+running in rootful Podman. Its 10 scenarios and 394 steps cover public
 discovery/branding/ping, admin and viewer authentication, users/policy/password
 resets, Quick Connect, negative auth/error cases, playlists/collections,
 playstate/ratings/intros, indexed images/UserImage, sessions/devices/tasks,
-Filters2/grouping options, API keys, and 131 P1-7 client paging, targeting,
-presence-filter, deny-all library-scope, Views, Upcoming, UserData, PlaybackInfo,
-and playback-body cases. Volatile
+Filters2/grouping options, API keys, and 179 P1-7 client paging, targeting,
+presence/boolean-filter, deny-all library-scope, Views, Upcoming, UserData,
+PlaybackInfo, and playback-body cases. Volatile
 tokens, IDs, timestamps and host values are normalized by the redactor recorded
 in the fixture provenance.
 `golden/allowlist.json` lists every known current Tektifin divergence from the
@@ -79,10 +79,10 @@ offline. The script uses `sudo podman` / rootful Podman only (never Docker).
 The earlier integrated P1 run passed 215 steps with 200 exact matches, 15
 documented divergences, zero unexpected differences/drift/stale entries,
 21,992 KiB peak RSS, no transcoder descendants, and successful cleanup. The
-v10 final-source expanded run passed all 346 steps: 296 exact matches and 50
+v11 final-source expanded run passed all 394 steps: 344 exact matches and 50
 documented divergences, zero unexpected differences/drift/stale entries,
-23,304 KiB peak RSS, no transcoder descendants, and successful cleanup.
-The report is written to `/tmp/p17-v10-live.json` by the verification command.
+23,216 KiB peak RSS, no transcoder descendants, and successful cleanup.
+The report is written to `/tmp/p17-v11-live.json` by the verification command.
 
 ## Regenerating the generated doc blocks
 
