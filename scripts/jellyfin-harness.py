@@ -44,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v9"
+SCENARIO_VERSION = "tier1-scenarios-v10"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -1112,9 +1112,45 @@ def p17_scenario() -> dict[str, Any]:
                 {"path": f"errors.{field}.0", "equals": "The value 'garbage' is not valid."},
             ],
         ))
+
+    steps.extend([
+        p1_step("p17-deny-all-policy", "Explicit empty EnabledFolders with EnableAllFolders=false denies every library", "POST", "/Users/{{p17_viewer_id}}/Policy", body=json_body({
+            "EnabledFolders": [], "EnableAllFolders": False,
+            "AuthenticationProviderId": DEFAULT_AUTH_PROVIDER, "PasswordResetProviderId": DEFAULT_RESET_PROVIDER,
+        }), shapeDepth=1),
+        p1_step("p17-deny-all-items", "Deny-all movie Items returns an empty QueryResult", "GET", "/Items?Recursive=true&includeItemTypes=Movie", token=viewer, shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-deny-all-latest", "Deny-all Latest returns a bare empty array", "GET", "/Items/Latest?includeItemTypes=Movie", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": []}),
+        p1_step("p17-deny-all-resume", "Deny-all Resume returns an empty QueryResult", "GET", "/UserItems/Resume", token=viewer, shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-deny-all-nextup", "Deny-all NextUp returns an empty QueryResult", "GET", "/Shows/NextUp", token=viewer, shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-deny-all-upcoming", "Deny-all Upcoming returns an empty QueryResult", "GET", "/Shows/Upcoming", token=viewer, shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-deny-all-filters2", "Deny-all Filters2 returns no facets for the target user", "GET", "/Items/Filters2?userId={{p17_viewer_id}}&includeItemTypes=Movie&recursive=true", shapeDepth=1, valueChecks=[
+            {"path": "Genres", "equals": []}, {"path": "Tags", "equals": []},
+        ]),
+        p1_step("p17-deny-all-genres", "Deny-all Genres returns no facets for the target user", "GET", "/Genres?userId={{p17_viewer_id}}", shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-deny-all-persons", "Deny-all Persons returns no facets for the target user", "GET", "/Persons?userId={{p17_viewer_id}}", shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-deny-all-studios", "Deny-all Studios returns no facets for the target user", "GET", "/Studios?userId={{p17_viewer_id}}", shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "Items", "equals": []},
+        ]),
+        p1_step("p17-deny-all-search-hints", "Deny-all Search Hints returns no matches for the target user", "GET", "/Search/Hints?searchTerm=Fixture&userId={{p17_viewer_id}}", shapeDepth=1, valueChecks=[
+            {"path": "TotalRecordCount", "equals": 0}, {"path": "SearchHints", "equals": []},
+        ]),
+        p1_step("p17-deny-all-recommendations", "Deny-all Movies Recommendations returns a bare empty array", "GET", "/Movies/Recommendations", token=viewer, shapeDepth=1, valueChecks={"path": "$", "equals": []}),
+    ])
     return {
         "id": "p17_client_flow",
-        "description": "P1-7 official client paging, target ACL, DTO omission, presence filters, UserData, PlaybackInfo, Sessions and item-body behavior.",
+        "description": "P1-7 official client paging, target ACL, deny-all library scope, DTO omission, presence filters, UserData, PlaybackInfo, Sessions and item-body behavior.",
         "steps": steps,
     }
 

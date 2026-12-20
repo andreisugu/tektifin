@@ -26,7 +26,7 @@
  },
  "fixtureImageDigest": "sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123",
  "fixtureHashes": [
-  "golden/tier1.json:sha256:edad617a38ddc00976ca0398b8dd49605d6910fd9397b55c30dcbdcc8fc6bd3a",
+  "golden/tier1.json:sha256:4cb4110ea8985671dc9711dde9d0dcd1bed7200743c633e7bd22be113a40658c",
   "golden/allowlist.json:sha256:aab49c65c7078adc75817ed9fa8487f51d51c7fbd4e89912ef9d3cb7153aa5c4"
  ]
 }

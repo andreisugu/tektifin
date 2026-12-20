@@ -440,7 +440,7 @@ The official core controllers expose **35 routes that are not in the 10.10.7 Ope
 
 ### 4.9 Authentic Tier 1 capture findings (expanded 2026-12-19)
 
-A golden capture from unmodified Jellyfin 10.10.7 in rootful Podman is checked in as `internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json` (image digest `sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`). The current capture replays 334 steps across 10 scenarios covering public endpoints, auth/users, system probes, Quick Connect, negative auth/error cases, P1-1 users/policy, P1-2 playlists/collections, the P1-3 through P1-6 playstate, image, session/device/task, filter/view, and API-key workflows, and 119 P1-7 client paging, targeting, Views, Upcoming, UserData, PlaybackInfo, and playback-body cases. The replay test and explicit divergence allowlist live in `internal/jellyfin/testdata/jellyfin-10.10.7/golden/allowlist.json`.
+A golden capture from unmodified Jellyfin 10.10.7 in rootful Podman is checked in as `internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json` (image digest `sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`). The current capture replays 346 steps across 10 scenarios covering public endpoints, auth/users, system probes, Quick Connect, negative auth/error cases, P1-1 users/policy, P1-2 playlists/collections, the P1-3 through P1-6 playstate, image, session/device/task, filter/view, and API-key workflows, and 131 P1-7 client paging, targeting, Views, Upcoming, UserData, PlaybackInfo, and playback-body cases. The replay test and explicit divergence allowlist live in `internal/jellyfin/testdata/jellyfin-10.10.7/golden/allowlist.json`.
 
 New wire-level findings from that capture (beyond the source/schema audit):
 
