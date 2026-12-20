@@ -1,7 +1,9 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -20,6 +22,63 @@ func seedP17Media(t *testing.T, st *Store, ids ...string) {
 			t.Fatalf("upsert item %s: %v", id, err)
 		}
 	}
+}
+
+// seedP17Show creates one Series, one Season, and two Episodes under libID,
+// marking the first nPlayed episodes played for userID. The caller must sync
+// libID exactly once per test: SyncLibraries deletes unlisted libraries.
+func seedP17Show(t *testing.T, st *Store, userID, libID, tag string, nPlayed int) (seriesID, seasonID string) {
+	t.Helper()
+	seriesID = DeterministicID("series:p17-show-" + tag)
+	seasonID = DeterministicID("season:p17-show-" + tag)
+	episodeIDs := []string{
+		DeterministicID("episode:p17-show-" + tag + "-1"),
+		DeterministicID("episode:p17-show-" + tag + "-2"),
+	}
+	items := []*Item{
+		{ID: seriesID, LibraryID: libID, ParentID: libID, Kind: "Series", Name: "Series " + tag},
+		{ID: seasonID, LibraryID: libID, ParentID: seriesID, SeriesID: seriesID, Kind: "Season", Name: "Season " + tag, SeasonNum: 1},
+		{ID: episodeIDs[0], LibraryID: libID, ParentID: seasonID, SeriesID: seriesID, SeasonID: seasonID, Kind: "Episode", Name: "E1", SeasonNum: 1, EpisodeNum: 1},
+		{ID: episodeIDs[1], LibraryID: libID, ParentID: seasonID, SeriesID: seriesID, SeasonID: seasonID, Kind: "Episode", Name: "E2", SeasonNum: 1, EpisodeNum: 2},
+	}
+	for _, it := range items {
+		if err := st.UpsertItem(it); err != nil {
+			t.Fatalf("upsert %s: %v", it.Kind, err)
+		}
+	}
+	played := true
+	for _, epID := range episodeIDs[:nPlayed] {
+		if _, err := st.UpdateUserData(userID, epID, nil, &played, nil, nil, nil); err != nil {
+			t.Fatalf("play episode: %v", err)
+		}
+	}
+	return seriesID, seasonID
+}
+
+// p17RawRow is the raw user_data column subset P17 tests assert on.
+type p17RawRow struct {
+	played int
+	likes  sql.NullInt64
+	rating sql.NullFloat64
+}
+
+func p17ReadRaw(t *testing.T, st *Store, userID, itemID string) p17RawRow {
+	t.Helper()
+	var r p17RawRow
+	if err := st.db.QueryRow(`SELECT played, likes, rating FROM user_data WHERE user_id = ? AND item_id = ?`, userID, itemID).
+		Scan(&r.played, &r.likes, &r.rating); err != nil {
+		t.Fatalf("read raw user_data row: %v", err)
+	}
+	return r
+}
+
+func p17RowCount(t *testing.T, st *Store, userID, itemID string) int {
+	t.Helper()
+	var n int
+	if err := st.db.QueryRow(`SELECT COUNT(*) FROM user_data WHERE user_id = ? AND item_id = ?`, userID, itemID).Scan(&n); err != nil {
+		t.Fatalf("count raw user_data rows: %v", err)
+	}
+	return n
 }
 
 func p17Bool(v bool) *bool        { return &v }
@@ -441,6 +500,283 @@ func TestUpdateUserDataP17RatingPreservesRawFolderPlayedState(t *testing.T) {
 		}
 		if rawPlayedInt != 0 || likesInt != 1 || rating != 8 {
 			t.Fatalf("raw row = played %d likes %d rating %v, want 0/1/8", rawPlayedInt, likesInt, rating)
+		}
+	}
+}
+
+// TestUpdateUserDataP17RawPlayedMergePreserved pins the raw-merge semantics for
+// Series/Season played: the official UserDataManager.UpdateUserData applies only
+// the provided (HasValue) dto fields onto the stored UserItemData row, so an
+// unprovided Played keeps the stored raw value. Folder aggregates are computed at
+// READ time (which local mirrors via the GetUserData/batchUserData hydration
+// rollup), not persisted on write. A non-Played update must therefore leave the
+// stored raw played column untouched even when it diverges from the episode
+// rollup; an explicit Played update still wins.
+func TestUpdateUserDataP17RawPlayedMergePreserved(t *testing.T) {
+	st := openUserStore(t)
+	u, err := st.CreateUser("p17rawmerge", "pw", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	libID := DeterministicID("library:p17-raw-merge")
+	if err := st.SyncLibraries([]Library{{ID: libID, Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"}}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+
+	for _, kind := range []string{"Series", "Season"} {
+		t.Run(kind, func(t *testing.T) {
+			// All episodes played; the parent row is then seeded with raw
+			// played=0 so the stored column diverges from the read-side rollup.
+			seriesID, seasonID := seedP17Show(t, st, u.ID, libID, kind+"-raw", 2)
+			targetID := seriesID
+			if kind == "Season" {
+				targetID = seasonID
+			}
+			rawPlayed := false
+			if _, err := st.UpdateUserData(u.ID, targetID, nil, &rawPlayed, nil, nil, nil); err != nil {
+				t.Fatalf("seed raw played=false: %v", err)
+			}
+
+			// Sanity: the read path reports the aggregate (rollup), not the raw
+			// column, confirming the divergence is intentional.
+			it, err := st.GetItem(targetID, u.ID, false)
+			if err != nil {
+				t.Fatalf("get hydrated target: %v", err)
+			}
+			if it.UserData == nil || !it.UserData.Played {
+				t.Fatalf("expected aggregate played=true before update, got %+v", it.UserData)
+			}
+
+			// An IsFavorite-only update must keep the stored raw played=0: the
+			// merge base is the raw stored row, not the episode rollup.
+			fav := true
+			if _, err := st.UpdateUserDataP17(u.ID, targetID, UserDataUpdateP17{IsFavorite: &fav}); err != nil {
+				t.Fatalf("IsFavorite-only update: %v", err)
+			}
+			if raw := p17ReadRaw(t, st, u.ID, targetID); raw.played != 0 {
+				t.Fatalf("raw played = %d after IsFavorite-only update, want 0 (raw merge preserves stored value)", raw.played)
+			}
+
+			// A rating-only update must also keep the stored raw played=0.
+			if _, err := st.UpdateUserDataP17(u.ID, targetID, UserDataUpdateP17{Rating: p17Float(8)}); err != nil {
+				t.Fatalf("rating-only update: %v", err)
+			}
+			if raw := p17ReadRaw(t, st, u.ID, targetID); raw.played != 0 {
+				t.Fatalf("raw played = %d after rating-only update, want 0 (raw merge preserves stored value)", raw.played)
+			}
+
+			// An explicit Played update still wins over the raw merge base.
+			explicitPlayed := true
+			if _, err := st.UpdateUserDataP17(u.ID, targetID, UserDataUpdateP17{Played: &explicitPlayed}); err != nil {
+				t.Fatalf("explicit Played update: %v", err)
+			}
+			if raw := p17ReadRaw(t, st, u.ID, targetID); raw.played != 1 {
+				t.Fatalf("raw played = %d after explicit Played=true, want 1 (explicit update wins)", raw.played)
+			}
+		})
+	}
+}
+
+// TestUpdateUserDataP17NormalizesLikesRatingPair covers review finding 2: the
+// final likes/rating pair is derived from the current rating on EVERY write, so
+// legacy inconsistent rows seeded through the p13 rating API are normalized
+// instead of preserved verbatim. This matches the dto read path, which derives
+// Likes from Rating.
+func TestUpdateUserDataP17NormalizesLikesRatingPair(t *testing.T) {
+	st := openUserStore(t)
+	u, err := st.CreateUser("p17normalize", "pw", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	ids := []string{
+		DeterministicID("movie:P17/norm-likes-no-rating"),
+		DeterministicID("movie:P17/norm-stale-likes"),
+		DeterministicID("movie:P17/norm-missing-likes"),
+		DeterministicID("movie:P17/norm-consistent"),
+	}
+	seedP17Media(t, st, ids...)
+	pos := int64(5000)
+
+	// (a) likes=true, rating=NULL: likes must be nil when rating is nil, so a
+	// non-rating P17 write normalizes the pair to (NULL, NULL).
+	a := ids[0]
+	if err := st.SetPlaystateRating(u.ID, a, p17Bool(true), nil); err != nil {
+		t.Fatalf("seed inconsistent pair: %v", err)
+	}
+	if raw := p17ReadRaw(t, st, u.ID, a); !raw.likes.Valid || raw.likes.Int64 != 1 || raw.rating.Valid {
+		t.Fatalf("seed = %+v, want likes=1 rating=NULL", raw)
+	}
+	ud, err := st.UpdateUserDataP17(u.ID, a, UserDataUpdateP17{PlaybackPositionTicks: &pos})
+	if err != nil {
+		t.Fatalf("non-rating update: %v", err)
+	}
+	if raw := p17ReadRaw(t, st, u.ID, a); raw.likes.Valid || raw.rating.Valid {
+		t.Fatalf("pair not normalized: %+v, want likes=NULL rating=NULL", raw)
+	}
+	if ud.Likes != nil || ud.Rating != nil {
+		t.Fatalf("returned likes/rating = %v/%v, want nil/nil", ud.Likes, ud.Rating)
+	}
+	if ud.PositionTicks != pos {
+		t.Fatalf("position not applied: got %d, want %d", ud.PositionTicks, pos)
+	}
+
+	// (b) likes=false, rating=8: likes contradicts the >= 6.5 rule and is
+	// recomputed as true.
+	b := ids[1]
+	if err := st.SetPlaystateRating(u.ID, b, p17Bool(false), p17Float(8)); err != nil {
+		t.Fatalf("seed stale likes: %v", err)
+	}
+	ud, err = st.UpdateUserDataP17(u.ID, b, UserDataUpdateP17{PlaybackPositionTicks: &pos})
+	if err != nil {
+		t.Fatalf("non-rating update: %v", err)
+	}
+	if raw := p17ReadRaw(t, st, u.ID, b); !raw.likes.Valid || raw.likes.Int64 != 1 || !raw.rating.Valid || raw.rating.Float64 != 8 {
+		t.Fatalf("pair = %+v, want likes=1 rating=8", raw)
+	}
+	if ud.Likes == nil || !*ud.Likes || ud.Rating == nil || *ud.Rating != 8 {
+		t.Fatalf("returned likes/rating = %v/%v, want true/8", ud.Likes, ud.Rating)
+	}
+
+	// (c) likes=NULL, rating=3: the missing likes is filled in as false.
+	c := ids[2]
+	if err := st.SetPlaystateRating(u.ID, c, nil, p17Float(3)); err != nil {
+		t.Fatalf("seed missing likes: %v", err)
+	}
+	ud, err = st.UpdateUserDataP17(u.ID, c, UserDataUpdateP17{PlaybackPositionTicks: &pos})
+	if err != nil {
+		t.Fatalf("non-rating update: %v", err)
+	}
+	if raw := p17ReadRaw(t, st, u.ID, c); !raw.likes.Valid || raw.likes.Int64 != 0 || !raw.rating.Valid || raw.rating.Float64 != 3 {
+		t.Fatalf("pair = %+v, want likes=0 rating=3", raw)
+	}
+	if ud.Likes == nil || *ud.Likes || ud.Rating == nil || *ud.Rating != 3 {
+		t.Fatalf("returned likes/rating = %v/%v, want false/3", ud.Likes, ud.Rating)
+	}
+
+	// (d) An already-consistent pair (likes=true, rating=10) is rewritten
+	// identically.
+	d := ids[3]
+	if err := st.SetPlaystateRating(u.ID, d, p17Bool(true), p17Float(10)); err != nil {
+		t.Fatalf("seed consistent pair: %v", err)
+	}
+	ud, err = st.UpdateUserDataP17(u.ID, d, UserDataUpdateP17{PlaybackPositionTicks: &pos})
+	if err != nil {
+		t.Fatalf("non-rating update: %v", err)
+	}
+	if raw := p17ReadRaw(t, st, u.ID, d); !raw.likes.Valid || raw.likes.Int64 != 1 || !raw.rating.Valid || raw.rating.Float64 != 10 {
+		t.Fatalf("pair = %+v, want likes=1 rating=10", raw)
+	}
+	if ud.Likes == nil || !*ud.Likes || ud.Rating == nil || *ud.Rating != 10 {
+		t.Fatalf("returned likes/rating = %v/%v, want true/10", ud.Likes, ud.Rating)
+	}
+}
+
+// TestUpdateUserDataP17EmptyUpdateUpserts pins the review finding 3 decision:
+// keep insert-on-empty to match UpdateUserData, which also inserts a row on an
+// empty update. Row existence and count are asserted so the semantics stay
+// deliberate rather than accidental.
+func TestUpdateUserDataP17EmptyUpdateUpserts(t *testing.T) {
+	st := openUserStore(t)
+	u, err := st.CreateUser("p17empty", "pw", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	movieLibID := DeterministicID("library:Movies")
+	showLibID := DeterministicID("library:p17-empty-shows")
+	if err := st.SyncLibraries([]Library{
+		{ID: movieLibID, Name: "Movies", CollectionType: "movies", Prefix: "Movies"},
+		{ID: showLibID, Name: "Shows", CollectionType: "tvshows", Prefix: "Shows"},
+	}); err != nil {
+		t.Fatalf("sync libraries: %v", err)
+	}
+	movieID := DeterministicID("movie:P17/empty")
+	seriesID := DeterministicID("series:p17-empty-a")
+	for _, it := range []*Item{
+		{ID: movieID, LibraryID: movieLibID, ParentID: movieLibID, Kind: "Movie", Name: "Movie"},
+		{ID: seriesID, LibraryID: showLibID, ParentID: showLibID, Kind: "Series", Name: "Series A"},
+	} {
+		if err := st.UpsertItem(it); err != nil {
+			t.Fatalf("upsert %s: %v", it.Kind, err)
+		}
+	}
+
+	// Fresh movie: an empty update inserts a row (UpdateUserData parity).
+	if _, err := st.UpdateUserDataP17(u.ID, movieID, UserDataUpdateP17{}); err != nil {
+		t.Fatalf("empty update on fresh item: %v", err)
+	}
+	if n := p17RowCount(t, st, u.ID, movieID); n != 1 {
+		t.Fatalf("rows after empty update on fresh item = %d, want 1 (insert-on-empty)", n)
+	}
+	if raw := p17ReadRaw(t, st, u.ID, movieID); raw.played != 0 || raw.likes.Valid || raw.rating.Valid {
+		t.Fatalf("raw = %+v, want played=0 likes=NULL rating=NULL", raw)
+	}
+
+	// A second empty update upserts the same row instead of duplicating it.
+	if _, err := st.UpdateUserDataP17(u.ID, movieID, UserDataUpdateP17{}); err != nil {
+		t.Fatalf("second empty update: %v", err)
+	}
+	if n := p17RowCount(t, st, u.ID, movieID); n != 1 {
+		t.Fatalf("rows after second empty update = %d, want 1", n)
+	}
+
+	// An empty update on a row with state preserves it.
+	if _, err := st.UpdateUserDataP17(u.ID, movieID, UserDataUpdateP17{Rating: p17Float(7.5)}); err != nil {
+		t.Fatalf("seed rating: %v", err)
+	}
+	ud, err := st.UpdateUserDataP17(u.ID, movieID, UserDataUpdateP17{})
+	if err != nil {
+		t.Fatalf("empty update with state: %v", err)
+	}
+	if ud.Rating == nil || *ud.Rating != 7.5 || ud.Likes == nil || !*ud.Likes {
+		t.Fatalf("state not preserved on empty update: %+v", ud)
+	}
+	if n := p17RowCount(t, st, u.ID, movieID); n != 1 {
+		t.Fatalf("rows after empty update with state = %d, want 1", n)
+	}
+
+	// Zero-episode Series: the inserted row carries the raw played default (0),
+	// not the read-side vacuous-truth rollup. The official server computes
+	// folder aggregates at read time; the write path merges from the raw stored
+	// row only.
+	if _, err := st.UpdateUserDataP17(u.ID, seriesID, UserDataUpdateP17{}); err != nil {
+		t.Fatalf("P17 empty update on zero-episode series: %v", err)
+	}
+	if raw := p17ReadRaw(t, st, u.ID, seriesID); raw.played != 0 {
+		t.Fatalf("zero-episode series raw played = %d, want 0 (raw merge, not read-side rollup)", raw.played)
+	}
+}
+
+// TestUpdateUserDataP17RejectsNaNAndInf covers review finding 4: NaN and ±Inf
+// must not bypass the [0,10] rating validation through unordered comparisons.
+// JSON cannot carry NaN/Inf (encoding/json rejects them), so this is
+// store-level hardening for non-JSON callers; prior state must be preserved.
+func TestUpdateUserDataP17RejectsNaNAndInf(t *testing.T) {
+	st := openUserStore(t)
+	u, err := st.CreateUser("p17nan", "pw", false, "auto")
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	itemID := DeterministicID("movie:P17/nan")
+	seedP17Media(t, st, itemID)
+
+	if _, err := st.UpdateUserDataP17(u.ID, itemID, UserDataUpdateP17{Rating: p17Float(8)}); err != nil {
+		t.Fatalf("seed rating: %v", err)
+	}
+	before := p17ReadRaw(t, st, u.ID, itemID)
+
+	for _, tc := range []struct {
+		name string
+		v    float64
+	}{
+		{"NaN", math.NaN()},
+		{"+Inf", math.Inf(1)},
+		{"-Inf", math.Inf(-1)},
+	} {
+		if _, err := st.UpdateUserDataP17(u.ID, itemID, UserDataUpdateP17{Rating: &tc.v}); !errors.Is(err, ErrInvalidRatingP17) {
+			t.Fatalf("%s: expected ErrInvalidRatingP17, got %v", tc.name, err)
+		}
+		if after := p17ReadRaw(t, st, u.ID, itemID); after != before {
+			t.Fatalf("%s: prior state mutated: before %+v after %+v", tc.name, before, after)
 		}
 	}
 }

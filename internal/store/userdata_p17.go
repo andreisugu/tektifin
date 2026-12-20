@@ -31,13 +31,29 @@ type UserDataUpdateP17 struct {
 //
 //   - Likes is applied first: true -> rating 10, false -> rating 1.
 //   - Rating is applied second: it wins when both are present.
-//   - Rating must be in [0, 10] inclusive; out-of-range returns ErrInvalidRatingP17
-//     before any write, preserving prior state.
+//   - Rating must be in [0, 10] inclusive; out-of-range values, NaN, and ±Inf
+//     return ErrInvalidRatingP17 before any write, preserving prior state.
+//     JSON cannot carry NaN/Inf, so that guard is store-level hardening.
 //   - Nil Likes/Rating is a no-op (not a clear).
-//   - Final stored likes and rating are synchronized: likes is nil iff the final
-//     rating is nil, otherwise likes = (final rating >= 6.5).
+//   - The final stored likes/rating pair is derived from the final rating on
+//     EVERY write, not only when a rating field was touched: likes is nil iff
+//     the final rating is nil, otherwise likes = (final rating >= 6.5). This
+//     normalizes legacy inconsistent rows (e.g. likes=true with rating=NULL
+//     written through SetPlaystateRating) on write, matching the dto read path
+//     which derives Likes from Rating.
+//   - Non-rating fields merge from the raw stored row: the official
+//     UserDataManager.UpdateUserData applies only the provided (HasValue) dto
+//     fields onto the stored UserItemData, so an unprovided Played keeps the
+//     stored raw value. Folder aggregates are computed at READ time by the
+//     official server (proven by the Q3 items-width probe: a zero-episode
+//     series reads Played=true vacuously), which local mirrors via the
+//     hydration rollup in GetUserData/batchUserData. An explicit Played
+//     update still wins.
 //   - hide_from_resume and all non-rating fields are preserved unless explicitly
-//     provided.
+//     provided; the upsert deliberately never updates hide_from_resume.
+//   - Like the official unconditional SaveUserData call, an empty update still
+//     upserts: on a fresh item it inserts a row, on an existing row it rewrites
+//     the merged values. This insert-on-empty is deliberate, not an accident.
 //
 // The read-merge-write runs inside a single transaction so a rating validation
 // failure or a write error never leaves non-rating fields partially updated.
@@ -46,7 +62,9 @@ func (s *Store) UpdateUserDataP17(userID, itemID string, upd UserDataUpdateP17) 
 	itemID = NormalizeID(itemID)
 
 	// Validate rating BEFORE any write so an invalid value preserves prior state.
-	if upd.Rating != nil && (*upd.Rating < 0 || *upd.Rating > 10) {
+	// The negated conjunction also rejects NaN and ±Inf, which fail every
+	// ordered comparison.
+	if upd.Rating != nil && !(*upd.Rating >= 0 && *upd.Rating <= 10) {
 		return nil, ErrInvalidRatingP17
 	}
 
@@ -65,12 +83,11 @@ func (s *Store) UpdateUserDataP17(userID, itemID string, upd UserDataUpdateP17) 
 	// Read the current row inside the transaction for an atomic read-merge-write.
 	var pos, last int64
 	var cnt, playedInt, favInt, hideInt int
-	var likesNull sql.NullInt64
 	var ratingNull sql.NullFloat64
 	err = tx.QueryRow(`
-		SELECT position_ticks, played, play_count, is_favorite, hide_from_resume, last_played_at, likes, rating
+		SELECT position_ticks, played, play_count, is_favorite, hide_from_resume, last_played_at, rating
 		FROM user_data WHERE user_id = ? AND item_id = ?`, userID, itemID,
-	).Scan(&pos, &playedInt, &cnt, &favInt, &hideInt, &last, &likesNull, &ratingNull)
+	).Scan(&pos, &playedInt, &cnt, &favInt, &hideInt, &last, &ratingNull)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
@@ -100,7 +117,6 @@ func (s *Store) UpdateUserDataP17(userID, itemID string, upd UserDataUpdateP17) 
 	}
 
 	// Apply Likes first, then Rating. Rating wins when both are present.
-	ratingTouched := false
 	if upd.Likes != nil {
 		if *upd.Likes {
 			r := 10.0
@@ -109,25 +125,19 @@ func (s *Store) UpdateUserDataP17(userID, itemID string, upd UserDataUpdateP17) 
 			r := 1.0
 			currentRating = &r
 		}
-		ratingTouched = true
 	}
 	if upd.Rating != nil {
 		currentRating = upd.Rating
-		ratingTouched = true
 	}
 
-	// Compute the final likes/rating pair. When rating was not touched, preserve
-	// the existing stored values verbatim.
-	likesVal := likesNull
-	ratingVal := ratingNull
-	if ratingTouched {
-		if currentRating == nil {
-			likesVal = sql.NullInt64{}
-			ratingVal = sql.NullFloat64{}
-		} else {
-			likesVal = sql.NullInt64{Int64: int64(boolInt(*currentRating >= p17LikesThreshold)), Valid: true}
-			ratingVal = sql.NullFloat64{Float64: *currentRating, Valid: true}
-		}
+	// Derive the final likes/rating pair from currentRating on every write so
+	// legacy inconsistent rows are normalized to the documented rule instead of
+	// being preserved verbatim.
+	var likesVal sql.NullInt64
+	var ratingVal sql.NullFloat64
+	if currentRating != nil {
+		likesVal = sql.NullInt64{Int64: int64(boolInt(*currentRating >= p17LikesThreshold)), Valid: true}
+		ratingVal = sql.NullFloat64{Float64: *currentRating, Valid: true}
 	}
 
 	_, err = tx.Exec(`
