@@ -4,6 +4,22 @@ All notable changes to Tektifin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-21
+
+### Added
+- **Complete Jellyfin 10.10.7 Frugal Roadmap Parity (`233 / 362` implemented — Phases 1–4 100% Complete, 0 scheduled open operations):** Verified across **17 scenarios / 521 live differential steps** against unmodified official `jellyfin/jellyfin:10.10.7` (`0` unexpected differences, `0` fixture drift, zero new Go dependencies, ~11 MiB steady RSS).
+- **Phase 2 — Library, Admin & Media Completeness (`54` ops):**
+  - `P2-1` Library structure mutations (`POST/DELETE /Library/VirtualFolders`, `LibraryOptions`, `Name`, `Paths` add/remove/update) with atomic YAML persistence and path safety.
+  - `P2-2` Item deletes (`DELETE /Items`, `DELETE /Items/{id}`), Movies/Series Added/Updated scan webhooks, `AvailableOptions`, `PhysicalPaths`, `CriticReviews`, `Years`, and `Trailers`.
+  - `P2-3` `MetadataEditor`, `ContentType`, SSRF-hardened `RemoteImages` (IPv4-mapped IPv6, CGNAT, DNS-rebinding dial guard, redirect validation, 4 MiB cap), and BoxSet/Person/Trailer remote search.
+  - `P2-4` `MergeVersions`, `AdditionalParts`, `AlternateSources`, `ThemeMedia`/`ThemeVideos`, sidecar subtitle upload/delete/provider + pure-Go tick trimming (zero FFmpeg), `Branding/Css` & `Splashscreen`, and Genre/Person/Studio entity images.
+  - `P2-5` Path-safe `/System/Logs*`, bounded 256-entry in-memory `ActivityLog`, disk-capped `/ClientLog/Document` (512 KiB / 16 files), and zero-allocation `/Playback/BitrateTest`.
+- **Phase 3 — Remote Control & Long-Tail Compatibility (`13` ops):**
+  - `P3-1` Session remote-control commands (`/Sessions/{id}/Command*`, `Message`, `Playing*`, `System/{command}`, `User/{userId}` add/remove, `Viewing`) with bounded 30s-TTL queues and live `/socket` pushes (zero background goroutines).
+  - `P3-2/3/4` Path-safe `/FallbackFont/Fonts*` (`fallback_font_dir`), static zero-network `/Tmdb/ClientConfiguration`, and sidecar `/Videos/{videoId}/{mediaSourceId}/Attachments/{index}`.
+- **Phase 4 — SyncPlay Watch-Parties (`21` ops):**
+  - Full `/SyncPlay/*` group lifecycle, playback sync (`Ready`, `Buffering`, `Ping`, `Pause`, `Unpause`, `Stop`, `Seek`), and playlist queue management (`SetNewQueue`, `Queue`, `NextItem`, `PreviousItem`, `SetPlaylistItem`, `MovePlaylistItem`, `RemoveFromPlaylist`, `SetRepeatMode`, `SetShuffleMode`, `SetIgnoreWait`) over existing `/socket` WebSockets with bounded in-memory rooms (32 rooms / 32 users / 256 queue items) and lazy 30m eviction (zero background goroutines, ~0% idle CPU).
+
 ## [1.8.0] - 2026-12-21
 
 ### Added

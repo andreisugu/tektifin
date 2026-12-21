@@ -223,6 +223,7 @@ func TestTier1FixtureProvenanceAndBudget(t *testing.T) {
 	wantScenarios, knownVersion := map[string]int{
 		"tier1-scenarios-v12": 10,
 		"tier1-scenarios-v13": 15,
+		"tier1-scenarios-v14": 17,
 	}[prov.ScenarioVersion]
 	if !knownVersion {
 		t.Fatalf("unexpected scenario version %q", prov.ScenarioVersion)

@@ -363,7 +363,26 @@ func (h *Handler) handleP22PhysicalPaths(w http.ResponseWriter, r *http.Request)
 	if _, ok := p22RequireAdmin(w, r); !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, p22PhysicalPaths(h.cfg))
+	paths := p22PhysicalPaths(h.cfg)
+	if len(paths) == 0 && h.store != nil {
+		if libs, err := h.store.ListLibraries(); err == nil {
+			mediaDir := ""
+			if h.cfg != nil {
+				mediaDir = h.cfg.GetMediaDir()
+			}
+			for _, l := range libs {
+				p := strings.TrimSpace(l.Prefix)
+				if p == "" || (!filepath.IsAbs(p) && p22PathEscapes(p)) {
+					continue
+				}
+				if mediaDir != "" && !filepath.IsAbs(p) {
+					p = filepath.Join(mediaDir, filepath.FromSlash(p))
+				}
+				paths = append(paths, filepath.Clean(p))
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, paths)
 }
 
 func (h *Handler) handleP22CriticReviews(w http.ResponseWriter, r *http.Request, itemID string) {

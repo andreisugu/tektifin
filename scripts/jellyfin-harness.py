@@ -44,7 +44,7 @@ GOLDEN_PATH = FIXTURE_DIR / "golden/tier1.json"
 SPEC_VERSION = "10.10.7"
 SPEC_SHA256 = "ac915696049d5c5466444b1c00c1906f7d02a54f90e6a7ba117fa7bc99332664"
 DEFAULT_IMAGE = "docker.io/jellyfin/jellyfin:10.10.7"
-SCENARIO_VERSION = "tier1-scenarios-v13"
+SCENARIO_VERSION = "tier1-scenarios-v14"
 REDACTION_VERSION = "tier1-redaction-v1"
 
 ADMIN_USER = "admin"
@@ -1588,6 +1588,177 @@ def p25_scenario() -> dict[str, Any]:
     }
 
 
+def p3_scenario() -> dict[str, Any]:
+    """P3-1..P3-4 session remote control, fallback fonts, TMDB config, and attachments."""
+    steps = p2_auth_steps("p3")
+    viewer = "{{p3_viewer_token}}"
+    steps.extend([
+        p1_step("p3-sessions-list", "Capture admin session id from /Sessions", "GET", "/Sessions", capture={"p3_session_id": "0.Id"}, shapeDepth=0),
+        p1_step("p3-viewer-id", "Capture viewer user id", "GET", "/Users/Me", token=viewer, capture={"p3_viewer_id": "Id"}, shapeDepth=0),
+        p1_step("p3-movie-id", "Capture fixture movie id", "GET", "/Items?IncludeItemTypes=Movie&Recursive=true", capture={"p3_movie_id": "Items.0.Id"}, shapeDepth=0),
+        p1_step(
+            "p3-general-command-full",
+            "POST /Sessions/{sessionId}/Command sends a general command",
+            "POST",
+            "/Sessions/{{p3_session_id}}/Command",
+            body=p2_json_body({"Name": "GoHome", "Arguments": {}}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p3-general-command-short",
+            "POST /Sessions/{sessionId}/Command/{command} sends a short command",
+            "POST",
+            "/Sessions/{{p3_session_id}}/Command/GoHome",
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p3-message",
+            "POST /Sessions/{sessionId}/Message sends a message",
+            "POST",
+            "/Sessions/{{p3_session_id}}/Message",
+            body=p2_json_body({"Header": "Test", "Text": "Hello", "TimeoutMs": 5000}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p3-playstate-pause",
+            "POST /Sessions/{sessionId}/Playing/Pause sends playstate command",
+            "POST",
+            "/Sessions/{{p3_session_id}}/Playing/Pause",
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p3-add-user",
+            "POST /Sessions/{sessionId}/User/{userId} adds additional user",
+            "POST",
+            "/Sessions/{{p3_session_id}}/User/{{p3_viewer_id}}",
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p3-remove-user",
+            "DELETE /Sessions/{sessionId}/User/{userId} removes additional user",
+            "DELETE",
+            "/Sessions/{{p3_session_id}}/User/{{p3_viewer_id}}",
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p3-viewing",
+            "POST /Sessions/{sessionId}/Viewing displays content",
+            "POST",
+            "/Sessions/{{p3_session_id}}/Viewing?itemType=Movie&itemId={{p3_movie_id}}&itemName=Fixture",
+            shapeDepth=1,
+        ),
+        p1_step("p3-fonts-list", "GET /FallbackFont/Fonts returns font list", "GET", "/FallbackFont/Fonts", shapeDepth=0),
+        p1_step("p3-font-missing", "Negative: missing fallback font returns 404", "GET", "/FallbackFont/Fonts/missing.ttf", shapeDepth=1),
+        p1_step("p3-tmdb-config", "GET /Tmdb/ClientConfiguration returns TMDB image config", "GET", "/Tmdb/ClientConfiguration", shapeDepth=1),
+        p1_step(
+            "p3-attachment-missing",
+            "Negative: absent video attachment returns 404",
+            "GET",
+            "/Videos/{{p3_movie_id}}/{{p3_movie_id}}/Attachments/0",
+            shapeDepth=1,
+        ),
+    ])
+    return {
+        "id": "p3_remote_longtail",
+        "description": "P3-1..P3-4 official session remote control, fallback fonts, TMDB config, and attachment flows.",
+        "steps": steps,
+    }
+
+
+def p4_syncplay_scenario() -> dict[str, Any]:
+    """P4-1 SyncPlay group lifecycle, playback sync, and queue operations."""
+    steps = p2_auth_steps("p4")
+    viewer = "{{p4_viewer_token}}"
+    steps.extend([
+        p1_step("p4-movie-id", "Capture fixture movie id", "GET", "/Items?IncludeItemTypes=Movie&Recursive=true", capture={"p4_movie_id": "Items.0.Id"}, shapeDepth=0),
+        p1_step("p4-list-empty", "GET /SyncPlay/List before creating groups", "GET", "/SyncPlay/List", shapeDepth=0),
+        p1_step(
+            "p4-new-group",
+            "POST /SyncPlay/New creates a SyncPlay group",
+            "POST",
+            "/SyncPlay/New",
+            body=p2_json_body({"GroupName": "P4WatchParty"}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p4-list-active",
+            "GET /SyncPlay/List shows active group",
+            "GET",
+            "/SyncPlay/List",
+            capture={"p4_group_id": "0.GroupId"},
+            shapeDepth=0,
+        ),
+        p1_step(
+            "p4-join-viewer",
+            "POST /SyncPlay/Join joins viewer to group",
+            "POST",
+            "/SyncPlay/Join",
+            token=viewer,
+            body=p2_json_body({"GroupId": "{{p4_group_id}}"}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p4-set-new-queue",
+            "POST /SyncPlay/SetNewQueue sets group play queue",
+            "POST",
+            "/SyncPlay/SetNewQueue",
+            body=p2_json_body({"PlayingQueue": ["{{p4_movie_id}}"], "PlayingItemPosition": 0, "StartPositionTicks": 0}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p4-ping",
+            "POST /SyncPlay/Ping updates client ping",
+            "POST",
+            "/SyncPlay/Ping",
+            body=p2_json_body({"Ping": 25}),
+            shapeDepth=1,
+        ),
+        p1_step("p4-pause", "POST /SyncPlay/Pause pauses group", "POST", "/SyncPlay/Pause", shapeDepth=1),
+        p1_step("p4-unpause", "POST /SyncPlay/Unpause unpauses group", "POST", "/SyncPlay/Unpause", shapeDepth=1),
+        p1_step(
+            "p4-seek",
+            "POST /SyncPlay/Seek seeks group",
+            "POST",
+            "/SyncPlay/Seek",
+            body=p2_json_body({"PositionTicks": 10000000}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p4-set-repeat",
+            "POST /SyncPlay/SetRepeatMode sets repeat mode",
+            "POST",
+            "/SyncPlay/SetRepeatMode",
+            body=p2_json_body({"Mode": "RepeatAll"}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p4-set-shuffle",
+            "POST /SyncPlay/SetShuffleMode sets shuffle mode",
+            "POST",
+            "/SyncPlay/SetShuffleMode",
+            body=p2_json_body({"Mode": "Shuffle"}),
+            shapeDepth=1,
+        ),
+        p1_step(
+            "p4-set-ignore-wait",
+            "POST /SyncPlay/SetIgnoreWait sets ignore wait",
+            "POST",
+            "/SyncPlay/SetIgnoreWait",
+            body=p2_json_body({"IgnoreWait": True}),
+            shapeDepth=1,
+        ),
+        p1_step("p4-stop", "POST /SyncPlay/Stop stops group playback", "POST", "/SyncPlay/Stop", shapeDepth=1),
+        p1_step("p4-leave-viewer", "POST /SyncPlay/Leave viewer leaves group", "POST", "/SyncPlay/Leave", token=viewer, shapeDepth=1),
+        p1_step("p4-leave-admin", "POST /SyncPlay/Leave admin leaves group", "POST", "/SyncPlay/Leave", shapeDepth=1),
+        p1_step("p4-list-after-leave", "GET /SyncPlay/List after all leave", "GET", "/SyncPlay/List", shapeDepth=0),
+    ])
+    return {
+        "id": "p4_syncplay",
+        "description": "P4-1 official SyncPlay group lifecycle, queue, playback sync, and cleanup.",
+        "steps": steps,
+    }
+
+
 def tier1_scenarios() -> list[dict[str, Any]]:
     """Authoritative golden scenarios for public, admin, media, and client flows."""
     return [
@@ -2997,6 +3168,8 @@ def tier1_scenarios() -> list[dict[str, Any]]:
         p23_scenario(),
         p24_scenario(),
         p25_scenario(),
+        p3_scenario(),
+        p4_syncplay_scenario(),
         # Keep the disposable library lifecycle last so it cannot affect other P2 reads.
         p21_scenario(),
     ]

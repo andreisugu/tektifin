@@ -324,6 +324,9 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	if h.routeP2MediaBrandingPublic(w, r, segs, lowSegs, lowerTrim) {
 		return
 	}
+	if h.routeP3LongTailPublic(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
 
 	// --- Authenticate all remaining Jellyfin endpoints ---
 	cm := ParseMediaBrowserAuth(r)
@@ -357,6 +360,15 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.routeP2Diagnostics(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
+	if h.routeP3SessionRemote(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
+	if h.routeP3LongTailAuth(w, r, segs, lowSegs, lowerTrim) {
+		return
+	}
+	if h.routeP4SyncPlay(w, r, segs, lowSegs, lowerTrim) {
 		return
 	}
 	switch {

@@ -319,9 +319,8 @@ func p4SyncPlayAccessAllowed(access string, create bool) bool {
 	case "none":
 		return false
 	default:
-		// Unknown future policy values fail closed for creation, while retaining
-		// join compatibility with older clients.
-		return !create
+		// Unknown policy values fail closed.
+		return false
 	}
 }
 

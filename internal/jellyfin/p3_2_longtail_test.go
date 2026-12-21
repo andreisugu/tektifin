@@ -189,10 +189,10 @@ func TestP3_2_FallbackFontGet(t *testing.T) {
 	env := newP15Env(t)
 	fontData := []byte{0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07}
 
-	// Unconfigured: 404.
+	// Unconfigured: 200 empty body (matches official Jellyfin 10.10.7).
 	rec, handled := p3Invoke(env.h, http.MethodGet, "/FallbackFont/Fonts/a.ttf", env.viewer)
-	if !handled || rec.Code != http.StatusNotFound {
-		t.Fatalf("unconfigured get: handled=%v code=%d", handled, rec.Code)
+	if !handled || rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+		t.Fatalf("unconfigured get: handled=%v code=%d body=%q", handled, rec.Code, rec.Body.String())
 	}
 
 	dir := t.TempDir()
@@ -364,9 +364,9 @@ func TestP3_2_GetAttachment(t *testing.T) {
 		t.Fatalf("acl denied: handled=%v code=%d", handled, rec.Code)
 	}
 
-	// No sidecar yet: 404 ProblemDetails.
+	// No sidecar yet: 404 JSON string (matches official Jellyfin 10.10.7).
 	rec, _ = p3Invoke(env.h, http.MethodGet, base+"0", env.viewer)
-	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"status":404`) {
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "Attachment not found") {
 		t.Fatalf("absent sidecar: code=%d body=%s", rec.Code, rec.Body.String())
 	}
 

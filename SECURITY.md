@@ -2,12 +2,12 @@
 
 ## Supported Versions
 
-Security fixes are released on the latest `1.8.x` version on `main`.
+Security fixes are released on the latest `1.9.x` version on `main`.
 
 | Version | Supported |
 |---|---|
-| `1.8.x` | Yes |
-| `< 1.8` | No (upgrade to latest `1.8.x`) |
+| `1.9.x` | Yes |
+| `< 1.9` | No (upgrade to latest `1.9.x`) |
 
 ## Reporting a Vulnerability
 

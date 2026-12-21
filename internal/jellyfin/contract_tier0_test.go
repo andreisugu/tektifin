@@ -330,14 +330,14 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 	if len(coverageByKey) != len(contractOps) {
 		t.Fatalf("coverage covers %d operations, contract has %d", len(coverageByKey), len(contractOps))
 	}
-	wantCounts := map[string]int{"implemented": 199, "partial": 1, "stub": 5, "missing": 157}
+	wantCounts := map[string]int{"implemented": 233, "partial": 1, "stub": 5, "missing": 123}
 	if !reflect.DeepEqual(statusCounts, wantCounts) {
 		t.Fatalf("coverage status counts = %v, want %v", statusCounts, wantCounts)
 	}
 	wantMethodStatus := map[string]map[string]int{
-		"GET":    {"implemented": 109, "partial": 1, "stub": 4, "missing": 87},
-		"POST":   {"implemented": 69, "missing": 60},
-		"DELETE": {"implemented": 21, "stub": 1, "missing": 10},
+		"GET":    {"implemented": 114, "partial": 1, "stub": 4, "missing": 82},
+		"POST":   {"implemented": 97, "missing": 32},
+		"DELETE": {"implemented": 22, "stub": 1, "missing": 9},
 	}
 	if !reflect.DeepEqual(methodStatus, wantMethodStatus) {
 		t.Fatalf("coverage method/status counts = %v, want %v", methodStatus, wantMethodStatus)
@@ -359,11 +359,11 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 	}
 	doc := string(docBytes)
 	for _, fragment := range []string{
-		"| **implemented** | 199 | 55.0% |",
+		"| **implemented** | 233 | 64.4% |",
 		"| **partial** | 1 | 0.3% |",
 		"| **stub** | 5 | 1.4% |",
-		"| **missing** | 157 | 43.4% |",
-		"| **Touched (implemented + partial + stub)** | **205** | **56.6%** |",
+		"| **missing** | 123 | 34.0% |",
+		"| **Touched (implemented + partial + stub)** | **239** | **66.0%** |",
 	} {
 		if !strings.Contains(doc, fragment) {
 			t.Fatalf("versus doc missing summary fragment %q", fragment)
@@ -413,7 +413,7 @@ func TestTier0CoverageMatchesInventoryAndDocs(t *testing.T) {
 				key, row.status, row.contract, row.note, op.Status, tier0ContractLabel(contractOp), wantNote)
 		}
 	}
-	statusLine := "**199 implemented / 1 partial / 5 stub / 157 missing**"
+	statusLine := "**233 implemented / 1 partial / 5 stub / 123 missing**"
 	for _, rel := range []string{
 		filepath.Join("..", "..", "docs", "jellyfin-api-roadmap.md"),
 		filepath.Join("..", "..", "docs", "jellyfin-parity.md"),

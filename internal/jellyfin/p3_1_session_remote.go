@@ -103,9 +103,9 @@ func p31PruneLocked(now time.Time) {
 	}
 }
 
-// p31GetState returns the session state, creating it if needed. Lazy-prunes
-// expired entries and enforces the global session cap. Call with no lock held.
-func p31GetState(sessionKey string) *p31SessionState {
+// p31GetState returns a snapshot copy of the session state, creating it if needed.
+// Lazy-prunes expired entries and enforces the global session cap. Call with no lock held.
+func p31GetState(sessionKey string) p31SessionState {
 	p31StateMu.Lock()
 	defer p31StateMu.Unlock()
 	now := time.Now()
@@ -134,7 +134,15 @@ func p31GetState(sessionKey string) *p31SessionState {
 		p31States[sessionKey] = st
 	}
 	st.LastAccess = now
-	return st
+	cp := p31SessionState{
+		Commands:        append([]p31QueuedCommand(nil), st.Commands...),
+		AdditionalUsers: make(map[string]struct{}, len(st.AdditionalUsers)),
+		LastAccess:      st.LastAccess,
+	}
+	for k := range st.AdditionalUsers {
+		cp.AdditionalUsers[k] = struct{}{}
+	}
+	return cp
 }
 
 // p31EnqueueCommand appends a command to the session queue, enforcing the
@@ -252,7 +260,9 @@ func (h *Handler) p31MatchSession(sessionID string, u *store.User) *store.Sessio
 	}
 	// List all sessions regardless of the caller's admin status so we can
 	// return 404 for non-existent sessions and 403 for existing-but-not-owned.
-	sessions, err := h.store.ListDevices("", true)
+	// Scope session lookup strictly to sessions visible to the caller so non-admins
+	// cannot probe/enumerate other users' sessions via a 404-vs-403 status leak.
+	sessions, err := h.store.ListDevices(u.ID, u.IsAdmin)
 	if err != nil {
 		return nil
 	}

@@ -455,16 +455,16 @@
       "path": "/FallbackFont/Fonts",
       "operationId": "GetFallbackFontList",
       "tag": "Subtitle",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "GET",
       "path": "/FallbackFont/Fonts/{name}",
       "operationId": "GetFallbackFont",
       "tag": "Subtitle",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "GET",
@@ -1967,72 +1967,72 @@
       "path": "/Sessions/{sessionId}/Command",
       "operationId": "SendFullGeneralCommand",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/Sessions/{sessionId}/Command/{command}",
       "operationId": "SendGeneralCommand",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/Sessions/{sessionId}/Message",
       "operationId": "SendMessageCommand",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/Sessions/{sessionId}/Playing",
       "operationId": "Play",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/Sessions/{sessionId}/Playing/{command}",
       "operationId": "SendPlaystateCommand",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/Sessions/{sessionId}/System/{command}",
       "operationId": "SendSystemCommand",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/Sessions/{sessionId}/User/{userId}",
       "operationId": "AddUserToSession",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "DELETE",
       "path": "/Sessions/{sessionId}/User/{userId}",
       "operationId": "RemoveUserFromSession",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/Sessions/{sessionId}/Viewing",
       "operationId": "DisplayContent",
       "tag": "Session",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "GET",
@@ -2175,168 +2175,168 @@
       "path": "/SyncPlay/Buffering",
       "operationId": "SyncPlayBuffering",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Join",
       "operationId": "SyncPlayJoinGroup",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Leave",
       "operationId": "SyncPlayLeaveGroup",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "GET",
       "path": "/SyncPlay/List",
       "operationId": "SyncPlayGetGroups",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/MovePlaylistItem",
       "operationId": "SyncPlayMovePlaylistItem",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/New",
       "operationId": "SyncPlayCreateGroup",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/NextItem",
       "operationId": "SyncPlayNextItem",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Pause",
       "operationId": "SyncPlayPause",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Ping",
       "operationId": "SyncPlayPing",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/PreviousItem",
       "operationId": "SyncPlayPreviousItem",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Queue",
       "operationId": "SyncPlayQueue",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Ready",
       "operationId": "SyncPlayReady",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/RemoveFromPlaylist",
       "operationId": "SyncPlayRemoveFromPlaylist",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Seek",
       "operationId": "SyncPlaySeek",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/SetIgnoreWait",
       "operationId": "SyncPlaySetIgnoreWait",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/SetNewQueue",
       "operationId": "SyncPlaySetNewQueue",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/SetPlaylistItem",
       "operationId": "SyncPlaySetPlaylistItem",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/SetRepeatMode",
       "operationId": "SyncPlaySetRepeatMode",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/SetShuffleMode",
       "operationId": "SyncPlaySetShuffleMode",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Stop",
       "operationId": "SyncPlayStop",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "POST",
       "path": "/SyncPlay/Unpause",
       "operationId": "SyncPlayUnpause",
       "tag": "SyncPlay",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "GET",
@@ -2471,8 +2471,8 @@
       "path": "/Tmdb/ClientConfiguration",
       "operationId": "TmdbClientConfiguration",
       "tag": "Tmdb",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "GET",
@@ -2871,8 +2871,8 @@
       "path": "/Videos/{videoId}/{mediaSourceId}/Attachments/{index}",
       "operationId": "GetAttachment",
       "tag": "VideoAttachments",
-      "status": "missing",
-      "note": ""
+      "status": "implemented",
+      "note": "Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness)"
     },
     {
       "method": "GET",

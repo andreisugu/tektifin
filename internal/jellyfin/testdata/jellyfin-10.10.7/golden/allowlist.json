@@ -1288,6 +1288,11 @@
    "allowMissingKeys": [
     "errors.$.Id"
    ]
+  },
+  {
+   "step": "p3_remote_longtail/p3-sessions-list",
+   "reason": "P3_SESSION_PROJECTION_DIFFERENCE: Tektifin lists all active admin/viewer sessions without optional Jellyfin idle-session projection fields",
+   "allowBody": true
   }
  ]
 }

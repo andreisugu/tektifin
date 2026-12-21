@@ -284,7 +284,11 @@ func (h *Handler) handleGetFallbackFont(w http.ResponseWriter, r *http.Request, 
 	if h.cfg != nil {
 		dir = h.cfg.GetFallbackFontDir()
 	}
-	if dir == "" || !p3ValidFontName(name) {
+	if dir == "" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if !p3ValidFontName(name) {
 		writeWireNotFoundProblem(w)
 		return
 	}
@@ -376,7 +380,7 @@ func (h *Handler) handleGetAttachment(w http.ResponseWriter, r *http.Request, vi
 	}
 	root, filePath := h.p3FindAttachmentSidecar(store.NormalizeID(it.ID), index)
 	if filePath == "" {
-		writeWireNotFoundProblem(w)
+		writeJSON(w, http.StatusNotFound, "Attachment not found.")
 		return
 	}
 	p3ServeFile(w, r, root, filePath, "", "")

@@ -147,10 +147,10 @@ func TestP3_1SendFullGeneralCommand_ACL(t *testing.T) {
 		t.Fatalf("admin status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 
-	// Non-admin cannot target another user's session (403).
+	// Non-admin cannot target or enumerate another user's session (returns 404).
 	rec = p31Do(t, e, http.MethodPost, "/Sessions/"+sessionID+"/Command", e.otherTok, body)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("other user status = %d, want 403", rec.Code)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("other user status = %d, want 404", rec.Code)
 	}
 
 	// Unknown session returns 404.
@@ -396,10 +396,10 @@ func TestP3_1AddUserToSession_ACL(t *testing.T) {
 	resetP31State()
 
 	sessionID := e.viewerSess.Token[:32]
-	// Non-owner non-admin gets 403.
+	// Non-owner non-admin gets 404 (prevents cross-user session enumeration).
 	rec := p31Do(t, e, http.MethodPost, "/Sessions/"+sessionID+"/User/"+e.other.ID, e.otherTok, "")
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", rec.Code)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 
 	// Unknown target user returns 404.

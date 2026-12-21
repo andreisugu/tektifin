@@ -11,20 +11,20 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 
 | Status | Operations | Share of 362 | Meaning |
 |---|---:|---:|---|
-| **implemented** | 199 | 55.0% | Method + path dispatched; primary flow works within direct-play scope. Query/DTO/body omissions are recorded in notes. |
+| **implemented** | 233 | 64.4% | Method + path dispatched; primary flow works within direct-play scope. Query/DTO/body omissions are recorded in notes. |
 | **partial** | 1 | 0.3% | Route is dispatched, but a material operation, shape, or request-semantics gap exists. |
 | **stub** | 5 | 1.4% | Fixed empty/no-op response without real backing behavior. |
-| **missing** | 157 | 43.4% | Operation is absent, or a wrong branch/path collision intercepts it without implementing the operation. |
-| **Touched (implemented + partial + stub)** | **205** | **56.6%** | Anything that responds on the official operation's route/method. |
+| **missing** | 123 | 34.0% | Operation is absent, or a wrong branch/path collision intercepts it without implementing the operation. |
+| **Touched (implemented + partial + stub)** | **239** | **66.0%** | Anything that responds on the official operation's route/method. |
 
 **Headline findings**
 
 - The OpenAPI surface is **309 paths and 362 standard operations** (201 GET, 129 POST, 32 DELETE; 20 HEAD operations excluded). The real core controller surface has **396 non-HEAD route-method pairs**: **35 controller-only routes** plus **1 spec-only operation** (`GET /Tmdb/ClientConfiguration` from the bundled TMDb provider controller) relative to the spec.
-- **199 operations are implemented cleanly enough to count as `implemented`**, but **167 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
+- **233 operations are implemented cleanly enough to count as `implemented`**, but **201 of those carry notes** for query, DTO, body, direct-play, or pre-generated-only limitations. The headline percentage is therefore a **route-flow score, not a full I/O contract score**.
 - The biggest wire-shape debt is schema breadth: `BaseItemDto` covers **56 / 153** official fields, `MediaStream` **34 / 63**, `MediaSourceInfo` **33 / 45**, `SessionInfoDto` **29 / 29**, and `UserPolicy` **43 / 43**.
 - Query-parameter debt is concentrated in a few high-fanout operations: `GET /Items` has **86** official query params, and the top 20 operations account for 895 of the 1,665 query params (53.8%), while the four direct-play stream routes expose **48–51** each. The stream handlers intentionally accept direct-play only.
 - **1 partial** and **5 stub** operations remain in library/item lifecycle, image transforms, themes, subtitles, branding, and explicit discovery/no-op surfaces. **1** missing operations have an exact collision/shadowing explanation rather than a plain 404.
-- **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **163 non-implemented operations** (`1 partial + 5 stub + 157 missing`).
+- **101 open operations are explicit frugality/product anti-goals** (Live TV, transcoding/HLS, plugin/package runtime, web startup wizard/filesystem browser/remote config, server-side image resizing, process lifecycle), and **28** belong to the deferred optional Music/Books module. The roadmap accounts for all **129 non-implemented operations** (`1 partial + 5 stub + 123 missing`).
 <!-- END GENERATED:versus-executive-summary -->
 
 ## 2. Baseline, provenance, and method
@@ -61,9 +61,9 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 <!-- BEGIN GENERATED:versus-method-table -->
 | Method | Operations | Implemented | Partial | Stub | Missing | Implemented % |
 |---|---|---|---|---|---|---|
-| GET | 201 | 109 | 1 | 4 | 87 | 54.2% |
-| POST | 129 | 69 | 0 | 0 | 60 | 53.5% |
-| DELETE | 32 | 21 | 0 | 1 | 10 | 65.6% |
+| GET | 201 | 114 | 1 | 4 | 82 | 56.7% |
+| POST | 129 | 97 | 0 | 0 | 32 | 75.2% |
+| DELETE | 32 | 22 | 0 | 1 | 9 | 68.8% |
 <!-- END GENERATED:versus-method-table -->
 
 ### 3.2 By tag (all 60 official tags)
@@ -74,12 +74,12 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | LiveTv | 41 | 0 | 0 | 2 | 39 | 0.0% |
 | Library | 25 | 23 | 0 | 0 | 2 | 92.0% |
 | Image | 24 | 20 | 1 | 0 | 3 | 83.3% |
-| SyncPlay | 21 | 0 | 0 | 0 | 21 | 0.0% |
-| Session | 16 | 7 | 0 | 0 | 9 | 43.8% |
+| SyncPlay | 21 | 21 | 0 | 0 | 0 | 100.0% |
+| Session | 16 | 16 | 0 | 0 | 0 | 100.0% |
 | User | 14 | 14 | 0 | 0 | 0 | 100.0% |
 | ItemLookup | 11 | 7 | 0 | 0 | 4 | 63.6% |
 | Playlists | 11 | 11 | 0 | 0 | 0 | 100.0% |
-| Subtitle | 10 | 7 | 0 | 0 | 3 | 70.0% |
+| Subtitle | 10 | 9 | 0 | 0 | 1 | 90.0% |
 | System | 10 | 7 | 0 | 0 | 3 | 70.0% |
 | UserLibrary | 10 | 10 | 0 | 0 | 0 | 100.0% |
 | Playstate | 9 | 9 | 0 | 0 | 0 | 100.0% |
@@ -127,10 +127,10 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 | Search | 1 | 1 | 0 | 0 | 0 | 100.0% |
 | Suggestions | 1 | 1 | 0 | 0 | 0 | 100.0% |
 | TimeSync | 1 | 1 | 0 | 0 | 0 | 100.0% |
-| Tmdb | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| Tmdb | 1 | 1 | 0 | 0 | 0 | 100.0% |
 | Trailers | 1 | 1 | 0 | 0 | 0 | 100.0% |
 | UniversalAudio | 1 | 0 | 0 | 0 | 1 | 0.0% |
-| VideoAttachments | 1 | 0 | 0 | 0 | 1 | 0.0% |
+| VideoAttachments | 1 | 1 | 0 | 0 | 0 | 100.0% |
 <!-- END GENERATED:versus-tag-table -->
 
 <!-- BEGIN GENERATED:versus-partial-table -->
@@ -164,7 +164,7 @@ Tektifin implements a frugal, direct-play subset of Jellyfin's HTTP API. This au
 <!-- BEGIN GENERATED:versus-interpretive-cautions -->
 ### 3.6 Interpretive cautions
 
-- 167 of the 199 implemented operations have notes; only 32 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
+- 201 of the 233 implemented operations have notes; only 32 are clean of documented caveats. Expansion of DTO fields/query params can improve many of them without changing route count.
 - Some operations are deliberately limited by the **zero-transcode anti-goal** (`/Videos/.../stream*`, `/Audio/.../stream*`, trickplay generation, direct-play only). They count as implemented because the route and direct-play flow work; their ignored transcode/resize/start-position parameters are called out in notes and in [§4.7](#47-streaming-subtitles-themes-and-images).
 - The official code has controller-only routes that real clients do call (for example `/Users/{userId}/Items/{itemId}/UserData` and `/Users/{userId}/Items/{itemId}/Rating`). Tektifin's support for those aliases varies even where the OpenAPI path is present or absent; [Appendix B](#appendix-b-controller-only-routes-35) prevents the OpenAPI-only view from hiding that.
 <!-- END GENERATED:versus-interpretive-cautions -->
@@ -226,7 +226,7 @@ Tier 1 replay now passes the entire negative auth/error matrix with those nine d
 ### 4.4 Query parameters
 
 <!-- BEGIN GENERATED:versus-query-stats -->
-There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 205 touched operations, **127 operations carry 955 query params**; the **60 unimplemented operations carry 710 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
+There are **187** query-bearing operations with **1,665** total query parameters in the 10.10.7 spec. Of the 239 touched operations, **130 operations carry 967 query params**; the **57 unimplemented operations carry 698 query params**. A touched operation may read only a subset of its official parameters, so these numbers describe exposure, not full support.
 <!-- END GENERATED:versus-query-stats -->
 
 **Top 20 query surfaces:**
@@ -268,7 +268,7 @@ There are **187** query-bearing operations with **1,665** total query parameters
 ### 4.5 Request bodies
 
 <!-- BEGIN GENERATED:versus-body-stats -->
-There are **78 request-body-bearing operations**, all `POST`; **39** of those are touched (39 implemented, 0 partial, 0 stub) and **39** are missing. The table below covers every touched body-bearing operation.
+There are **78 request-body-bearing operations**, all `POST`; **57** of those are touched (57 implemented, 0 partial, 0 stub) and **21** are missing. The table below covers every touched body-bearing operation.
 <!-- END GENERATED:versus-body-stats -->
 
 | Operation | Official request schema | Tektifin request handling / gap |
@@ -430,7 +430,7 @@ The official core controllers expose **35 routes that are not in the 10.10.7 Ope
 
 ### 4.9 Authentic Tier 1 capture findings (expanded 2026-12-19)
 
-A golden capture from unmodified Jellyfin 10.10.7 in rootful Podman is checked in as `internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json` (image digest `sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`). The current capture replays 482 steps across 15 scenarios covering public endpoints, auth/users, system probes, Quick Connect, negative auth/error cases, P1-1 users/policy, P1-2 playlists/collections, the P1-3 through P1-6 playstate, image, session/device/task, filter/view, and API-key workflows, and 191 P1-7 client paging, targeting, Views, Upcoming, UserData, PlaybackInfo, and playback-body cases. The replay test and explicit divergence allowlist live in `internal/jellyfin/testdata/jellyfin-10.10.7/golden/allowlist.json`.
+A golden capture from unmodified Jellyfin 10.10.7 in rootful Podman is checked in as `internal/jellyfin/testdata/jellyfin-10.10.7/golden/tier1.json` (image digest `sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123`). The current capture replays 521 steps across 17 scenarios covering public endpoints, auth/users, system probes, Quick Connect, negative auth/error cases, P1-1 users/policy, P1-2 playlists/collections, the P1-3 through P1-6 playstate, image, session/device/task, filter/view, and API-key workflows, and 191 P1-7 client paging, targeting, Views, Upcoming, UserData, PlaybackInfo, and playback-body cases. The replay test and explicit divergence allowlist live in `internal/jellyfin/testdata/jellyfin-10.10.7/golden/allowlist.json`.
 
 New wire-level findings from that capture (beyond the source/schema audit):
 
@@ -931,7 +931,7 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 |---|---|---|---|---|
 | GET | `/Search/Hints` | implemented | Q18 | effective-user library/parental scope and self/admin userId ACL; supports searchTerm/startIndex/limit/includeItemTypes/excludeItemTypes/parentId/isMovie/isSeries; mediaTypes parsed but ignored; isNews/isKids/isSports and includePeople/Media/Genres/Studios/Artists unsupported; SearchHint maps 13/29 fields and adds SeriesId |
 
-### Session — 16 operations (7 implemented, 0 partial, 0 stub, 9 missing)
+### Session — 16 operations (16 implemented, 0 partial, 0 stub, 0 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
@@ -942,15 +942,15 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | POST | `/Sessions/Capabilities/Full` | implemented | Q1 · B:ClientCapabilitiesDto | accepts full JSON capabilities with official GeneralCommandType enum validation and the 4 KiB store bound; reflects them in Sessions; cross-session id rejected; DeviceProfile/transcode not enabled |
 | POST | `/Sessions/Logout` | implemented | — | — |
 | POST | `/Sessions/Viewing` | implemented | Q2 | persists the current session NowViewingItem after item ACL and reflects it in Sessions/WebSocket snapshots; mismatched sessionId rejected; admin cross-session target not implemented |
-| POST | `/Sessions/{sessionId}/Command` | missing | B:GeneralCommand | — |
-| POST | `/Sessions/{sessionId}/Command/{command}` | missing | — | — |
-| POST | `/Sessions/{sessionId}/Message` | missing | B:MessageCommand | — |
-| POST | `/Sessions/{sessionId}/Playing` | missing | Q7 | — |
-| POST | `/Sessions/{sessionId}/Playing/{command}` | missing | Q2 | — |
-| POST | `/Sessions/{sessionId}/System/{command}` | missing | — | — |
-| DELETE | `/Sessions/{sessionId}/User/{userId}` | missing | — | — |
-| POST | `/Sessions/{sessionId}/User/{userId}` | missing | — | — |
-| POST | `/Sessions/{sessionId}/Viewing` | missing | Q3 | — |
+| POST | `/Sessions/{sessionId}/Command` | implemented | B:GeneralCommand | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/Sessions/{sessionId}/Command/{command}` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/Sessions/{sessionId}/Message` | implemented | B:MessageCommand | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/Sessions/{sessionId}/Playing` | implemented | Q7 | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/Sessions/{sessionId}/Playing/{command}` | implemented | Q2 | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/Sessions/{sessionId}/System/{command}` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| DELETE | `/Sessions/{sessionId}/User/{userId}` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/Sessions/{sessionId}/User/{userId}` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/Sessions/{sessionId}/Viewing` | implemented | Q3 | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
 
 ### Startup — 7 operations (0 implemented, 0 partial, 0 stub, 7 missing)
 
@@ -971,12 +971,12 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | GET | `/Studios` | implemented | Q17 | QueryResult of synthetic Studio DTOs with effective-user library/parental scope and self/admin userId ACL; supports startIndex/limit/searchTerm/parentId/name filters/enableTotalRecordCount plus non-official sortOrder; sortBy ignored; fields/item-type/favorite/userdata/image flags ignored; facet page cap 500 |
 | GET | `/Studios/{name}` | implemented | Q1 | — |
 
-### Subtitle — 10 operations (7 implemented, 0 partial, 0 stub, 3 missing)
+### Subtitle — 10 operations (9 implemented, 0 partial, 0 stub, 1 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/FallbackFont/Fonts` | missing | — | — |
-| GET | `/FallbackFont/Fonts/{name}` | missing | — | — |
+| GET | `/FallbackFont/Fonts` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
+| GET | `/FallbackFont/Fonts/{name}` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
 | GET | `/Items/{itemId}/RemoteSearch/Subtitles/{language}` | implemented | Q1 | returns 6/16 RemoteSubtitleInfo fields |
 | POST | `/Items/{itemId}/RemoteSearch/Subtitles/{subtitleId}` | implemented | — | — |
 | GET | `/Providers/Subtitles/Subtitles/{subtitleId}` | implemented | — | Phase 2 verified (unit/race + Tier 1/2 10.10.7 harness) |
@@ -992,31 +992,31 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 |---|---|---|---|---|
 | GET | `/Items/Suggestions` | implemented | Q6 | reads limit/type subset of 6 query params |
 
-### SyncPlay — 21 operations (0 implemented, 0 partial, 0 stub, 21 missing)
+### SyncPlay — 21 operations (21 implemented, 0 partial, 0 stub, 0 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| POST | `/SyncPlay/Buffering` | missing | B:BufferRequestDto | — |
-| POST | `/SyncPlay/Join` | missing | B:JoinGroupRequestDto | — |
-| POST | `/SyncPlay/Leave` | missing | — | — |
-| GET | `/SyncPlay/List` | missing | — | — |
-| POST | `/SyncPlay/MovePlaylistItem` | missing | B:MovePlaylistItemRequestDto | — |
-| POST | `/SyncPlay/New` | missing | B:NewGroupRequestDto | — |
-| POST | `/SyncPlay/NextItem` | missing | B:NextItemRequestDto | — |
-| POST | `/SyncPlay/Pause` | missing | — | — |
-| POST | `/SyncPlay/Ping` | missing | B:PingRequestDto | — |
-| POST | `/SyncPlay/PreviousItem` | missing | B:PreviousItemRequestDto | — |
-| POST | `/SyncPlay/Queue` | missing | B:QueueRequestDto | — |
-| POST | `/SyncPlay/Ready` | missing | B:ReadyRequestDto | — |
-| POST | `/SyncPlay/RemoveFromPlaylist` | missing | B:RemoveFromPlaylistRequestDto | — |
-| POST | `/SyncPlay/Seek` | missing | B:SeekRequestDto | — |
-| POST | `/SyncPlay/SetIgnoreWait` | missing | B:IgnoreWaitRequestDto | — |
-| POST | `/SyncPlay/SetNewQueue` | missing | B:PlayRequestDto | — |
-| POST | `/SyncPlay/SetPlaylistItem` | missing | B:SetPlaylistItemRequestDto | — |
-| POST | `/SyncPlay/SetRepeatMode` | missing | B:SetRepeatModeRequestDto | — |
-| POST | `/SyncPlay/SetShuffleMode` | missing | B:SetShuffleModeRequestDto | — |
-| POST | `/SyncPlay/Stop` | missing | — | — |
-| POST | `/SyncPlay/Unpause` | missing | — | — |
+| POST | `/SyncPlay/Buffering` | implemented | B:BufferRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Join` | implemented | B:JoinGroupRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Leave` | implemented | — | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| GET | `/SyncPlay/List` | implemented | — | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/MovePlaylistItem` | implemented | B:MovePlaylistItemRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/New` | implemented | B:NewGroupRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/NextItem` | implemented | B:NextItemRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Pause` | implemented | — | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Ping` | implemented | B:PingRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/PreviousItem` | implemented | B:PreviousItemRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Queue` | implemented | B:QueueRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Ready` | implemented | B:ReadyRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/RemoveFromPlaylist` | implemented | B:RemoveFromPlaylistRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Seek` | implemented | B:SeekRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/SetIgnoreWait` | implemented | B:IgnoreWaitRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/SetNewQueue` | implemented | B:PlayRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/SetPlaylistItem` | implemented | B:SetPlaylistItemRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/SetRepeatMode` | implemented | B:SetRepeatModeRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/SetShuffleMode` | implemented | B:SetShuffleModeRequestDto | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Stop` | implemented | — | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
+| POST | `/SyncPlay/Unpause` | implemented | — | Phase 4 SyncPlay verified (unit/race + Tier 1/2 10.10.7 harness) |
 
 ### System — 10 operations (7 implemented, 0 partial, 0 stub, 3 missing)
 
@@ -1039,11 +1039,11 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 |---|---|---|---|---|
 | GET | `/GetUtcTime` | implemented | — | returns RequestReceptionTime/ResponseTransmissionTime as ISO-8601 UTC timestamps; no timer or goroutine |
 
-### Tmdb — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+### Tmdb — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Tmdb/ClientConfiguration` | missing | — | — |
+| GET | `/Tmdb/ClientConfiguration` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
 
 ### Trailers — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
 
@@ -1114,11 +1114,11 @@ Status legend: **implemented** / **partial** / **stub** / **missing**. Contract 
 | GET | `/UserViews` | implemented | Q4 | self/admin userId targeting with /Users/{userId}/Views alias and path precedence; non-admin cross-user 403 text/plain; applies target libraries/OrderedViews/MyMediaExcludes and includeHidden; ignores paging/includeExternalContent/presetViews including invalid presetViews; unknown-user shape PROBE-NEEDED; legacy /library/mediafolders stays caller-scoped |
 | GET | `/UserViews/GroupingOptions` | implemented | Q1 | returns the target user accessible library root views as SpecialViewOptionDto Id/Name; self/admin ACL; controller alias shares the implementation |
 
-### VideoAttachments — 1 operations (0 implemented, 0 partial, 0 stub, 1 missing)
+### VideoAttachments — 1 operations (1 implemented, 0 partial, 0 stub, 0 missing)
 
 | Method | Path | Status | Contract | Gap / evidence |
 |---|---|---|---|---|
-| GET | `/Videos/{videoId}/{mediaSourceId}/Attachments/{index}` | missing | — | — |
+| GET | `/Videos/{videoId}/{mediaSourceId}/Attachments/{index}` | implemented | — | Phase 3 verified (unit/race + Tier 1/2 10.10.7 harness) |
 
 ### Videos — 5 operations (5 implemented, 0 partial, 0 stub, 0 missing)
 

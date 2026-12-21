@@ -8,8 +8,8 @@
   "pinnedImageRef": "docker.io/jellyfin/jellyfin@sha256:3b38dae4c3ddd6ebc7378538fba4d3f314070ebefbdb3d688166b7c8658fb123",
   "engine": "podman-rootful",
   "harness": "scripts/jellyfin-harness.py",
-  "scenarioVersion": "tier1-scenarios-v13",
-  "capturedAt": "2026-12-20T23:42:56Z",
+  "scenarioVersion": "tier1-scenarios-v14",
+  "capturedAt": "2026-12-20T23:59:46Z",
   "redaction": {
    "rulesVersion": "tier1-redaction-v1",
    "rules": [
@@ -222,7 +222,7 @@
          "The secret field is required."
         ]
        },
-       "traceId": "00-c2f1063c746cc1adf1cc82499ead50b4-6d03c61739d46657-00"
+       "traceId": "00-60114e5023fafa291ce34e6af0f58cac-3dd607fc4630c46a-00"
       }
      }
     }
@@ -1156,7 +1156,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Username | LineNumber: 0 | BytePositionInLine: 12."
         ]
        },
-       "traceId": "00-43a186d9dc5c6d9fe711a9506eaa68f7-6f31817dd86ca84d-00"
+       "traceId": "00-a71e19f71eef883334130fd40b548291-73ba20c0f8a85be7-00"
       }
      }
     },
@@ -3441,7 +3441,7 @@
       "bodyKind": "json",
       "body": {
        "Action": "PinCode",
-       "PinFile": "/config/passwordresetf2af42ad-6397-4ac3-8086-f96b9dcd6f28.json",
+       "PinFile": "/config/passwordresetb2d3a948-8e5e-4754-a207-5235cc9de7b2.json",
        "PinExpirationDate": "2000-01-01T00:00:00.0000000Z"
       }
      }
@@ -3500,7 +3500,7 @@
          "The forgotPasswordRequest field is required."
         ]
        },
-       "traceId": "00-839aaa3d3454ae3b16c12f63a5ad1cc9-1cda7b8ed680f8c7-00"
+       "traceId": "00-4afb49c5a00ab7567f1a5428b9b7b435-4b0d06e930c1ea6b-00"
       }
      }
     },
@@ -3549,7 +3549,7 @@
          "The forgotPasswordPinRequest field is required."
         ]
        },
-       "traceId": "00-0477e57732fefd962123015959d9c145-b3f292427e2ddf63-00"
+       "traceId": "00-55a4bd52d06b1a7733b52d269d6f5912-0b63397d43ae96c3-00"
       }
      }
     }
@@ -4672,7 +4672,7 @@
          "The value 'not-a-guid' is not valid."
         ]
        },
-       "traceId": "00-4b94c8bf31718fe33f91e1f4d785a575-eb78e61851648347-00"
+       "traceId": "00-29700d8957a191b2c52b186ac6847a66-f3f3ac71bccc0874-00"
       }
      }
     },
@@ -4808,7 +4808,7 @@
          "The value 'not-a-guid' is not valid."
         ]
        },
-       "traceId": "00-7ef96cc2a95f44bc7898cd63a92bac2d-381078979a0f5831-00"
+       "traceId": "00-c198d4dadb45ef0d60554b8b8c464dd3-5251521943e97069-00"
       }
      }
     },
@@ -5113,7 +5113,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Name | LineNumber: 0 | BytePositionInLine: 8."
         ]
        },
-       "traceId": "00-9824f62f7d3b24718c05d03a94f94f7f-278662b32333a2d9-00"
+       "traceId": "00-46d319b9b3484035507f51a580f125ed-0dba056bc52d8dbd-00"
       }
      }
     },
@@ -5697,7 +5697,7 @@
          "The value 'yes' is not valid."
         ]
        },
-       "traceId": "00-bfc8ea3baae60e09629c9a3945e6fff8-60dc1401595ee2de-00"
+       "traceId": "00-859062cd2629a6028be88792403c5df0-007118d7958ef91d-00"
       }
      }
     },
@@ -5729,7 +5729,7 @@
          "The value 'not-a-guid' is not valid."
         ]
        },
-       "traceId": "00-6d391889af02a7b1a1d8f4aba471182b-36725f9ce2ad3adc-00"
+       "traceId": "00-891a95e8aa3d4f1d987dea1954c15345-f7f993a0fb20c9db-00"
       }
      }
     },
@@ -6197,12 +6197,12 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "524b5d5e636f949bc94e7df2fa3b40c6"
+          "Primary": "6a61b38826c31ea27b8237afe35b98e3"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "524b5d5e636f949bc94e7df2fa3b40c6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "6a61b38826c31ea27b8237afe35b98e3": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -6715,7 +6715,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-5b90c439f8203d9a8c84b15097d76d6b-67b924fe6c394a73-00"
+       "traceId": "00-ab2e24cb633f616127d23f2219877c72-d7d782d3727093cf-00"
       }
      }
     }
@@ -6914,19 +6914,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -7066,7 +7066,7 @@
          "The value 'notabool' is not valid."
         ]
        },
-       "traceId": "00-f8e47a9a29851a4b814a6553222323f0-542a1b8a84153220-00"
+       "traceId": "00-82bd250f02f64a75064522ec62a7c214-c8b4cb4b6dcbe360-00"
       }
      }
     },
@@ -7464,19 +7464,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -8120,7 +8120,7 @@
          "The JSON value could not be converted to MediaBrowser.Model.Session.GeneralCommandType. Path: $[0] | LineNumber: 0 | BytePositionInLine: 12."
         ]
        },
-       "traceId": "00-914de4cea4c48704bf3b1758a5f96f5d-2380f30608bd267e-00"
+       "traceId": "00-d42d1356ad03b3498f1379dd8d819b22-bcd4860713b6b36d-00"
       }
      }
     },
@@ -8242,19 +8242,19 @@
          "PrimaryImageAspectRatio": 1,
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "Chapters": [],
@@ -8318,7 +8318,7 @@
          "LastUserName": "p14device",
          "AppName": "Tier1Capture",
          "AppVersion": "1.0",
-         "LastUserId": "c650182f26264e5b8359486bf612d658",
+         "LastUserId": "4461429eb78547d2ac480debdf67c1d2",
          "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
          "Capabilities": {
           "PlayableMediaTypes": [],
@@ -8333,7 +8333,7 @@
          "LastUserName": "admin",
          "AppName": "Tier1Capture",
          "AppVersion": "1.0",
-         "LastUserId": "cc7f7000d6b54dbeb561494a9dea6e6c",
+         "LastUserId": "3c99af68e836404083a1cc11e18ce01e",
          "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
          "Capabilities": {
           "PlayableMediaTypes": [],
@@ -8348,7 +8348,7 @@
          "LastUserName": "ploutsider",
          "AppName": "Tier1Capture",
          "AppVersion": "1.0",
-         "LastUserId": "6a812908c526456f8c98f5fe4a86822a",
+         "LastUserId": "cc89c36412a64e1a94e7398bf5cca1fe",
          "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
          "Capabilities": {
           "PlayableMediaTypes": [],
@@ -8363,7 +8363,7 @@
          "LastUserName": "plviewer",
          "AppName": "Tier1Capture",
          "AppVersion": "1.0",
-         "LastUserId": "1f437866f7ae462bb921ff5fec5a10e6",
+         "LastUserId": "777715666ef04493b7c47070c0e7256f",
          "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
          "Capabilities": {
           "PlayableMediaTypes": [],
@@ -8378,7 +8378,7 @@
          "LastUserName": "pleditor",
          "AppName": "Tier1Capture",
          "AppVersion": "1.0",
-         "LastUserId": "1c47b997eb0a4d3abdff26ea73226da8",
+         "LastUserId": "831b2f1308f74cf5a5c577fd0711e8b7",
          "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
          "Capabilities": {
           "PlayableMediaTypes": [],
@@ -8393,7 +8393,7 @@
          "LastUserName": "shortuser",
          "AppName": "Tier1Capture",
          "AppVersion": "1.0",
-         "LastUserId": "60977e87e8ef4d0b96adf073e278d6bb",
+         "LastUserId": "d1b0b0170d1d4daaa25c5441d44fde50",
          "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
          "Capabilities": {
           "PlayableMediaTypes": [],
@@ -8408,7 +8408,7 @@
          "LastUserName": "viewer",
          "AppName": "Tier1Capture",
          "AppVersion": "1.0",
-         "LastUserId": "45711149848e4184a27602eda1a71309",
+         "LastUserId": "2221e82ef6734804987f95fce762ab0a",
          "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
          "Capabilities": {
           "PlayableMediaTypes": [],
@@ -8448,7 +8448,7 @@
        "LastUserName": "p14device",
        "AppName": "Tier1Capture",
        "AppVersion": "1.0",
-       "LastUserId": "c650182f26264e5b8359486bf612d658",
+       "LastUserId": "4461429eb78547d2ac480debdf67c1d2",
        "DateLastActivity": "2000-01-01T00:00:00.0000000Z",
        "Capabilities": {
         "PlayableMediaTypes": [],
@@ -8482,7 +8482,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-fade654db79844353ea6816710af51b1-b816eaff83835c92-00"
+       "traceId": "00-8de1145dc745244f3ea23e069d809626-aa32319794959a35-00"
       }
      }
     },
@@ -9214,19 +9214,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -9635,19 +9635,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -9959,12 +9959,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -9997,12 +9997,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "f126129cb939323057c24bfce2843fea"
+          "Primary": "6eab2de82d0eccc814bc4bc2b963499b"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "f126129cb939323057c24bfce2843fea": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "6eab2de82d0eccc814bc4bc2b963499b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10035,12 +10035,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10073,12 +10073,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10111,12 +10111,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10149,12 +10149,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10300,12 +10300,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10338,12 +10338,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10407,12 +10407,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10480,12 +10480,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10651,12 +10651,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10689,12 +10689,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10758,12 +10758,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10807,7 +10807,7 @@
          "The value 'abc' is not valid."
         ]
        },
-       "traceId": "00-5b9432da1ef74c80a2b3f24343f3a81b-3f682aa718da3037-00"
+       "traceId": "00-a7ad4e4316f08ccf36784fc57d60dcf2-8e138b7322f490e2-00"
       }
      }
     },
@@ -10946,12 +10946,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -10984,12 +10984,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11053,12 +11053,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11244,12 +11244,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11284,12 +11284,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11355,12 +11355,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11430,12 +11430,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11591,12 +11591,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11666,12 +11666,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11706,12 +11706,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11854,12 +11854,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11892,12 +11892,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -11961,12 +11961,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12034,12 +12034,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12167,12 +12167,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12205,12 +12205,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12282,12 +12282,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12320,12 +12320,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12389,12 +12389,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12462,12 +12462,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12500,12 +12500,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -12673,19 +12673,19 @@
         "ChildCount": 0,
         "VideoType": "VideoFile",
         "ImageTags": {
-         "Primary": "a6ad552171f6fc19b80c23468b84a174"
+         "Primary": "8e999ec89360dd394729809396b41837"
         },
         "BackdropImageTags": [
-         "2d6cc2e0b92eee0e617af913e3972771",
-         "e49800a8790f05234c9d78488d87a687"
+         "7f5dea68eac44c7db14c37d3d4619b3e",
+         "c1fb8a6cb688fd39971217647d593179"
         ],
         "ImageBlurHashes": {
          "Backdrop": {
-          "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-          "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+          "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          },
          "Primary": {
-          "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          }
         },
         "LocationType": "FileSystem",
@@ -12736,19 +12736,19 @@
         "ChildCount": 0,
         "VideoType": "VideoFile",
         "ImageTags": {
-         "Primary": "a6ad552171f6fc19b80c23468b84a174"
+         "Primary": "8e999ec89360dd394729809396b41837"
         },
         "BackdropImageTags": [
-         "2d6cc2e0b92eee0e617af913e3972771",
-         "e49800a8790f05234c9d78488d87a687"
+         "7f5dea68eac44c7db14c37d3d4619b3e",
+         "c1fb8a6cb688fd39971217647d593179"
         ],
         "ImageBlurHashes": {
          "Backdrop": {
-          "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-          "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+          "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          },
          "Primary": {
-          "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          }
         },
         "LocationType": "FileSystem",
@@ -12821,19 +12821,19 @@
         "ChildCount": 0,
         "VideoType": "VideoFile",
         "ImageTags": {
-         "Primary": "a6ad552171f6fc19b80c23468b84a174"
+         "Primary": "8e999ec89360dd394729809396b41837"
         },
         "BackdropImageTags": [
-         "2d6cc2e0b92eee0e617af913e3972771",
-         "e49800a8790f05234c9d78488d87a687"
+         "7f5dea68eac44c7db14c37d3d4619b3e",
+         "c1fb8a6cb688fd39971217647d593179"
         ],
         "ImageBlurHashes": {
          "Backdrop": {
-          "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-          "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+          "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          },
          "Primary": {
-          "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          }
         },
         "LocationType": "FileSystem",
@@ -12884,19 +12884,19 @@
         "ChildCount": 0,
         "VideoType": "VideoFile",
         "ImageTags": {
-         "Primary": "a6ad552171f6fc19b80c23468b84a174"
+         "Primary": "8e999ec89360dd394729809396b41837"
         },
         "BackdropImageTags": [
-         "2d6cc2e0b92eee0e617af913e3972771",
-         "e49800a8790f05234c9d78488d87a687"
+         "7f5dea68eac44c7db14c37d3d4619b3e",
+         "c1fb8a6cb688fd39971217647d593179"
         ],
         "ImageBlurHashes": {
          "Backdrop": {
-          "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-          "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+          "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          },
          "Primary": {
-          "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
          }
         },
         "LocationType": "FileSystem",
@@ -12933,7 +12933,7 @@
          "The value 'abc' is not valid."
         ]
        },
-       "traceId": "00-ff4c8ee8ab9a1c0213fc6a7e9a677748-07545b5a18cd7a1f-00"
+       "traceId": "00-29d92a07dad530b0749b8c9b70c48bde-a88ee35f42ea5a2d-00"
       }
      }
     },
@@ -13044,7 +13044,7 @@
          "Name": "Collections",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "089828bbe87348cdf6d121ea46c4bd28",
+         "Etag": "832f10df7ab0b5eca3a49409542a7ef8",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13073,7 +13073,7 @@
           "Key": "9d7ad6af-e9af-a2da-b1a2-f6e00ad28fa6",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 4,
+         "ChildCount": 5,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "9d7ad6afe9afa2dab1a2f6e00ad28fa6",
          "Tags": [],
@@ -13090,7 +13090,7 @@
          "Name": "Movies",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "a7ff4f8438163e2f5e0ebb6aeb2633f3",
+         "Etag": "c4c3ae5084140c028a568c90f1161b70",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13119,19 +13119,19 @@
           "Key": "f137a2dd-21bb-c1b9-9aa5-c0f6bf02a805",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 4,
+         "ChildCount": 2,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "f137a2dd21bbc1b99aa5c0f6bf02a805",
          "Tags": [],
          "PrimaryImageAspectRatio": 1.7777777777777777,
          "CollectionType": "movies",
          "ImageTags": {
-          "Primary": "5319a146f9b13bc7a48b22950ad1de35"
+          "Primary": "1fa5a70eba198d58acc44ecd7fbdd3bd"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "5319a146f9b13bc7a48b22950ad1de35": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
+           "1fa5a70eba198d58acc44ecd7fbdd3bd": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
           }
          },
          "LocationType": "FileSystem",
@@ -13143,13 +13143,13 @@
          "Name": "Playlists",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "1317a0278422ac752e47fd1172a062ad",
+         "Etag": "3b81ba74df02fc28625c1db0fb5fe3db",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
          "SortName": "playlists",
          "ExternalUrls": [],
-         "Path": "/config/metadata/views/4344615210e4a2951707b5b4282253f5",
+         "Path": "/config/metadata/views/d53ad6357b05073802c2dc156194f833",
          "EnableMediaSourceDisplay": true,
          "ChannelId": null,
          "Taglines": [],
@@ -13169,10 +13169,10 @@
           "PlayCount": 0,
           "IsFavorite": false,
           "Played": false,
-          "Key": "43446152-10e4-a295-1707-b5b4282253f5",
+          "Key": "d53ad635-7b05-0738-02c2-dc156194f833",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 4,
+         "ChildCount": 6,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "cb46bc72e78d95cc6cd072de3a65b93a",
          "Tags": [],
@@ -13189,7 +13189,7 @@
          "Name": "TV",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "7406de7729803a38cf7f66d8caac31c0",
+         "Etag": "1642c077c32f051b18086be686e39c65",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13218,7 +13218,7 @@
           "Key": "4514ec85-0e5a-d0c4-7b58-444e17b6346c",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 1,
+         "ChildCount": 9,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "4514ec850e5ad0c47b58444e17b6346c",
          "Tags": [],
@@ -13278,7 +13278,7 @@
          "Name": "Collections",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "089828bbe87348cdf6d121ea46c4bd28",
+         "Etag": "832f10df7ab0b5eca3a49409542a7ef8",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13307,7 +13307,7 @@
           "Key": "9d7ad6af-e9af-a2da-b1a2-f6e00ad28fa6",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 3,
+         "ChildCount": 6,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "9d7ad6afe9afa2dab1a2f6e00ad28fa6",
          "Tags": [],
@@ -13324,7 +13324,7 @@
          "Name": "Movies",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "a7ff4f8438163e2f5e0ebb6aeb2633f3",
+         "Etag": "c4c3ae5084140c028a568c90f1161b70",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13353,19 +13353,19 @@
           "Key": "f137a2dd-21bb-c1b9-9aa5-c0f6bf02a805",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 8,
+         "ChildCount": 4,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "f137a2dd21bbc1b99aa5c0f6bf02a805",
          "Tags": [],
          "PrimaryImageAspectRatio": 1.7777777777777777,
          "CollectionType": "movies",
          "ImageTags": {
-          "Primary": "5319a146f9b13bc7a48b22950ad1de35"
+          "Primary": "1fa5a70eba198d58acc44ecd7fbdd3bd"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "5319a146f9b13bc7a48b22950ad1de35": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
+           "1fa5a70eba198d58acc44ecd7fbdd3bd": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
           }
          },
          "LocationType": "FileSystem",
@@ -13377,13 +13377,13 @@
          "Name": "Playlists",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "1317a0278422ac752e47fd1172a062ad",
+         "Etag": "3b81ba74df02fc28625c1db0fb5fe3db",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
          "SortName": "playlists",
          "ExternalUrls": [],
-         "Path": "/config/metadata/views/4344615210e4a2951707b5b4282253f5",
+         "Path": "/config/metadata/views/d53ad6357b05073802c2dc156194f833",
          "EnableMediaSourceDisplay": true,
          "ChannelId": null,
          "Taglines": [],
@@ -13403,7 +13403,7 @@
           "PlayCount": 0,
           "IsFavorite": false,
           "Played": false,
-          "Key": "43446152-10e4-a295-1707-b5b4282253f5",
+          "Key": "d53ad635-7b05-0738-02c2-dc156194f833",
           "ItemId": "<redacted-id>"
          },
          "ChildCount": 8,
@@ -13423,7 +13423,7 @@
          "Name": "TV",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "7406de7729803a38cf7f66d8caac31c0",
+         "Etag": "1642c077c32f051b18086be686e39c65",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13452,7 +13452,7 @@
           "Key": "4514ec85-0e5a-d0c4-7b58-444e17b6346c",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 6,
+         "ChildCount": 5,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "4514ec850e5ad0c47b58444e17b6346c",
          "Tags": [],
@@ -13512,7 +13512,7 @@
          "Name": "Collections",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "089828bbe87348cdf6d121ea46c4bd28",
+         "Etag": "832f10df7ab0b5eca3a49409542a7ef8",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13541,7 +13541,7 @@
           "Key": "9d7ad6af-e9af-a2da-b1a2-f6e00ad28fa6",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 8,
+         "ChildCount": 3,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "9d7ad6afe9afa2dab1a2f6e00ad28fa6",
          "Tags": [],
@@ -13558,7 +13558,7 @@
          "Name": "Movies",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "a7ff4f8438163e2f5e0ebb6aeb2633f3",
+         "Etag": "c4c3ae5084140c028a568c90f1161b70",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13587,19 +13587,19 @@
           "Key": "f137a2dd-21bb-c1b9-9aa5-c0f6bf02a805",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 5,
+         "ChildCount": 6,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "f137a2dd21bbc1b99aa5c0f6bf02a805",
          "Tags": [],
          "PrimaryImageAspectRatio": 1.7777777777777777,
          "CollectionType": "movies",
          "ImageTags": {
-          "Primary": "5319a146f9b13bc7a48b22950ad1de35"
+          "Primary": "1fa5a70eba198d58acc44ecd7fbdd3bd"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "5319a146f9b13bc7a48b22950ad1de35": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
+           "1fa5a70eba198d58acc44ecd7fbdd3bd": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
           }
          },
          "LocationType": "FileSystem",
@@ -13611,13 +13611,13 @@
          "Name": "Playlists",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "1317a0278422ac752e47fd1172a062ad",
+         "Etag": "3b81ba74df02fc28625c1db0fb5fe3db",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
          "SortName": "playlists",
          "ExternalUrls": [],
-         "Path": "/config/metadata/views/4344615210e4a2951707b5b4282253f5",
+         "Path": "/config/metadata/views/d53ad6357b05073802c2dc156194f833",
          "EnableMediaSourceDisplay": true,
          "ChannelId": null,
          "Taglines": [],
@@ -13637,10 +13637,10 @@
           "PlayCount": 0,
           "IsFavorite": false,
           "Played": false,
-          "Key": "43446152-10e4-a295-1707-b5b4282253f5",
+          "Key": "d53ad635-7b05-0738-02c2-dc156194f833",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 2,
+         "ChildCount": 8,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "cb46bc72e78d95cc6cd072de3a65b93a",
          "Tags": [],
@@ -13657,7 +13657,7 @@
          "Name": "TV",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "7406de7729803a38cf7f66d8caac31c0",
+         "Etag": "1642c077c32f051b18086be686e39c65",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13746,7 +13746,7 @@
          "Name": "Collections",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "089828bbe87348cdf6d121ea46c4bd28",
+         "Etag": "832f10df7ab0b5eca3a49409542a7ef8",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13775,7 +13775,7 @@
           "Key": "9d7ad6af-e9af-a2da-b1a2-f6e00ad28fa6",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 7,
+         "ChildCount": 4,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "9d7ad6afe9afa2dab1a2f6e00ad28fa6",
          "Tags": [],
@@ -13792,7 +13792,7 @@
          "Name": "Movies",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "a7ff4f8438163e2f5e0ebb6aeb2633f3",
+         "Etag": "c4c3ae5084140c028a568c90f1161b70",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13821,19 +13821,19 @@
           "Key": "f137a2dd-21bb-c1b9-9aa5-c0f6bf02a805",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 4,
+         "ChildCount": 9,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "f137a2dd21bbc1b99aa5c0f6bf02a805",
          "Tags": [],
          "PrimaryImageAspectRatio": 1.7777777777777777,
          "CollectionType": "movies",
          "ImageTags": {
-          "Primary": "5319a146f9b13bc7a48b22950ad1de35"
+          "Primary": "1fa5a70eba198d58acc44ecd7fbdd3bd"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "5319a146f9b13bc7a48b22950ad1de35": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
+           "1fa5a70eba198d58acc44ecd7fbdd3bd": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
           }
          },
          "LocationType": "FileSystem",
@@ -13845,13 +13845,13 @@
          "Name": "Playlists",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "1317a0278422ac752e47fd1172a062ad",
+         "Etag": "3b81ba74df02fc28625c1db0fb5fe3db",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
          "SortName": "playlists",
          "ExternalUrls": [],
-         "Path": "/config/metadata/views/4344615210e4a2951707b5b4282253f5",
+         "Path": "/config/metadata/views/d53ad6357b05073802c2dc156194f833",
          "EnableMediaSourceDisplay": true,
          "ChannelId": null,
          "Taglines": [],
@@ -13871,10 +13871,10 @@
           "PlayCount": 0,
           "IsFavorite": false,
           "Played": false,
-          "Key": "43446152-10e4-a295-1707-b5b4282253f5",
+          "Key": "d53ad635-7b05-0738-02c2-dc156194f833",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 6,
+         "ChildCount": 9,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "cb46bc72e78d95cc6cd072de3a65b93a",
          "Tags": [],
@@ -13891,7 +13891,7 @@
          "Name": "TV",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "7406de7729803a38cf7f66d8caac31c0",
+         "Etag": "1642c077c32f051b18086be686e39c65",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -13920,7 +13920,7 @@
           "Key": "4514ec85-0e5a-d0c4-7b58-444e17b6346c",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 5,
+         "ChildCount": 9,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "4514ec850e5ad0c47b58444e17b6346c",
          "Tags": [],
@@ -14700,7 +14700,7 @@
          "The value 'abc' is not valid."
         ]
        },
-       "traceId": "00-e1d522e15e5da3441ba184535b50f5e8-1fcbb52bf4f67b8e-00"
+       "traceId": "00-aa4d9a1a1970d3451f9c7b1afb29d44f-3f7f9474ac5010bb-00"
       }
      }
     },
@@ -14764,7 +14764,7 @@
          "Name": "Movies",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "a7ff4f8438163e2f5e0ebb6aeb2633f3",
+         "Etag": "c4c3ae5084140c028a568c90f1161b70",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
@@ -14793,19 +14793,19 @@
           "Key": "f137a2dd-21bb-c1b9-9aa5-c0f6bf02a805",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 7,
+         "ChildCount": 1,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "f137a2dd21bbc1b99aa5c0f6bf02a805",
          "Tags": [],
          "PrimaryImageAspectRatio": 1.7777777777777777,
          "CollectionType": "movies",
          "ImageTags": {
-          "Primary": "5319a146f9b13bc7a48b22950ad1de35"
+          "Primary": "1fa5a70eba198d58acc44ecd7fbdd3bd"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "5319a146f9b13bc7a48b22950ad1de35": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
+           "1fa5a70eba198d58acc44ecd7fbdd3bd": "W95q}$og9FRlj[ogohj[WCayayj[01WB?at6ayayRlWBt6ofj[ay"
           }
          },
          "LocationType": "FileSystem",
@@ -14817,13 +14817,13 @@
          "Name": "Playlists",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
-         "Etag": "678c09216d3d3fdb0534d978bbacc576",
+         "Etag": "d502b25a0ba3e0650411bfaf1871976b",
          "DateCreated": "2000-01-01T00:00:00.0000000Z",
          "CanDelete": false,
          "CanDownload": false,
          "SortName": "playlists",
          "ExternalUrls": [],
-         "Path": "/config/metadata/views/52e8c0d43b840c027fc08ca1cb53b775",
+         "Path": "/config/metadata/views/c519786642c5fbadc93a4a9ee1bbb502",
          "EnableMediaSourceDisplay": true,
          "ChannelId": null,
          "Taglines": [],
@@ -14843,10 +14843,10 @@
           "PlayCount": 0,
           "IsFavorite": false,
           "Played": false,
-          "Key": "52e8c0d4-3b84-0c02-7fc0-8ca1cb53b775",
+          "Key": "c5197866-42c5-fbad-c93a-4a9ee1bbb502",
           "ItemId": "<redacted-id>"
          },
-         "ChildCount": 5,
+         "ChildCount": 1,
          "SpecialFeatureCount": 0,
          "DisplayPreferencesId": "cb46bc72e78d95cc6cd072de3a65b93a",
          "Tags": [],
@@ -14987,7 +14987,7 @@
          "The userDataDto field is required."
         ]
        },
-       "traceId": "00-45617bf98b9555afbf42351c043c855e-40050ee5115bdd61-00"
+       "traceId": "00-2265093ea38e120f35345d587fb397d3-562422e36a07bb5d-00"
       }
      }
     },
@@ -15020,7 +15020,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Played | LineNumber: 0 | BytePositionInLine: 10."
         ]
        },
-       "traceId": "00-6c7497a1cac3ea9821987ce658db3ac5-02296c08bb6f574c-00"
+       "traceId": "00-63bfd5604614f3c70611cc774b2a826f-e92cedd5ec6d306e-00"
       }
      }
     },
@@ -15098,7 +15098,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-e5e056a2243c216e2d06d5779af417ec-d2f91cf80e701902-00"
+       "traceId": "00-c04f554cafed50b1ec65e0b0c5a21665-283efc7e74106c76-00"
       }
      }
     },
@@ -15240,7 +15240,7 @@
          "Size": 1565,
          "Name": "Fixture (2024)",
          "IsRemote": false,
-         "ETag": "75cf1b01337a545e05c24161318ab1ea",
+         "ETag": "d8c46fc1beb46e697bdc80796babf0d1",
          "RunTimeTicks": 10000000,
          "ReadAtNativeFramerate": false,
          "IgnoreDts": false,
@@ -15300,7 +15300,7 @@
          "HasSegments": false
         }
        ],
-       "PlaySessionId": "9918c78540884d83a28c08c57181c831"
+       "PlaySessionId": "986de2af168946358982ceecc3e248e0"
       }
      }
     },
@@ -15332,7 +15332,7 @@
          "Size": 1565,
          "Name": "Fixture (2024)",
          "IsRemote": false,
-         "ETag": "75cf1b01337a545e05c24161318ab1ea",
+         "ETag": "d8c46fc1beb46e697bdc80796babf0d1",
          "RunTimeTicks": 10000000,
          "ReadAtNativeFramerate": false,
          "IgnoreDts": false,
@@ -15392,7 +15392,7 @@
          "HasSegments": false
         }
        ],
-       "PlaySessionId": "06eaa16db1db4c329476a91379435486"
+       "PlaySessionId": "329cba68648847d38aafa8ba060d1ea3"
       }
      }
     },
@@ -15422,7 +15422,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.MediaSourceId | LineNumber: 0 | BytePositionInLine: 17."
         ]
        },
-       "traceId": "00-eb3c0b62d0beeb7630316ff97d95b1c4-667e08f0987eb5d9-00"
+       "traceId": "00-87ad5aa105f7420ea5e47ce1aa1e89dc-bec1adf19d32bda4-00"
       }
      }
     },
@@ -15487,7 +15487,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-6dc79ed7a2cb7b0146647bc804aa7b07-9b57f81c0cfcadcd-00"
+       "traceId": "00-7f4a1b825746910da4851953fb478783-41131b2fe2a0f13a-00"
       }
      }
     },
@@ -15527,7 +15527,7 @@
          "Size": 5865,
          "Name": "Probe Show 1 - S01E02",
          "IsRemote": false,
-         "ETag": "00cf6828f6b32e030dd01ee000d3753b",
+         "ETag": "addccd634d2ace9ea62f6b525a0237f6",
          "RunTimeTicks": 3100000000,
          "ReadAtNativeFramerate": false,
          "IgnoreDts": false,
@@ -15587,7 +15587,7 @@
          "HasSegments": false
         }
        ],
-       "PlaySessionId": "be7ef049ea224c649670bcb8f6456d36"
+       "PlaySessionId": "ef317c08e56349aaa7a4a3db2966aac1"
       }
      }
     },
@@ -15618,7 +15618,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-9522a9621ff089cbac4583cf2150b9ee-4b10fded73f64be9-00"
+       "traceId": "00-00bebd7925a6d4fbf818eccaba21d6f0-a4a9bd1de7e2dd28-00"
       }
      }
     },
@@ -15653,7 +15653,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-328b16cfe8b78164c0686d09108ae5ad-dd91969f7eb734d4-00"
+       "traceId": "00-c0b72b02fdda8d9fd770d345436f2ae3-5043b93db36bc7dd-00"
       }
      }
     },
@@ -15688,7 +15688,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-e839fbd6ca5c0d2cf82777a1bc6b45b4-1280ee125781530a-00"
+       "traceId": "00-4cdad6f9ee005a5f7f25e0b239fcdb4c-89858b79046ef3af-00"
       }
      }
     },
@@ -15775,7 +15775,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.PositionTicks | LineNumber: 0 | BytePositionInLine: 17."
         ]
        },
-       "traceId": "00-601152d2fbdd4b08f6d9b6144ddf68ff-199ca1b3680ad91f-00"
+       "traceId": "00-c29833411f2aa3c481df5d8b482cf1c9-be42a82baf6e747f-00"
       }
      }
     },
@@ -15887,7 +15887,7 @@
          "The JSON value could not be converted to MediaBrowser.Model.Session.QueueItem. Path: $.NowPlayingQueue[0] | LineNumber: 0 | BytePositionInLine: 101."
         ]
        },
-       "traceId": "00-fc0d2f30a0db380817553912eef0dc95-e547ae0b434f0c1f-00"
+       "traceId": "00-3429af8b795de9210f3cc2a661a786a2-b4f7e997ebc65bc1-00"
       }
      }
     },
@@ -15920,7 +15920,7 @@
          "The request field is required."
         ]
        },
-       "traceId": "00-92f596d98bea4a729ecc375d08342e3c-adc732c189bf75b7-00"
+       "traceId": "00-b0c7d953304bdd3379ebb139b1392d34-294ebee5da16b01d-00"
       }
      }
     },
@@ -15953,7 +15953,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Name | LineNumber: 0 | BytePositionInLine: 8."
         ]
        },
-       "traceId": "00-20e9cdbd326cf3c9b76dc9321c54bf30-35c178ad8e40baee-00"
+       "traceId": "00-eda7a9f59737539e08630ea9c95f67e2-616ea2f40dc84be7-00"
       }
      }
     },
@@ -16026,19 +16026,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -16171,19 +16171,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -16376,19 +16376,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -16578,19 +16578,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -16783,19 +16783,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -17018,19 +17018,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -17182,7 +17182,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-df78a487263350c13474cbdf14be64c3-c469024051bb9b67-00"
+       "traceId": "00-c3d768a71fe8d4d503a128d9b122ccac-a5217a0a61dd2048-00"
       }
      }
     },
@@ -17218,7 +17218,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-2196d2bd3d70fd18d9ea430189683a4d-0a1373bd145843c9-00"
+       "traceId": "00-1af76dd2f0f2a202b50b19fb77b95da8-b904cf3919ee500f-00"
       }
      }
     },
@@ -17254,7 +17254,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-0d74613c3149c060725f3f40378d90d9-59813d85a3f4b2aa-00"
+       "traceId": "00-8e1967a397fa48d9f91ad683c37d643b-907cbae0bc049061-00"
       }
      }
     },
@@ -17290,7 +17290,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-2c4ce52c94ee35d7802317a2e826a282-63e23a75c80649a4-00"
+       "traceId": "00-34cef76f7ee2c5398b6429bd7ae59345-c286ff8140dc4c74-00"
       }
      }
     },
@@ -17326,7 +17326,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-6a6ca3fdc031136b4437f2569586b9b6-c5b9720f052d8815-00"
+       "traceId": "00-af9bc4ff932bcaaef22f9630c793d721-ef12b1db04ec7f3d-00"
       }
      }
     },
@@ -17615,12 +17615,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -17653,12 +17653,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -17691,12 +17691,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -17768,12 +17768,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "f126129cb939323057c24bfce2843fea"
+          "Primary": "6eab2de82d0eccc814bc4bc2b963499b"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "f126129cb939323057c24bfce2843fea": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "6eab2de82d0eccc814bc4bc2b963499b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -17806,12 +17806,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -17844,12 +17844,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -17913,120 +17913,6 @@
       "body": {
        "Items": [
         {
-         "Name": "P2E3",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2099,
-         "IndexNumber": 3,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "da228303-2c32-2fa2-8441-c821188f4595",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
-         "Name": "P2E2",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2024,
-         "IndexNumber": 2,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "999999102001002",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
-         "Name": "P2E1",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2024,
-         "IndexNumber": 1,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "8479a596-1de9-be85-1c8e-926bb9227d8b",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "f126129cb939323057c24bfce2843fea"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "f126129cb939323057c24bfce2843fea": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
          "Name": "P1E3",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
@@ -18053,12 +17939,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18091,12 +17977,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18129,12 +18015,126 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E3",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2099,
+         "IndexNumber": 3,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "da228303-2c32-2fa2-8441-c821188f4595",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E2",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2024,
+         "IndexNumber": 2,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "999999102001002",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E1",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2024,
+         "IndexNumber": 1,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "8479a596-1de9-be85-1c8e-926bb9227d8b",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "6eab2de82d0eccc814bc4bc2b963499b"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "6eab2de82d0eccc814bc4bc2b963499b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18198,120 +18198,6 @@
       "body": {
        "Items": [
         {
-         "Name": "P2E3",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2099,
-         "IndexNumber": 3,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "da228303-2c32-2fa2-8441-c821188f4595",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
-         "Name": "P2E2",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2024,
-         "IndexNumber": 2,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "999999102001002",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
-         "Name": "P2E1",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2024,
-         "IndexNumber": 1,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "8479a596-1de9-be85-1c8e-926bb9227d8b",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "f126129cb939323057c24bfce2843fea"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "f126129cb939323057c24bfce2843fea": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
          "Name": "P1E3",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
@@ -18338,12 +18224,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18376,12 +18262,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18414,12 +18300,126 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E3",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2099,
+         "IndexNumber": 3,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "da228303-2c32-2fa2-8441-c821188f4595",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E2",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2024,
+         "IndexNumber": 2,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "999999102001002",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E1",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2024,
+         "IndexNumber": 1,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "8479a596-1de9-be85-1c8e-926bb9227d8b",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "6eab2de82d0eccc814bc4bc2b963499b"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "6eab2de82d0eccc814bc4bc2b963499b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18491,12 +18491,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18529,12 +18529,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18567,12 +18567,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -18616,7 +18616,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-866247eaae0e803ee34ed46f061db53e-be8fa32b26c822f3-00"
+       "traceId": "00-22355718ed4375088008828c417756e2-42203538796688af-00"
       }
      }
     },
@@ -19030,19 +19030,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -19192,12 +19192,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19230,12 +19230,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19268,12 +19268,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "f126129cb939323057c24bfce2843fea"
+          "Primary": "6eab2de82d0eccc814bc4bc2b963499b"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "f126129cb939323057c24bfce2843fea": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "6eab2de82d0eccc814bc4bc2b963499b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19306,12 +19306,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19344,12 +19344,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19382,12 +19382,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19472,19 +19472,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -19634,12 +19634,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19672,12 +19672,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19710,12 +19710,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "f126129cb939323057c24bfce2843fea"
+          "Primary": "6eab2de82d0eccc814bc4bc2b963499b"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "f126129cb939323057c24bfce2843fea": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "6eab2de82d0eccc814bc4bc2b963499b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19748,12 +19748,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19786,12 +19786,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19824,12 +19824,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -19914,19 +19914,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -20110,120 +20110,6 @@
       "body": {
        "Items": [
         {
-         "Name": "P2E3",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2099,
-         "IndexNumber": 3,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "da228303-2c32-2fa2-8441-c821188f4595",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "e164ba3e3a1ccb31559c92b8a4f274a2"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "e164ba3e3a1ccb31559c92b8a4f274a2": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
-         "Name": "P2E2",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2024,
-         "IndexNumber": 2,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "999999102001002",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "14a9c557124e25481162dce86fa45b83"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "14a9c557124e25481162dce86fa45b83": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
-         "Name": "P2E1",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
-         "ChannelId": null,
-         "RunTimeTicks": 3100000000,
-         "ProductionYear": 2024,
-         "IndexNumber": 1,
-         "ParentIndexNumber": 1,
-         "IsFolder": false,
-         "Type": "Episode",
-         "UserData": {
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "8479a596-1de9-be85-1c8e-926bb9227d8b",
-          "ItemId": "<redacted-id>"
-         },
-         "SeriesName": "Probe Show 2",
-         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
-         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
-         "SeasonName": "Season 1",
-         "VideoType": "VideoFile",
-         "ImageTags": {
-          "Primary": "f126129cb939323057c24bfce2843fea"
-         },
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {
-          "Primary": {
-           "f126129cb939323057c24bfce2843fea": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
-          }
-         },
-         "LocationType": "FileSystem",
-         "MediaType": "Video"
-        },
-        {
          "Name": "P1E3",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
@@ -20250,12 +20136,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "29c30a5506e1c02c88663bc1e9dfb63b"
+          "Primary": "5a94df2fc97bff8ae4fd234cc9e6c7fa"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "29c30a5506e1c02c88663bc1e9dfb63b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "5a94df2fc97bff8ae4fd234cc9e6c7fa": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -20288,12 +20174,12 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "036ac5cb06490dd4befbafb9906fa3c5"
+          "Primary": "0f5051f85dfb293638e151eff9caecc6"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "036ac5cb06490dd4befbafb9906fa3c5": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "0f5051f85dfb293638e151eff9caecc6": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -20326,12 +20212,126 @@
          "SeasonName": "Season 1",
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "8725ccd208a2406632ca363de86f9804"
+          "Primary": "b2616473b47bb9ea6910c457cb936b4d"
          },
          "BackdropImageTags": [],
          "ImageBlurHashes": {
           "Primary": {
-           "8725ccd208a2406632ca363de86f9804": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+           "b2616473b47bb9ea6910c457cb936b4d": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E3",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2099,
+         "IndexNumber": 3,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "da228303-2c32-2fa2-8441-c821188f4595",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "f20cf30982ba3c82789c93455ac49553"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "f20cf30982ba3c82789c93455ac49553": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E2",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2024,
+         "IndexNumber": 2,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "999999102001002",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "7227007025821679827b1cc3ed5e0a78"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "7227007025821679827b1cc3ed5e0a78": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        },
+        {
+         "Name": "P2E1",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "PremiereDate": "2000-01-01T00:00:00.0000000Z",
+         "ChannelId": null,
+         "RunTimeTicks": 3100000000,
+         "ProductionYear": 2024,
+         "IndexNumber": 1,
+         "ParentIndexNumber": 1,
+         "IsFolder": false,
+         "Type": "Episode",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "8479a596-1de9-be85-1c8e-926bb9227d8b",
+          "ItemId": "<redacted-id>"
+         },
+         "SeriesName": "Probe Show 2",
+         "SeriesId": "e5d4fd2a92a5299dc47d606e3b96706a",
+         "SeasonId": "4535b94184750c2559e72e6e9cfe74dc",
+         "SeasonName": "Season 1",
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "6eab2de82d0eccc814bc4bc2b963499b"
+         },
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {
+          "Primary": {
+           "6eab2de82d0eccc814bc4bc2b963499b": "e409jsfZfQfZfQfZfRfQfRfQfQfQfQfQfQfZfRfQfRfQfQfQfQfQfQ"
           }
          },
          "LocationType": "FileSystem",
@@ -20416,19 +20416,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -20591,19 +20591,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -20697,31 +20697,6 @@
       "body": {
        "Items": [
         {
-         "Name": "Probe Show 2",
-         "ServerId": "<redacted-id>",
-         "Id": "<redacted-id>",
-         "ChannelId": null,
-         "ProductionYear": 2024,
-         "IsFolder": true,
-         "Type": "Series",
-         "UserData": {
-          "UnplayedItemCount": 3,
-          "PlaybackPositionTicks": 0,
-          "PlayCount": 0,
-          "IsFavorite": false,
-          "Played": false,
-          "Key": "999999102",
-          "ItemId": "<redacted-id>"
-         },
-         "Status": "Continuing",
-         "AirDays": [],
-         "ImageTags": {},
-         "BackdropImageTags": [],
-         "ImageBlurHashes": {},
-         "LocationType": "FileSystem",
-         "MediaType": "Unknown"
-        },
-        {
          "Name": "Probe Show 1",
          "ServerId": "<redacted-id>",
          "Id": "<redacted-id>",
@@ -20737,6 +20712,31 @@
           "IsFavorite": false,
           "Played": false,
           "Key": "999999101",
+          "ItemId": "<redacted-id>"
+         },
+         "Status": "Continuing",
+         "AirDays": [],
+         "ImageTags": {},
+         "BackdropImageTags": [],
+         "ImageBlurHashes": {},
+         "LocationType": "FileSystem",
+         "MediaType": "Unknown"
+        },
+        {
+         "Name": "Probe Show 2",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "ChannelId": null,
+         "ProductionYear": 2024,
+         "IsFolder": true,
+         "Type": "Series",
+         "UserData": {
+          "UnplayedItemCount": 3,
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 0,
+          "IsFavorite": false,
+          "Played": false,
+          "Key": "999999102",
           "ItemId": "<redacted-id>"
          },
          "Status": "Continuing",
@@ -20785,7 +20785,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-48d2d2dc9f922db15c58e96af2ad5cf2-adb485ff071681d2-00"
+       "traceId": "00-34aa0823d80bf7911cf4343951320439-b01a35fc01872e64-00"
       }
      }
     },
@@ -20821,7 +20821,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-5b52e191c21efa7e3bb8a337a8a4b571-3d6c1181df92593b-00"
+       "traceId": "00-92ddf1dcbb8cd641b40df77db17f41af-536f6019906e1f01-00"
       }
      }
     },
@@ -20857,7 +20857,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-e0c7651db5664db53839a6dd44314813-afb4a7db7a2fc286-00"
+       "traceId": "00-3dae8c9d8f3e6918f40b2bb569dd2547-d5084b98dd09bf19-00"
       }
      }
     },
@@ -20893,7 +20893,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-50372fd37209b460d462b07c23863045-56d451a74e9c6f3c-00"
+       "traceId": "00-789007ff590a3966f980779abf9aaf05-2f38d3559d91818d-00"
       }
      }
     },
@@ -20929,7 +20929,7 @@
          "The value 'garbage' is not valid."
         ]
        },
-       "traceId": "00-72ec392c7b4ec48c76ce9862ad369c3a-53e74bd566c46f25-00"
+       "traceId": "00-cef1db1c3833fe2e5d1c31deff0a6214-ede601375c9d0df0-00"
       }
      }
     },
@@ -21074,19 +21074,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -21201,19 +21201,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -21633,19 +21633,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -21931,19 +21931,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -22819,7 +22819,7 @@
          "The value 'not-a-year' is not valid."
         ]
        },
-       "traceId": "00-73e2bc9edcd81c28c247e1a8998f4151-a95b43a779ff6439-00"
+       "traceId": "00-0528f365a46ad4ea78e50b493b99b1a7-a037f97b931647bd-00"
       }
      }
     },
@@ -22872,7 +22872,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-a1e7ceeabb534cccffbeed10a66b394e-336ff812e288bec9-00"
+       "traceId": "00-60614bf8b9a0205109976028c5b56116-bd6969711e229dec-00"
       }
      }
     },
@@ -22898,7 +22898,7 @@
          "The value 'nope' is not valid."
         ]
        },
-       "traceId": "00-c1592fb2b96f98e842eba0a54e308697-d15e41c5fc7f2cba-00"
+       "traceId": "00-52ae852a3d6fbeb2a1ad4347d160d2b7-d4354935f9f3506f-00"
       }
      }
     }
@@ -23098,19 +23098,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -26229,7 +26229,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-a385877b53c57937bccd9822ee060be1-da739de2864bc091-00"
+       "traceId": "00-3dbe4de96d61cd6f43c919984c581871-2220c71600c1db9f-00"
       }
      }
     },
@@ -26346,7 +26346,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-7aeed479e88ea7d0790e7d0f25ba8c12-2ca63faa0cd45c01-00"
+       "traceId": "00-e12af61dde538a6c993636423381c6af-000e351408672b43-00"
       }
      }
     }
@@ -26546,19 +26546,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -26874,7 +26874,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-3ecd1f47e26373e376d899014e6babd6-4c273f112964b521-00"
+       "traceId": "00-8b49914dd8a0ee9960a8c7224c08c8a8-6e8a26f37d1e9ea6-00"
       }
      }
     },
@@ -26918,7 +26918,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-b4356a60687461c3ee9e1d92a9e56cab-8d2750b718d46ba2-00"
+       "traceId": "00-a4e0ac25ee3226912fb65d160ea2523b-39c0be106156e5f9-00"
       }
      }
     },
@@ -27002,7 +27002,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-9218c29cc7abe807e6941c0b6988ff4d-fc991573f52c8ee2-00"
+       "traceId": "00-4bd7c2882ca0f0dc21f8ef382ca1bda3-c6fdcd7a1f76b90a-00"
       }
      }
     },
@@ -27036,7 +27036,7 @@
        "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
        "title": "Not Found",
        "status": 404,
-       "traceId": "00-61fbe37557621c121872763b41503e69-9c472b9cdd0f3ca8-00"
+       "traceId": "00-26e3d47a1ad8ab4b1296ea9319ce4854-e0c75f803d7e9e91-00"
       }
      }
     }
@@ -27236,19 +27236,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -27508,7 +27508,7 @@
        {
         "DateCreated": "2000-01-01T00:00:00.0000000Z",
         "DateModified": "2000-01-01T00:00:00.0000000Z",
-        "Size": 109945,
+        "Size": 109910,
         "Name": "log_20261220.log"
        }
       ]
@@ -27614,7 +27614,7 @@
          "The value 'nope' is not valid."
         ]
        },
-       "traceId": "00-3c4b592c514449d877c69eef9f52f084-67edb80ab4654eff-00"
+       "traceId": "00-b231bbf8ed751e447ac2d0990210ce3a-486b16f7847d6e85-00"
       }
      }
     },
@@ -27659,7 +27659,7 @@
          "The requested size must be greater than or equal to 1 and less than or equal to 100000000"
         ]
        },
-       "traceId": "00-b6328197544c0644642da6876817a470-8f2a115c6686393d-00"
+       "traceId": "00-f401fe63addcc12d2e1a7778ebb51ded-e134ef4320083504-00"
       }
      }
     },
@@ -27674,6 +27674,1850 @@
       "contentType": null,
       "bodyKind": "empty",
       "body": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "p3_remote_longtail",
+   "description": "P3-1..P3-4 official session remote control, fallback fonts, TMDB config, and attachment flows.",
+   "steps": [
+    {
+     "id": "auth-admin",
+     "description": "Authenticate the admin for the P1 media workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id",
+      "session_id": "SessionInfo.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "movie-list",
+     "description": "Capture the deterministic one-movie library fixture",
+     "method": "GET",
+     "path": "/Items?Recursive=true&IncludeItemTypes=Movie",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "TotalRecordCount",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 1,
+          "IsFavorite": true,
+          "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+          "Played": true,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "8e999ec89360dd394729809396b41837"
+         },
+         "BackdropImageTags": [
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p3-create-viewer",
+     "description": "Create the p3 non-admin user",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "p3viewer",
+       "Password": "p3-viewer-password"
+      }
+     },
+     "capture": {
+      "p3_viewer_id": "Id"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "p3viewer",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p3-auth-viewer",
+     "description": "Authenticate the p3 non-admin user",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "p3viewer",
+       "Pw": "p3-viewer-password"
+      }
+     },
+     "capture": {
+      "p3_viewer_token": "AccessToken"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "p3viewer",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p3viewer",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p3-sessions-list",
+     "description": "Capture admin session id from /Sessions",
+     "method": "GET",
+     "path": "/Sessions",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "p3_session_id": "0.Id"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p3viewer",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [
+          "Video"
+         ],
+         "SupportedCommands": [
+          "PlayState",
+          "DisplayMessage"
+         ],
+         "SupportsMediaControl": true,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [
+         "Video"
+        ],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p14device",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Probe Device",
+        "NowViewingItem": {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "DateCreated": "2000-01-01T00:00:00.0000000Z",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "ExternalUrls": [
+          {
+           "Name": "IMDb",
+           "Url": "https://www.imdb.com/title/tt99999990"
+          },
+          {
+           "Name": "TheMovieDb",
+           "Url": "https://www.themoviedb.org/movie/999999900"
+          }
+         ],
+         "Path": "/media/Movies/Fixture (2024)/Fixture (2024).mp4",
+         "EnableMediaSourceDisplay": true,
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "Overview": "Synthetic parity fixture.",
+         "Taglines": [],
+         "Genres": [
+          "Action",
+          "Drama"
+         ],
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "ProviderIds": {
+          "Imdb": "tt99999990",
+          "Tmdb": "999999900"
+         },
+         "IsFolder": false,
+         "ParentId": "e675012a1892a87530d2c0b0d14a9026",
+         "Type": "Movie",
+         "Studios": [],
+         "GenreItems": [
+          {
+           "Name": "Action",
+           "Id": "<redacted-id>"
+          },
+          {
+           "Name": "Drama",
+           "Id": "<redacted-id>"
+          }
+         ],
+         "LocalTrailerCount": 0,
+         "SpecialFeatureCount": 0,
+         "PrimaryImageAspectRatio": 1,
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "8e999ec89360dd394729809396b41837"
+         },
+         "BackdropImageTags": [
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "Chapters": [],
+         "Trickplay": {},
+         "LocationType": "FileSystem",
+         "MediaType": "Video",
+         "Width": 64,
+         "Height": 64
+        },
+        "DeviceId": "p14-device",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": true,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": [
+         "PlayState",
+         "DisplayMessage"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "p3-viewer-id",
+     "description": "Capture viewer user id",
+     "method": "GET",
+     "path": "/Users/Me",
+     "headers": {
+      "X-Emby-Token": "{{p3_viewer_token}}"
+     },
+     "capture": {
+      "p3_viewer_id": "Id"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "p3viewer",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+       "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p3-movie-id",
+     "description": "Capture fixture movie id",
+     "method": "GET",
+     "path": "/Items?IncludeItemTypes=Movie&Recursive=true",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "p3_movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 1,
+          "IsFavorite": true,
+          "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+          "Played": true,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "8e999ec89360dd394729809396b41837"
+         },
+         "BackdropImageTags": [
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p3-general-command-full",
+     "description": "POST /Sessions/{sessionId}/Command sends a general command",
+     "method": "POST",
+     "path": "/Sessions/{{p3_session_id}}/Command",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "GoHome",
+       "Arguments": {}
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-general-command-short",
+     "description": "POST /Sessions/{sessionId}/Command/{command} sends a short command",
+     "method": "POST",
+     "path": "/Sessions/{{p3_session_id}}/Command/GoHome",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-message",
+     "description": "POST /Sessions/{sessionId}/Message sends a message",
+     "method": "POST",
+     "path": "/Sessions/{{p3_session_id}}/Message",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Header": "Test",
+       "Text": "Hello",
+       "TimeoutMs": 5000
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-playstate-pause",
+     "description": "POST /Sessions/{sessionId}/Playing/Pause sends playstate command",
+     "method": "POST",
+     "path": "/Sessions/{{p3_session_id}}/Playing/Pause",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-add-user",
+     "description": "POST /Sessions/{sessionId}/User/{userId} adds additional user",
+     "method": "POST",
+     "path": "/Sessions/{{p3_session_id}}/User/{{p3_viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-remove-user",
+     "description": "DELETE /Sessions/{sessionId}/User/{userId} removes additional user",
+     "method": "DELETE",
+     "path": "/Sessions/{{p3_session_id}}/User/{{p3_viewer_id}}",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-viewing",
+     "description": "POST /Sessions/{sessionId}/Viewing displays content",
+     "method": "POST",
+     "path": "/Sessions/{{p3_session_id}}/Viewing?itemType=Movie&itemId={{p3_movie_id}}&itemName=Fixture",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-fonts-list",
+     "description": "GET /FallbackFont/Fonts returns font list",
+     "method": "GET",
+     "path": "/FallbackFont/Fonts",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": []
+     }
+    },
+    {
+     "id": "p3-font-missing",
+     "description": "Negative: missing fallback font returns 404",
+     "method": "GET",
+     "path": "/FallbackFont/Fonts/missing.ttf",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p3-tmdb-config",
+     "description": "GET /Tmdb/ClientConfiguration returns TMDB image config",
+     "method": "GET",
+     "path": "/Tmdb/ClientConfiguration",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "BackdropSizes": [
+        "w300",
+        "w780",
+        "w1280",
+        "original"
+       ],
+       "BaseUrl": "http://image.tmdb.org/t/p/",
+       "LogoSizes": [
+        "w45",
+        "w92",
+        "w154",
+        "w185",
+        "w300",
+        "w500",
+        "original"
+       ],
+       "PosterSizes": [
+        "w92",
+        "w154",
+        "w185",
+        "w342",
+        "w500",
+        "w780",
+        "original"
+       ],
+       "ProfileSizes": [
+        "w45",
+        "w185",
+        "h632",
+        "original"
+       ],
+       "SecureBaseUrl": "https://image.tmdb.org/t/p/",
+       "StillSizes": [
+        "w92",
+        "w185",
+        "w300",
+        "original"
+       ]
+      }
+     }
+    },
+    {
+     "id": "p3-attachment-missing",
+     "description": "Negative: absent video attachment returns 404",
+     "method": "GET",
+     "path": "/Videos/{{p3_movie_id}}/{{p3_movie_id}}/Attachments/0",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 404,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": "MediaSource e143b1bdc216659ea572786b760d696a has no attachment with stream index 0"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p4_syncplay",
+   "description": "P4-1 official SyncPlay group lifecycle, queue, playback sync, and cleanup.",
+   "steps": [
+    {
+     "id": "auth-admin",
+     "description": "Authenticate the admin for the P1 media workflow",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "admin",
+       "Pw": "tier1-test-password"
+      }
+     },
+     "capture": {
+      "admin_token": "AccessToken",
+      "admin_id": "User.Id",
+      "session_id": "SessionInfo.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "User.Name",
+       "equals": "admin"
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "admin",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": true,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": true,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": true,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "admin",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "movie-list",
+     "description": "Capture the deterministic one-movie library fixture",
+     "method": "GET",
+     "path": "/Items?Recursive=true&IncludeItemTypes=Movie",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 1,
+     "valueChecks": [
+      {
+       "path": "TotalRecordCount",
+       "equals": 1
+      }
+     ],
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 1,
+          "IsFavorite": true,
+          "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+          "Played": true,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "8e999ec89360dd394729809396b41837"
+         },
+         "BackdropImageTags": [
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p4-create-viewer",
+     "description": "Create the p4 non-admin user",
+     "method": "POST",
+     "path": "/Users/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Name": "p4viewer",
+       "Password": "p4-viewer-password"
+      }
+     },
+     "capture": {
+      "p4_viewer_id": "Id"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Name": "p4viewer",
+       "ServerId": "<redacted-id>",
+       "Id": "<redacted-id>",
+       "HasPassword": true,
+       "HasConfiguredPassword": true,
+       "HasConfiguredEasyPassword": false,
+       "EnableAutoLogin": false,
+       "Configuration": {
+        "PlayDefaultAudioTrack": true,
+        "SubtitleLanguagePreference": "",
+        "DisplayMissingEpisodes": false,
+        "GroupedFolders": [],
+        "SubtitleMode": "Default",
+        "DisplayCollectionsView": false,
+        "EnableLocalPassword": false,
+        "OrderedViews": [],
+        "LatestItemsExcludes": [],
+        "MyMediaExcludes": [],
+        "HidePlayedInLatest": true,
+        "RememberAudioSelections": true,
+        "RememberSubtitleSelections": true,
+        "EnableNextEpisodeAutoPlay": true,
+        "CastReceiverId": "F007D354"
+       },
+       "Policy": {
+        "IsAdministrator": false,
+        "IsHidden": true,
+        "EnableCollectionManagement": false,
+        "EnableSubtitleManagement": false,
+        "EnableLyricManagement": false,
+        "IsDisabled": false,
+        "BlockedTags": [],
+        "AllowedTags": [],
+        "EnableUserPreferenceAccess": true,
+        "AccessSchedules": [],
+        "BlockUnratedItems": [],
+        "EnableRemoteControlOfOtherUsers": false,
+        "EnableSharedDeviceControl": true,
+        "EnableRemoteAccess": true,
+        "EnableLiveTvManagement": true,
+        "EnableLiveTvAccess": true,
+        "EnableMediaPlayback": true,
+        "EnableAudioPlaybackTranscoding": true,
+        "EnableVideoPlaybackTranscoding": true,
+        "EnablePlaybackRemuxing": true,
+        "ForceRemoteSourceTranscoding": false,
+        "EnableContentDeletion": false,
+        "EnableContentDeletionFromFolders": [],
+        "EnableContentDownloading": true,
+        "EnableSyncTranscoding": true,
+        "EnableMediaConversion": true,
+        "EnabledDevices": [],
+        "EnableAllDevices": true,
+        "EnabledChannels": [],
+        "EnableAllChannels": true,
+        "EnabledFolders": [],
+        "EnableAllFolders": true,
+        "InvalidLoginAttemptCount": 0,
+        "LoginAttemptsBeforeLockout": -1,
+        "MaxActiveSessions": 0,
+        "EnablePublicSharing": true,
+        "BlockedMediaFolders": [],
+        "BlockedChannels": [],
+        "RemoteClientBitrateLimit": 0,
+        "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+        "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+        "SyncPlayAccess": "CreateAndJoinGroups"
+       }
+      }
+     }
+    },
+    {
+     "id": "p4-auth-viewer",
+     "description": "Authenticate the p4 non-admin user",
+     "method": "POST",
+     "path": "/Users/AuthenticateByName",
+     "headers": {
+      "Authorization": "MediaBrowser Client=\"Tier1Capture\", Device=\"Capture\", DeviceId=\"tier1-capture\", Version=\"1.0\""
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Username": "p4viewer",
+       "Pw": "p4-viewer-password"
+      }
+     },
+     "capture": {
+      "p4_viewer_token": "AccessToken"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "User": {
+        "Name": "p4viewer",
+        "ServerId": "<redacted-id>",
+        "Id": "<redacted-id>",
+        "HasPassword": true,
+        "HasConfiguredPassword": true,
+        "HasConfiguredEasyPassword": false,
+        "EnableAutoLogin": false,
+        "LastLoginDate": "2000-01-01T00:00:00.0000000Z",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "Configuration": {
+         "PlayDefaultAudioTrack": true,
+         "SubtitleLanguagePreference": "",
+         "DisplayMissingEpisodes": false,
+         "GroupedFolders": [],
+         "SubtitleMode": "Default",
+         "DisplayCollectionsView": false,
+         "EnableLocalPassword": false,
+         "OrderedViews": [],
+         "LatestItemsExcludes": [],
+         "MyMediaExcludes": [],
+         "HidePlayedInLatest": true,
+         "RememberAudioSelections": true,
+         "RememberSubtitleSelections": true,
+         "EnableNextEpisodeAutoPlay": true,
+         "CastReceiverId": "F007D354"
+        },
+        "Policy": {
+         "IsAdministrator": false,
+         "IsHidden": true,
+         "EnableCollectionManagement": false,
+         "EnableSubtitleManagement": false,
+         "EnableLyricManagement": false,
+         "IsDisabled": false,
+         "BlockedTags": [],
+         "AllowedTags": [],
+         "EnableUserPreferenceAccess": true,
+         "AccessSchedules": [],
+         "BlockUnratedItems": [],
+         "EnableRemoteControlOfOtherUsers": false,
+         "EnableSharedDeviceControl": true,
+         "EnableRemoteAccess": true,
+         "EnableLiveTvManagement": true,
+         "EnableLiveTvAccess": true,
+         "EnableMediaPlayback": true,
+         "EnableAudioPlaybackTranscoding": true,
+         "EnableVideoPlaybackTranscoding": true,
+         "EnablePlaybackRemuxing": true,
+         "ForceRemoteSourceTranscoding": false,
+         "EnableContentDeletion": false,
+         "EnableContentDeletionFromFolders": [],
+         "EnableContentDownloading": true,
+         "EnableSyncTranscoding": true,
+         "EnableMediaConversion": true,
+         "EnabledDevices": [],
+         "EnableAllDevices": true,
+         "EnabledChannels": [],
+         "EnableAllChannels": true,
+         "EnabledFolders": [],
+         "EnableAllFolders": true,
+         "InvalidLoginAttemptCount": 0,
+         "LoginAttemptsBeforeLockout": -1,
+         "MaxActiveSessions": 0,
+         "EnablePublicSharing": true,
+         "BlockedMediaFolders": [],
+         "BlockedChannels": [],
+         "RemoteClientBitrateLimit": 0,
+         "AuthenticationProviderId": "Jellyfin.Server.Implementations.Users.DefaultAuthenticationProvider",
+         "PasswordResetProviderId": "Jellyfin.Server.Implementations.Users.DefaultPasswordResetProvider",
+         "SyncPlayAccess": "CreateAndJoinGroups"
+        }
+       },
+       "SessionInfo": {
+        "PlayState": {
+         "CanSeek": false,
+         "IsPaused": false,
+         "IsMuted": false,
+         "RepeatMode": "RepeatNone",
+         "PlaybackOrder": "Default"
+        },
+        "AdditionalUsers": [],
+        "Capabilities": {
+         "PlayableMediaTypes": [],
+         "SupportedCommands": [],
+         "SupportsMediaControl": false,
+         "SupportsPersistentIdentifier": true
+        },
+        "RemoteEndPoint": "127.0.0.1",
+        "PlayableMediaTypes": [],
+        "Id": "<redacted-id>",
+        "UserId": "<redacted-id>",
+        "UserName": "p4viewer",
+        "Client": "Tier1Capture",
+        "LastActivityDate": "2000-01-01T00:00:00.0000000Z",
+        "LastPlaybackCheckIn": "2000-01-01T00:00:00.0000000Z",
+        "DeviceName": "Capture",
+        "DeviceId": "tier1-capture",
+        "ApplicationVersion": "1.0",
+        "IsActive": true,
+        "SupportsMediaControl": false,
+        "SupportsRemoteControl": false,
+        "NowPlayingQueue": [],
+        "NowPlayingQueueFullItems": [],
+        "HasCustomDeviceName": false,
+        "ServerId": "<redacted-id>",
+        "SupportedCommands": []
+       },
+       "AccessToken": "<redacted>",
+       "ServerId": "<redacted-id>"
+      }
+     }
+    },
+    {
+     "id": "p4-movie-id",
+     "description": "Capture fixture movie id",
+     "method": "GET",
+     "path": "/Items?IncludeItemTypes=Movie&Recursive=true",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "p4_movie_id": "Items.0.Id"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": {
+       "Items": [
+        {
+         "Name": "Fixture",
+         "ServerId": "<redacted-id>",
+         "Id": "<redacted-id>",
+         "Container": "mov,mp4,m4a,3gp,3g2,mj2",
+         "OfficialRating": "PG-13",
+         "ChannelId": null,
+         "RunTimeTicks": 10000000,
+         "ProductionYear": 2024,
+         "IsFolder": false,
+         "Type": "Movie",
+         "UserData": {
+          "PlaybackPositionTicks": 0,
+          "PlayCount": 1,
+          "IsFavorite": true,
+          "LastPlayedDate": "2000-01-01T00:00:00.0000000Z",
+          "Played": true,
+          "Key": "e143b1bd-c216-659e-a572-786b760d696a",
+          "ItemId": "<redacted-id>"
+         },
+         "VideoType": "VideoFile",
+         "ImageTags": {
+          "Primary": "8e999ec89360dd394729809396b41837"
+         },
+         "BackdropImageTags": [
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
+         ],
+         "ImageBlurHashes": {
+          "Backdrop": {
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          },
+          "Primary": {
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+          }
+         },
+         "LocationType": "FileSystem",
+         "MediaType": "Video"
+        }
+       ],
+       "TotalRecordCount": 1,
+       "StartIndex": 0
+      }
+     }
+    },
+    {
+     "id": "p4-list-empty",
+     "description": "GET /SyncPlay/List before creating groups",
+     "method": "GET",
+     "path": "/SyncPlay/List",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": []
+     }
+    },
+    {
+     "id": "p4-new-group",
+     "description": "POST /SyncPlay/New creates a SyncPlay group",
+     "method": "POST",
+     "path": "/SyncPlay/New",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "GroupName": "P4WatchParty"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-list-active",
+     "description": "GET /SyncPlay/List shows active group",
+     "method": "GET",
+     "path": "/SyncPlay/List",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "capture": {
+      "p4_group_id": "0.GroupId"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": [
+       {
+        "GroupId": "5ff43e6ae4644c119a9bc67aa539eb29",
+        "GroupName": "P4WatchParty",
+        "State": "Idle",
+        "Participants": [
+         "admin"
+        ],
+        "LastUpdatedAt": "2000-01-01T00:00:00.0000000Z"
+       }
+      ]
+     }
+    },
+    {
+     "id": "p4-join-viewer",
+     "description": "POST /SyncPlay/Join joins viewer to group",
+     "method": "POST",
+     "path": "/SyncPlay/Join",
+     "headers": {
+      "X-Emby-Token": "{{p4_viewer_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "GroupId": "{{p4_group_id}}"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-set-new-queue",
+     "description": "POST /SyncPlay/SetNewQueue sets group play queue",
+     "method": "POST",
+     "path": "/SyncPlay/SetNewQueue",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "PlayingQueue": [
+        "{{p4_movie_id}}"
+       ],
+       "PlayingItemPosition": 0,
+       "StartPositionTicks": 0
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-ping",
+     "description": "POST /SyncPlay/Ping updates client ping",
+     "method": "POST",
+     "path": "/SyncPlay/Ping",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Ping": 25
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-pause",
+     "description": "POST /SyncPlay/Pause pauses group",
+     "method": "POST",
+     "path": "/SyncPlay/Pause",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-unpause",
+     "description": "POST /SyncPlay/Unpause unpauses group",
+     "method": "POST",
+     "path": "/SyncPlay/Unpause",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-seek",
+     "description": "POST /SyncPlay/Seek seeks group",
+     "method": "POST",
+     "path": "/SyncPlay/Seek",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "PositionTicks": 10000000
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-set-repeat",
+     "description": "POST /SyncPlay/SetRepeatMode sets repeat mode",
+     "method": "POST",
+     "path": "/SyncPlay/SetRepeatMode",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Mode": "RepeatAll"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-set-shuffle",
+     "description": "POST /SyncPlay/SetShuffleMode sets shuffle mode",
+     "method": "POST",
+     "path": "/SyncPlay/SetShuffleMode",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "Mode": "Shuffle"
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-set-ignore-wait",
+     "description": "POST /SyncPlay/SetIgnoreWait sets ignore wait",
+     "method": "POST",
+     "path": "/SyncPlay/SetIgnoreWait",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "body": {
+      "type": "json",
+      "value": {
+       "IgnoreWait": true
+      }
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-stop",
+     "description": "POST /SyncPlay/Stop stops group playback",
+     "method": "POST",
+     "path": "/SyncPlay/Stop",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-leave-viewer",
+     "description": "POST /SyncPlay/Leave viewer leaves group",
+     "method": "POST",
+     "path": "/SyncPlay/Leave",
+     "headers": {
+      "X-Emby-Token": "{{p4_viewer_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-leave-admin",
+     "description": "POST /SyncPlay/Leave admin leaves group",
+     "method": "POST",
+     "path": "/SyncPlay/Leave",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 1,
+     "response": {
+      "status": 204,
+      "contentType": null,
+      "bodyKind": "empty",
+      "body": null
+     }
+    },
+    {
+     "id": "p4-list-after-leave",
+     "description": "GET /SyncPlay/List after all leave",
+     "method": "GET",
+     "path": "/SyncPlay/List",
+     "headers": {
+      "X-Emby-Token": "{{admin_token}}"
+     },
+     "shapeDepth": 0,
+     "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "bodyKind": "json",
+      "body": []
      }
     }
    ]
@@ -27872,19 +29716,19 @@
          },
          "VideoType": "VideoFile",
          "ImageTags": {
-          "Primary": "a6ad552171f6fc19b80c23468b84a174"
+          "Primary": "8e999ec89360dd394729809396b41837"
          },
          "BackdropImageTags": [
-          "2d6cc2e0b92eee0e617af913e3972771",
-          "e49800a8790f05234c9d78488d87a687"
+          "7f5dea68eac44c7db14c37d3d4619b3e",
+          "c1fb8a6cb688fd39971217647d593179"
          ],
          "ImageBlurHashes": {
           "Backdrop": {
-           "2d6cc2e0b92eee0e617af913e3972771": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
-           "e49800a8790f05234c9d78488d87a687": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "7f5dea68eac44c7db14c37d3d4619b3e": "e~TI:j|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c",
+           "c1fb8a6cb688fd39971217647d593179": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           },
           "Primary": {
-           "a6ad552171f6fc19b80c23468b84a174": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
+           "8e999ec89360dd394729809396b41837": "e~0036fZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZfZ"
           }
          },
          "LocationType": "FileSystem",
@@ -28997,7 +30841,7 @@
          "Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed. Path: $.Id | LineNumber: 0 | BytePositionInLine: 6."
         ]
        },
-       "traceId": "00-d44b065b232a8825797f253fb0c86bad-9b44ea85591c8f3a-00"
+       "traceId": "00-55ab2464f3ed8fe7ceada807589e5b22-a32d71d1dabdade5-00"
       }
      }
     }

@@ -7,14 +7,14 @@
 ## 1. Planning baseline
 
 <!-- BEGIN GENERATED:roadmap-baseline -->
-The audit finds **199 implemented / 1 partial / 5 stub / 157 missing** across 362 official OpenAPI operations (**205 touched, 56.6%**). Of the **163 open operations** (partial + stub + missing), this roadmap schedules **34** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
+The audit finds **233 implemented / 1 partial / 5 stub / 123 missing** across 362 official OpenAPI operations (**239 touched, 66.0%**). Of the **129 open operations** (partial + stub + missing), this roadmap schedules **0** across Phases 1–4, records **101** as explicit anti-goals, and leaves **28** in the existing deferred optional Music/Books module.
 
 | Bucket | Open operations | Missing | Partial | Stub |
 |---|---|---|---|---|
 | Phase 1 — Core client parity | 0 | 0 | 0 | 0 |
 | Phase 2 — Library/admin completeness | 0 | 0 | 0 | 0 |
-| Phase 3 — Remote control & long-tail | 13 | 13 | 0 | 0 |
-| Phase 4 — SyncPlay | 21 | 21 | 0 | 0 |
+| Phase 3 — Remote control & long-tail | 0 | 0 | 0 | 0 |
+| Phase 4 — SyncPlay | 0 | 0 | 0 | 0 |
 | Anti-goal | 101 | 96 | 1 | 4 |
 | Deferred music/books | 28 | 27 | 0 | 1 |
 <!-- END GENERATED:roadmap-baseline -->
@@ -144,7 +144,7 @@ The P1-1 through P1-6 rows below retain their original scope and acceptance crit
 | **P2-5** | Diagnostics & bitrate test (5): System Logs 2, ActivityLog, ClientLog, Playback/BitrateTest | Serve capped, path-safe log/activity views to admins, accept bounded client logs, return fixed-size bitrate test bytes; no log retention explosion; tests for path traversal/size limits | +≤0.1 MiB; fixed response sizes, existing filesystem caps |
 | **P2-6** | Cross-cutting polish (0 additional route gaps) | Ensure all P2 routes are method-aware (no collisions), ETags/304/Range/content-type parity, add golden coverage for 204/empty responses, update notes to remove stale "stub/partial" flags | no new jobs; disk-only assets |
 
-### Phase 3 — Remote control & long-tail compatibility (13 scheduled open operations)
+### Phase 3 — Remote control & long-tail compatibility (0 scheduled open operations)
 
 **Goal:** support Jellyfin remote-control and niche compatibility routes without adding heavy runtime. Target after phase: **≥212 / 362 implemented**.
 
@@ -155,7 +155,7 @@ The P1-1 through P1-6 rows below retain their original scope and acceptance crit
 | **P3-3** | `GET /Tmdb/ClientConfiguration` (1) | Return schema-matching static image configuration when enabled; no per-request outbound calls (cache static config); document optional TMDB key behavior; golden schema check | +≤0.05 MiB; no goroutine/timer |
 | **P3-4** | `GET /Videos/{videoId}/{mediaSourceId}/Attachments/{index}` (1) | Serve pre-probed/pre-extracted attachment sidecars only, with index ACL/path safety; absent attachments return 404; no container re-demuxing or ffmpeg | streamed bytes; +≤0.05 MiB |
 
-### Phase 4 — SyncPlay (21 scheduled open operations)
+### Phase 4 — SyncPlay (0 scheduled open operations)
 
 **Goal:** implement Jellyfin SyncPlay group state over existing `/socket` without persistence or transcoding. Target after phase: **≥233 / 362 implemented** (the ceiling inside the frugal scope before deferred/anti-goal surfaces).
 
@@ -196,7 +196,7 @@ These operations remain missing/stub/partial by design. For client compatibility
 <!-- BEGIN GENERATED:roadmap-ledger -->
 ## 6. Full disposition ledger by official tag (all 60 tags, 362 operations)
 
-Every operation is accounted for: implemented (199), Phase 1 (0), Phase 2 (0), Phase 3 (13), Phase 4 (21), anti-goal (101), or deferred Music/Books (28).
+Every operation is accounted for: implemented (233), Phase 1 (0), Phase 2 (0), Phase 3 (0), Phase 4 (0), anti-goal (101), or deferred Music/Books (28).
 
 | Tag | Total | Implemented | Open | Disposition of open operations |
 |---|---|---|---|---|
@@ -241,15 +241,15 @@ Every operation is accounted for: implemented (199), Phase 1 (0), Phase 2 (0), P
 | RemoteImage | 3 | 3 | 0 | complete / no route gaps |
 | ScheduledTasks | 5 | 5 | 0 | complete / no route gaps |
 | Search | 1 | 1 | 0 | complete / no route gaps |
-| Session | 16 | 7 | 9 | Phase 3 9 |
+| Session | 16 | 16 | 0 | complete / no route gaps |
 | Startup | 7 | 0 | 7 | Anti-goal 7 |
 | Studios | 2 | 2 | 0 | complete / no route gaps |
-| Subtitle | 10 | 7 | 3 | Phase 3 2, Anti-goal 1 |
+| Subtitle | 10 | 9 | 1 | Anti-goal 1 |
 | Suggestions | 1 | 1 | 0 | complete / no route gaps |
-| SyncPlay | 21 | 0 | 21 | Phase 4 21 |
+| SyncPlay | 21 | 21 | 0 | complete / no route gaps |
 | System | 10 | 7 | 3 | Anti-goal 3 |
 | TimeSync | 1 | 1 | 0 | complete / no route gaps |
-| Tmdb | 1 | 0 | 1 | Phase 3 1 |
+| Tmdb | 1 | 1 | 0 | complete / no route gaps |
 | Trailers | 1 | 1 | 0 | complete / no route gaps |
 | Trickplay | 2 | 2 | 0 | complete / no route gaps |
 | TvShows | 4 | 4 | 0 | complete / no route gaps |
@@ -257,7 +257,7 @@ Every operation is accounted for: implemented (199), Phase 1 (0), Phase 2 (0), P
 | User | 14 | 14 | 0 | complete / no route gaps |
 | UserLibrary | 10 | 10 | 0 | complete / no route gaps |
 | UserViews | 2 | 2 | 0 | complete / no route gaps |
-| VideoAttachments | 1 | 0 | 1 | Phase 3 1 |
+| VideoAttachments | 1 | 1 | 0 | complete / no route gaps |
 | Videos | 5 | 5 | 0 | complete / no route gaps |
 | Years | 2 | 2 | 0 | complete / no route gaps |
 <!-- END GENERATED:roadmap-ledger -->
