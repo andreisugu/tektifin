@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/andreisugu/tektifin/internal/store"
@@ -190,18 +189,15 @@ func p3SniffedContentType(f *os.File, filePath string) string {
 
 // --- Fallback fonts (P3-2) ---------------------------------------------------
 
-// p3FontFileInfo builds one FontFile entry. DateCreated uses the inode change
-// time where the platform exposes it, falling back to the modification time.
+// p3FontFileInfo builds one FontFile entry using portable modification time
+// so cross-compilation works identically on Linux, macOS, and other targets.
 func p3FontFileInfo(name string, info os.FileInfo) FontFile {
-	created := info.ModTime()
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		created = time.Unix(st.Ctim.Sec, st.Ctim.Nsec)
-	}
+	mod := info.ModTime().UTC()
 	return FontFile{
 		Name:         &name,
 		Size:         info.Size(),
-		DateCreated:  created.UTC(),
-		DateModified: info.ModTime().UTC(),
+		DateCreated:  mod,
+		DateModified: mod,
 	}
 }
 
