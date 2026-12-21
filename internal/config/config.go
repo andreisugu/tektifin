@@ -40,6 +40,10 @@ type Config struct {
 	// MediaDir switches media I/O from WebDAV to a local filesystem root; empty
 	// keeps the WebDAV backend.
 	MediaDir string `yaml:"media_dir,omitempty" json:"media_dir,omitempty"`
+	// FallbackFontDir is the local directory of subtitle fallback font files
+	// served by /FallbackFont/Fonts. Empty disables fallback fonts: the list
+	// endpoint returns an empty array without touching the disk.
+	FallbackFontDir string `yaml:"fallback_font_dir,omitempty" json:"fallback_font_dir,omitempty"`
 	// TrustedProxies lists the reverse proxies whose X-Real-IP / X-Forwarded-For
 	// headers may be believed. Empty means loopback only, the Nginx socket.
 	TrustedProxies []string `yaml:"trusted_proxies,omitempty" json:"trusted_proxies,omitempty"`
@@ -194,6 +198,9 @@ func Load(path string) (*Config, error) {
 	}
 	if v := os.Getenv("TEKTIFIN_MEDIA_DIR"); v != "" {
 		cfg.MediaDir = strings.TrimSpace(v)
+	}
+	if v := os.Getenv("TEKTIFIN_FALLBACK_FONT_DIR"); v != "" {
+		cfg.FallbackFontDir = strings.TrimSpace(v)
 	}
 	if v := os.Getenv("TEKTIFIN_TLS_CERT_FILE"); v != "" {
 		cfg.TLSCertFile = strings.TrimSpace(v)
@@ -380,6 +387,14 @@ func (c *Config) GetMediaDir() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return strings.TrimSpace(c.MediaDir)
+}
+
+// GetFallbackFontDir returns the trimmed fallback font directory, empty when
+// fallback fonts are not configured.
+func (c *Config) GetFallbackFontDir() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return strings.TrimSpace(c.FallbackFontDir)
 }
 
 // GetAdminAllowedCIDRs returns the configured admin IP allowlist, empty when
