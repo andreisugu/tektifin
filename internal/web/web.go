@@ -17,6 +17,12 @@ import (
 //go:embed static/*
 var embeddedFS embed.FS
 
+// defaultVersion is the cache-busting value used when no explicit version is set.
+const defaultVersion = "1.10.0"
+
+// versionPlaceholder is replaced with the runtime version in served index.html.
+const versionPlaceholder = "__VERSION__"
+
 type cachedAsset struct {
 	raw         []byte
 	gz          []byte
@@ -31,9 +37,59 @@ type cachedAsset struct {
 type Handler struct {
 	assets  map[string]cachedAsset
 	wasmDir string
+	version string
 }
 
+// NewHandler returns a Handler with the default version for cache-busting.
+// Deprecated: prefer NewHandlerWithVersion so the runtime version is baked into
+// index.html asset URLs.
 func NewHandler(dataDir string) *Handler {
+	return NewHandlerWithVersion(dataDir, defaultVersion)
+}
+
+// NewHandlerWithVersion returns a Handler that stamps index.html asset URLs with
+// the given version string (sanitized to alphanumeric, dot and dash characters).
+func NewHandlerWithVersion(dataDir, version string) *Handler {
+	h := &Handler{
+		wasmDir: filepath.Join(dataDir, "wasm"),
+		version: sanitizeVersion(version),
+	}
+	h.loadAssets()
+	return h
+}
+
+// SetVersion updates the cache-busting version and rebuilds the index.html asset
+// so subsequent responses carry the new ?v= value.
+func (h *Handler) SetVersion(v string) {
+	v = sanitizeVersion(v)
+	if v == h.version {
+		return
+	}
+	h.version = v
+	h.rebuildIndex()
+}
+
+// sanitizeVersion trims v and strips every character outside [A-Za-z0-9.-] so the
+// result is safe to embed in a URL query parameter. Empty results fall back to
+// the default version.
+func sanitizeVersion(v string) string {
+	v = strings.TrimSpace(v)
+	var b strings.Builder
+	for _, r := range v {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '-':
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return defaultVersion
+	}
+	return b.String()
+}
+
+// loadAssets reads every embedded static file, applies the version placeholder
+// replacement for index.html, and pre-computes gzip + ETag for each asset.
+func (h *Handler) loadAssets() {
 	sub, err := fs.Sub(embeddedFS, "static")
 	if err != nil {
 		panic("embed static fs: " + err.Error())
@@ -47,32 +103,56 @@ func NewHandler(dataDir string) *Handler {
 		if rerr != nil {
 			return nil
 		}
-		sum := sha256.Sum256(raw)
-		etag := `"` + hex.EncodeToString(sum[:8]) + `"`
-		var gzBuf bytes.Buffer
-		if gw, gerr := gzip.NewWriterLevel(&gzBuf, gzip.BestCompression); gerr == nil {
-			_, _ = gw.Write(raw)
-			_ = gw.Close()
+		if p == "index.html" {
+			raw = bytes.ReplaceAll(raw, []byte(versionPlaceholder), []byte(h.version))
 		}
-		gz := gzBuf.Bytes()
-		if len(gz) >= len(raw) {
-			gz = nil
-		}
-		assets["/"+p] = cachedAsset{
-			raw:         raw,
-			gz:          gz,
-			etag:        etag,
-			contentType: contentTypeFor(p),
-		}
+		assets["/"+p] = buildCachedAsset(p, raw)
 		return nil
 	})
-	return &Handler{
-		assets:  assets,
-		wasmDir: filepath.Join(dataDir, "wasm"),
+	h.assets = assets
+}
+
+// rebuildIndex re-reads index.html from the embedded FS, applies the current
+// version placeholder replacement, and swaps the cached asset atomically.
+func (h *Handler) rebuildIndex() {
+	sub, err := fs.Sub(embeddedFS, "static")
+	if err != nil {
+		return
+	}
+	raw, err := fs.ReadFile(sub, "index.html")
+	if err != nil {
+		return
+	}
+	raw = bytes.ReplaceAll(raw, []byte(versionPlaceholder), []byte(h.version))
+	h.assets["/index.html"] = buildCachedAsset("index.html", raw)
+}
+
+// buildCachedAsset computes the gzip-compressed form and strong ETag for raw.
+func buildCachedAsset(name string, raw []byte) cachedAsset {
+	sum := sha256.Sum256(raw)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	var gzBuf bytes.Buffer
+	if gw, gerr := gzip.NewWriterLevel(&gzBuf, gzip.BestCompression); gerr == nil {
+		_, _ = gw.Write(raw)
+		_ = gw.Close()
+	}
+	gz := gzBuf.Bytes()
+	if len(gz) >= len(raw) {
+		gz = nil
+	}
+	return cachedAsset{
+		raw:         raw,
+		gz:          gz,
+		etag:        etag,
+		contentType: contentTypeFor(name),
 	}
 }
 
 func contentTypeFor(name string) string {
+	base := strings.ToLower(filepath.Base(name))
+	if base == "manifest.json" {
+		return "application/manifest+json; charset=utf-8"
+	}
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".html":
 		return "text/html; charset=utf-8"
@@ -83,7 +163,7 @@ func contentTypeFor(name string) string {
 	case ".json":
 		return "application/json; charset=utf-8"
 	case ".svg":
-		return "image/svg+xml"
+		return "image/svg+xml; charset=utf-8"
 	case ".wasm":
 		return "application/wasm"
 	case ".woff2":
