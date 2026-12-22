@@ -125,11 +125,8 @@ func (h *Handler) HandleSetupAdmin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	if serverName != "" {
-		// ServerName is read lock-free elsewhere in the codebase (e.g.
-		// /System/Info), so this in-memory rename matches existing practice;
-		// config.yml persistence is added by the config integration slice.
-		h.cfg.ServerName = serverName
+	if serverName != "" && h.cfg != nil {
+		h.cfg.SetServerName(serverName)
 	}
 
 	writeJSON(w, http.StatusCreated, map[string]any{

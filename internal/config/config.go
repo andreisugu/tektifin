@@ -490,6 +490,20 @@ func (c *Config) GetInternalToken() string {
 	return c.Secrets.InternalToken
 }
 
+// GetServerName safely returns the configured server display name.
+func (c *Config) GetServerName() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.ServerName
+}
+
+// SetServerName safely updates the in-memory server display name.
+func (c *Config) SetServerName(name string) {
+	c.mu.Lock()
+	c.ServerName = strings.TrimSpace(name)
+	c.mu.Unlock()
+}
+
 // GetForwardAuthHeader returns the optional trusted-proxy header name used for
 // reverse-proxy SSO (empty disables forward-auth).
 func (c *Config) GetForwardAuthHeader() string {

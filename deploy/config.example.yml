@@ -60,10 +60,14 @@ max_concurrent_connections: 512
 # Optional reverse-proxy forward-auth header (e.g. "Remote-User" or
 # "X-Authentik-Username") for Authentik / Authelia / Pocket ID. Strictly honored
 # only when the direct peer is in trusted_proxies. Empty disables forward-auth.
+# Note: forward-auth delegates MFA to your IdP (local TOTP is skipped on
+# /api/auth/forward); for strict per-device local TOTP, also set
+# disable_quick_connect: true.
 forward_auth_header: ""
 
-# Optional pure-stdlib Prometheus text metrics at GET /metrics (gated to
-# loopback, admin_allowed_cidrs, or X-Tektifin-Token).
+# Optional pure-stdlib Prometheus text metrics at GET /metrics.
+# When internal_token is set, X-Tektifin-Token is required; otherwise gated to
+# admin_allowed_cidrs or loopback.
 metrics_enabled: false
 
 # Optional outbound HMAC-SHA256 webhooks and Apprise API bridge.

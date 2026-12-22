@@ -251,7 +251,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte("Healthy"))
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "server": h.cfg.ServerName})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "server": h.cfg.GetServerName()})
 		return
 	case lowerTrim == "/system/info/public":
 		h.handleSystemInfoPublic(w, r)
@@ -1050,7 +1050,7 @@ func (h *Handler) handleAuthenticateWithQuickConnect(w http.ResponseWriter, r *h
 func (h *Handler) handleSystemInfoPublic(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, PublicSystemInfo{
 		LocalAddress:           h.cfg.PublicURL,
-		ServerName:             h.cfg.ServerName,
+		ServerName:             h.cfg.GetServerName(),
 		Version:                ServerVersion,
 		ProductName:            "Jellyfin Server",
 		OperatingSystem:        "Linux",
@@ -1063,7 +1063,7 @@ func (h *Handler) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, SystemInfo{
 		PublicSystemInfo: PublicSystemInfo{
 			LocalAddress:           h.cfg.PublicURL,
-			ServerName:             h.cfg.ServerName,
+			ServerName:             h.cfg.GetServerName(),
 			Version:                ServerVersion,
 			ProductName:            "Jellyfin Server",
 			OperatingSystem:        "Linux",

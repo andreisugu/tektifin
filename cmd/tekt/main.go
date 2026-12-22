@@ -184,9 +184,7 @@ func runServe(args []string) {
 		metricsHandler = metricsCol.Handler(version, func(r *http.Request) bool {
 			if wantTok := cfg.GetInternalToken(); wantTok != "" {
 				gotTok := strings.TrimSpace(r.Header.Get("X-Tektifin-Token"))
-				if subtle.ConstantTimeCompare([]byte(gotTok), []byte(wantTok)) == 1 {
-					return true
-				}
+				return subtle.ConstantTimeCompare([]byte(gotTok), []byte(wantTok)) == 1
 			}
 			clientIP := jellyfin.ClientIPForRequest(r, trustedProxies)
 			if len(adminAllowedNets) > 0 {
@@ -221,7 +219,7 @@ func runServe(args []string) {
 			if err := dispatcher.Dispatch(ctx, notify.Event{
 				Type:       notify.EventLibraryAdded,
 				Timestamp:  time.Now().UTC().Format(time.RFC3339),
-				ServerName: cfg.ServerName,
+				ServerName: cfg.GetServerName(),
 				Title:      title,
 				Message:    summary,
 				Data:       map[string]any{"count": len(added), "titles": added},

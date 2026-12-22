@@ -545,7 +545,7 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 	directRedirect := h.dav != nil && h.dav.CanSignStream()
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"server_name":        h.cfg.ServerName,
+		"server_name":        h.cfg.GetServerName(),
 		"server_id":          h.serverID,
 		"public_url":         h.cfg.PublicURL,
 		"default_stream":     h.cfg.GetDefaultStreamMode(),

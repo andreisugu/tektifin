@@ -110,7 +110,7 @@ func (h *Handler) HandleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 		writeWireException(w, wireExceptionInternal)
 		return
 	}
-	issuer := h.cfg.ServerName
+	issuer := h.cfg.GetServerName()
 	if issuer == "" {
 		issuer = "Tektifin"
 	}
@@ -127,6 +127,9 @@ func (h *Handler) HandleTOTPVerify(w http.ResponseWriter, r *http.Request) {
 	u := currentUser(r)
 	if u == nil {
 		writeAuthChallenge(w)
+		return
+	}
+	if !h.rateLimitCheck(w, r, h.auth) {
 		return
 	}
 	var body struct {
@@ -175,6 +178,9 @@ func (h *Handler) HandleTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	caller := currentUser(r)
 	if caller == nil {
 		writeAuthChallenge(w)
+		return
+	}
+	if !h.rateLimitCheck(w, r, h.auth) {
 		return
 	}
 	targetID := caller.ID
