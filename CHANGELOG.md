@@ -4,6 +4,27 @@ All notable changes to Tektifin are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-22
+
+### Added
+- **Self-Hoster Distribution (GHCR Multi-Arch, Distroless Healthcheck & Windows Builds):**
+  - Added `tekt healthcheck` (`-url`, `-timeout`, `TEKTIFIN_HEALTHCHECK_URL`) for native distroless container `HEALTHCHECK` without `curl`/`wget`.
+  - Updated `Dockerfile` with OCI metadata labels, multi-arch `TARGETOS`/`TARGETARCH` support, and native `HEALTHCHECK`.
+  - Updated `.github/workflows/release.yml` and `ci.yml` to publish `windows/amd64` + `windows/arm64` `.zip` archives and multi-arch `ghcr.io/andreisugu/tektifin` (`linux/amd64`, `linux/arm64`) images on every release tag.
+  - Upgraded `deploy/compose.example.yml` and added `deploy/.env.example` for one-command `docker compose up -d` with non-root UID/GID mapping and native healthchecks.
+- **1-Minute First-Run Web Onboarding & Full `TEKTIFIN_*` Env-Var Parity:**
+  - Added `ApplyEnvOverrides` covering all core `TEKTIFIN_*` configuration strings, booleans, integers, and comma-separated CIDR/origin lists.
+  - Added `GET /api/setup/status`, atomic mutex-guarded `POST /api/setup/admin` (permanently disabled once any user exists), and zero-overhead `internal/web/static/setup.js` onboarding card.
+- **Trusted-Proxy Forward-Auth & Pure-Go RFC 6238 TOTP 2FA:**
+  - Added opt-in `forward_auth_header` (`GET/POST /api/auth/forward`) strictly restricted to peers in `trusted_proxies` for Authentik/Authelia/Pocket ID integration.
+  - Added pure-stdlib RFC 6238 TOTP 2FA (`internal/auth`, SQLite `EnsureTOTPSchema`, `/api/totp/{status,setup,verify,disable}`, replay-protected login verification, and `tekt user totp-reset <username>` CLI recovery).
+- **Pure-Stdlib Prometheus `/metrics` & Outbound HMAC Webhooks / Apprise Bridge:**
+  - Added opt-in `metrics_enabled` (`GET /metrics`, gated to loopback / `admin_allowed_cidrs` / `X-Tektifin-Token`) emitting Prometheus 0.0.4 text exposition with zero external dependencies and zero background goroutines.
+  - Added `internal/notify` supporting HMAC-SHA256-signed webhooks (`X-Tektifin-Signature-256`) and self-hosted Apprise API bridges (`apprise_url` / `apprise_tags`).
+- **Mobile PWA Polish & Admin Diagnostics API:**
+  - Added `/web/manifest.json`, vector `/web/icon.svg`, mobile web-app meta tags, and dynamic runtime `?v=<version>` asset cache-busting.
+  - Added `GET /admin/api/diagnostics` reporting SQLite DB/WAL size, `PRAGMA quick_check`, storage backend, live memory/goroutines, `GOMEMLIMIT`/`GOGC`, uptime, and version with zero external network calls.
+
 ## [1.9.0] - 2026-12-21
 
 ### Added

@@ -602,6 +602,9 @@ CREATE INDEX IF NOT EXISTS idx_item_people_name ON item_people(name_lower, item_
 			hiColumnAdded = added
 		}
 	}
+	if err := s.EnsureTOTPSchema(); err != nil {
+		return err
+	}
 	// One-time hearing-impaired backfill gate. A database that just gained the
 	// column over EXISTING stream rows was probed by a build that never
 	// captured the HI flag, so the flag stays unset and the next full scan

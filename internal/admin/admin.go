@@ -38,6 +38,16 @@ type Handler struct {
 	// Network policy, parsed once so no request pays for CIDR parsing.
 	trustedProxies   []*net.IPNet
 	adminAllowedNets []*net.IPNet
+
+	serverVersion string
+	startedAt     time.Time
+}
+
+// SetServerInfo sets the runtime version and start timestamp reported by
+// /admin/api/diagnostics.
+func (h *Handler) SetServerInfo(version string, startedAt time.Time) {
+	h.serverVersion = version
+	h.startedAt = startedAt
 }
 
 func NewHandler(cfg *config.Config, st *store.Store, dav storage.Backend, sc *metadata.Scanner, qc *jellyfin.QuickConnectStore, active *jellyfin.ActiveSessionTracker, serverID string) *Handler {
@@ -259,6 +269,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch {
+	case p == "/admin/api/diagnostics" && r.Method == http.MethodGet:
+		h.HandleDiagnostics(w, r, h.serverVersion, h.startedAt)
 	case p == "/admin/api/status" && r.Method == http.MethodGet:
 		h.handleStatus(w, r)
 	case p == "/admin/api/activity" && r.Method == http.MethodGet:

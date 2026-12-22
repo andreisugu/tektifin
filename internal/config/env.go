@@ -41,6 +41,9 @@ func ApplyEnvOverrides(cfg *Config) {
 	setString("TEKTIFIN_STREAM_SECRET", &cfg.Secrets.StreamSecret)
 	setString("TEKTIFIN_TLS_CERT_FILE", &cfg.TLSCertFile)
 	setString("TEKTIFIN_TLS_KEY_FILE", &cfg.TLSKeyFile)
+	setString("TEKTIFIN_FORWARD_AUTH_HEADER", &cfg.ForwardAuthHeader)
+	setString("TEKTIFIN_APPRISE_URL", &cfg.AppriseURL)
+	setString("TEKTIFIN_APPRISE_TAGS", &cfg.AppriseTags)
 
 	setBool := func(env string, dst *bool) {
 		v := strings.TrimSpace(os.Getenv(env))
@@ -55,6 +58,7 @@ func ApplyEnvOverrides(cfg *Config) {
 	}
 	setBool("TEKTIFIN_HIDE_PUBLIC_USERS", &cfg.HidePublicUsers)
 	setBool("TEKTIFIN_DISABLE_QUICK_CONNECT", &cfg.DisableQuickConnect)
+	setBool("TEKTIFIN_METRICS_ENABLED", &cfg.MetricsEnabled)
 
 	setInt := func(env string, dst *int) {
 		v := strings.TrimSpace(os.Getenv(env))

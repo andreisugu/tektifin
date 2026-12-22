@@ -66,6 +66,23 @@ type Handler struct {
 
 	// now is injectable in tests for deterministic parental-schedule checks.
 	now func() time.Time
+
+	// Optional lightweight metrics hook (nil when /metrics is disabled).
+	onAuthFailure func()
+}
+
+// SetAuthFailureHook registers an optional callback invoked on failed logins.
+func (h *Handler) SetAuthFailureHook(fn func()) {
+	h.onAuthFailure = fn
+}
+
+// SyncPlayGroupCount returns the current number of active SyncPlay rooms.
+func (h *Handler) SyncPlayGroupCount() int {
+	manager := p4SyncPlayManagerFor(h)
+	manager.mu.Lock()
+	defer manager.mu.Unlock()
+	manager.evictIdleLocked(h.nowTime())
+	return len(manager.rooms)
 }
 
 // NewHandler wires all Jellyfin API dependencies.
@@ -297,6 +314,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		h.handleAuthenticateByName(w, r)
 		return
+	case lowerTrim == "/api/auth/forward" && (r.Method == http.MethodGet || r.Method == http.MethodPost):
+		if w.Header().Get("Cache-Control") == "" {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		h.HandleForwardAuth(w, r, h.cfg.GetForwardAuthHeader())
+		return
 	case lowerTrim == "/users/forgotpassword" && r.Method == http.MethodPost:
 		if w.Header().Get("Cache-Control") == "" {
 			w.Header().Set("Cache-Control", "no-store")
@@ -372,6 +395,18 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case lowerTrim == "/api/totp/status" && r.Method == http.MethodGet:
+		h.HandleTOTPStatus(w, r)
+		return
+	case lowerTrim == "/api/totp/setup" && r.Method == http.MethodPost:
+		h.HandleTOTPSetup(w, r)
+		return
+	case lowerTrim == "/api/totp/verify" && r.Method == http.MethodPost:
+		h.HandleTOTPVerify(w, r)
+		return
+	case lowerTrim == "/api/totp/disable" && r.Method == http.MethodPost:
+		h.HandleTOTPDisable(w, r)
+		return
 	case lowerTrim == "/socket" && r.Method == http.MethodGet:
 		// Jellyfin's realtime API; unauthenticated callers already got 401 above.
 		h.handleWebSocket(w, r)
@@ -1190,6 +1225,7 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 		Username string `json:"Username"`
 		Pw       string `json:"Pw"`
 		Password string `json:"Password"`
+		TotpCode string `json:"TotpCode"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
 		writeWireRequestValidationProblem(w)
@@ -1202,10 +1238,30 @@ func (h *Handler) handleAuthenticateByName(w http.ResponseWriter, r *http.Reques
 	u, err := h.store.AuthenticateUser(body.Username, pw)
 	if err != nil {
 		if errors.Is(err, store.ErrAuthFailed) {
+			if h.onAuthFailure != nil {
+				h.onAuthFailure()
+			}
 			writeWireException(w, wireExceptionAuthentication)
 			return
 		}
 		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	totpCode := strings.TrimSpace(body.TotpCode)
+	if totpCode == "" {
+		totpCode = strings.TrimSpace(r.Header.Get("X-Tektifin-TOTP"))
+	}
+	totpOK, totpErr := h.VerifyUserTOTP(u.ID, totpCode)
+	if totpErr != nil {
+		writeWireException(w, wireExceptionInternal)
+		return
+	}
+	if !totpOK {
+		if h.onAuthFailure != nil {
+			h.onAuthFailure()
+		}
+		w.Header().Set("X-Tektifin-TOTP-Required", "true")
+		writeWireException(w, wireExceptionAuthentication)
 		return
 	}
 	h.auth.reset(ip)

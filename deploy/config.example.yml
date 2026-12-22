@@ -57,6 +57,23 @@ hsts_max_age_seconds: 31536000
 # -1 disables the cap.
 max_concurrent_connections: 512
 
+# Optional reverse-proxy forward-auth header (e.g. "Remote-User" or
+# "X-Authentik-Username") for Authentik / Authelia / Pocket ID. Strictly honored
+# only when the direct peer is in trusted_proxies. Empty disables forward-auth.
+forward_auth_header: ""
+
+# Optional pure-stdlib Prometheus text metrics at GET /metrics (gated to
+# loopback, admin_allowed_cidrs, or X-Tektifin-Token).
+metrics_enabled: false
+
+# Optional outbound HMAC-SHA256 webhooks and Apprise API bridge.
+# webhooks:
+#   - url: https://hooks.example.com/tektifin
+#     secret: replace-with-hmac-secret
+#     events: ["library.added"]
+# apprise_url: http://127.0.0.1:8000/notify
+# apprise_tags: media
+
 libraries:
   - name: Anime
     collection_type: tvshows

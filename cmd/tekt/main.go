@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
 	"encoding/json"
 	"flag"
@@ -23,6 +24,8 @@ import (
 	"github.com/andreisugu/tektifin/internal/config"
 	"github.com/andreisugu/tektifin/internal/jellyfin"
 	"github.com/andreisugu/tektifin/internal/metadata"
+	"github.com/andreisugu/tektifin/internal/metrics"
+	"github.com/andreisugu/tektifin/internal/notify"
 	"github.com/andreisugu/tektifin/internal/storage"
 	"github.com/andreisugu/tektifin/internal/store"
 	"github.com/andreisugu/tektifin/internal/web"
@@ -48,6 +51,8 @@ func main() {
 		runAPIKey(os.Args[2:])
 	case "backup":
 		runBackup(os.Args[2:])
+	case "healthcheck":
+		os.Exit(runHealthcheck(os.Args[2:]))
 	case "version", "-v", "--version":
 		fmt.Printf("tekt %s\n", version)
 	default:
@@ -66,8 +71,10 @@ Usage:
   tekt user passwd [-config ...] <username>
   tekt user list   [-config ...]
   tekt user delete [-config ...] <username>
+  tekt user totp-reset [-config ...] <username>
   tekt apikey add  [-config ...] [-user <admin>] <label>
   tekt backup      [-config ...] [-nas] [-out /path/tektifin.db.gz]
+  tekt healthcheck [-url http://127.0.0.1:8096/health] [-timeout 3s]
   tekt version`)
 }
 
@@ -128,34 +135,118 @@ func runServe(args []string) {
 	defer st.Close()
 	dav := openStorage(cfg)
 
+	startedAt := time.Now()
 	fetcher := metadata.NewFetcher(cfg.ImagesDir(), cfg.GetTMDBKey)
 	scanner := metadata.NewScanner(st, dav, fetcher)
 	scanner.SetMediaRoot(cfg.GetMediaDir())
 	jfHandler := jellyfin.NewHandler(cfg, st, dav, fetcher, scanner, serverID)
+
+	// Optional outbound webhook + Apprise notification dispatcher.
+	var dispatcher *notify.Dispatcher
+	{
+		rawHooks := cfg.GetWebhooks()
+		targets := make([]notify.WebhookTarget, 0, len(rawHooks))
+		for _, h := range rawHooks {
+			targets = append(targets, notify.WebhookTarget{URL: h.URL, Secret: h.Secret, Events: h.Events})
+		}
+		appriseURL, appriseTags := cfg.GetApprise()
+		if len(targets) > 0 || appriseURL != "" {
+			var err error
+			dispatcher, err = notify.NewDispatcher(targets, notify.AppriseConfig{URL: appriseURL, Tags: appriseTags})
+			if err != nil {
+				log.Printf("[notify] invalid webhook/apprise config (disabled): %v", err)
+				dispatcher = nil
+			}
+		}
+	}
+
+	// Optional pure-stdlib Prometheus /metrics collector (zero background goroutines).
+	var metricsCol *metrics.Collector
+	var metricsHandler http.HandlerFunc
+	trustedProxies := jellyfin.ParseIPNets(cfg.GetTrustedProxies())
+	adminAllowedNets := jellyfin.ParseIPNets(cfg.GetAdminAllowedCIDRs())
+	if cfg.GetMetricsEnabled() {
+		metricsCol = metrics.NewCollector(func() metrics.Snapshot {
+			snap := metrics.Snapshot{ItemsByType: map[string]int{}}
+			if c, err := st.GetCounts(); err == nil {
+				snap.ItemsByType["Movie"] = c.MovieCount
+				snap.ItemsByType["Series"] = c.SeriesCount
+				snap.ItemsByType["Episode"] = c.EpisodeCount
+			}
+			if users, err := st.ListUsers(); err == nil {
+				snap.UsersTotal = len(users)
+			}
+			snap.ActiveSessions = len(jfHandler.ActiveSessions().List())
+			snap.SyncPlayGroups = jfHandler.SyncPlayGroupCount()
+			return snap
+		})
+		jfHandler.SetAuthFailureHook(metricsCol.IncAuthFailure)
+		metricsHandler = metricsCol.Handler(version, func(r *http.Request) bool {
+			if wantTok := cfg.GetInternalToken(); wantTok != "" {
+				gotTok := strings.TrimSpace(r.Header.Get("X-Tektifin-Token"))
+				if subtle.ConstantTimeCompare([]byte(gotTok), []byte(wantTok)) == 1 {
+					return true
+				}
+			}
+			clientIP := jellyfin.ClientIPForRequest(r, trustedProxies)
+			if len(adminAllowedNets) > 0 {
+				return jellyfin.IPInNets(clientIP, adminAllowedNets)
+			}
+			ip := net.ParseIP(clientIP)
+			return ip != nil && ip.IsLoopback()
+		})
+	}
+
 	scanner.SetNotifyFunc(func(added []string) {
+		if metricsCol != nil {
+			metricsCol.SetLastScan(time.Now())
+		}
 		if len(added) == 0 {
 			return
 		}
 		// LibraryChanged is broadcast by the handler's change callback with the
-		// exact added/updated/removed IDs, so this webhook only has to reach
-		// Discord.
-		hook := cfg.GetDiscordWebhook()
-		if hook == "" {
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-		defer cancel()
+		// exact added/updated/removed IDs, so this callback handles Discord,
+		// generic webhooks, and Apprise.
 		title := fmt.Sprintf("Tektifin Added %d New Title(s)", len(added))
-		if err := metadata.SendDiscordEmbed(ctx, hook, title, metadata.FormatAddedSummary(added)); err != nil {
-			log.Printf("[notify] discord error: %v", err)
+		summary := metadata.FormatAddedSummary(added)
+		if hook := cfg.GetDiscordWebhook(); hook != "" {
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			if err := metadata.SendDiscordEmbed(ctx, hook, title, summary); err != nil {
+				log.Printf("[notify] discord error: %v", err)
+			}
+			cancel()
+		}
+		if dispatcher != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			if err := dispatcher.Dispatch(ctx, notify.Event{
+				Type:       notify.EventLibraryAdded,
+				Timestamp:  time.Now().UTC().Format(time.RFC3339),
+				ServerName: cfg.ServerName,
+				Title:      title,
+				Message:    summary,
+				Data:       map[string]any{"count": len(added), "titles": added},
+			}); err != nil {
+				log.Printf("[notify] dispatch error: %v", err)
+			}
+			cancel()
 		}
 	})
 	adminHandler := admin.NewHandler(cfg, st, dav, scanner, jfHandler.QuickConnect(), jfHandler.ActiveSessions(), serverID)
-	webHandler := web.NewHandler(cfg.DataDir)
+	adminHandler.SetServerInfo(version, startedAt)
+	webHandler := web.NewHandlerWithVersion(cfg.DataDir, version)
 
 	root := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if metricsCol != nil {
+			metricsCol.IncHTTPRequest()
+		}
 		p := r.URL.Path
 		switch {
+		case p == "/metrics" && metricsHandler != nil:
+			metricsHandler(w, r)
+		case p == "/api/setup/status":
+			adminHandler.HandleSetupStatus(w, r)
+		case p == "/api/setup/admin":
+			adminHandler.HandleSetupAdmin(w, r)
 		case p == "/internal/rescan":
 			adminHandler.HandleInternalRescan(w, r)
 		case p == "/admin" || strings.HasPrefix(p, "/admin/"):
@@ -167,7 +258,6 @@ func runServe(args []string) {
 		}
 	})
 
-	trustedProxies := jellyfin.ParseIPNets(cfg.GetTrustedProxies())
 	rootWithHeaders := securityHeadersMiddleware(root, cfg, trustedProxies)
 	srv := hardenedServerConfig(cfg.ListenAddr, rootWithHeaders)
 
@@ -586,6 +676,18 @@ func runUser(args []string) {
 			log.Fatal(err)
 		}
 		fmt.Printf("Deleted user %s\n", u.Username)
+	case "totp-reset":
+		if fs.NArg() < 1 {
+			log.Fatal("missing username")
+		}
+		u, err := st.GetUserByUsername(fs.Arg(0))
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := st.DisableUserTOTP(u.ID); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("Disabled TOTP 2FA for %s\n", u.Username)
 	default:
 		usage()
 		os.Exit(1)

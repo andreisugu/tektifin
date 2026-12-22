@@ -68,12 +68,31 @@ type Config struct {
 	// MaxConcurrentConnections caps concurrent connections. 0 defaults to 512;
 	// < 0 disables the cap; > 0 sets the cap.
 	MaxConcurrentConnections int `yaml:"max_concurrent_connections,omitempty" json:"max_concurrent_connections,omitempty"`
+	// ForwardAuthHeader enables trusted-proxy reverse-proxy authentication
+	// (e.g. "Remote-User" or "X-Authentik-Username") when non-empty.
+	ForwardAuthHeader string `yaml:"forward_auth_header,omitempty" json:"forward_auth_header,omitempty"`
+	// MetricsEnabled exposes the Prometheus text exposition endpoint at GET /metrics
+	// (gated to loopback, admin_allowed_cidrs, or X-Tektifin-Token).
+	MetricsEnabled bool `yaml:"metrics_enabled,omitempty" json:"metrics_enabled,omitempty"`
+	// Webhooks lists optional outbound HMAC-signed webhook targets.
+	Webhooks []WebhookConfig `yaml:"webhooks,omitempty" json:"webhooks,omitempty"`
+	// AppriseURL and AppriseTags enable forwarding notifications to a self-hosted
+	// Apprise API bridge.
+	AppriseURL  string `yaml:"apprise_url,omitempty" json:"apprise_url,omitempty"`
+	AppriseTags string `yaml:"apprise_tags,omitempty" json:"apprise_tags,omitempty"`
 
 	// Runtime-loaded secrets (never serialized into config.yml).
 	Secrets Secrets `yaml:"-" json:"-"`
 
 	mu         sync.RWMutex `yaml:"-"`
 	configPath string       `yaml:"-"`
+}
+
+// WebhookConfig configures one outbound event webhook destination.
+type WebhookConfig struct {
+	URL    string   `yaml:"url" json:"url"`
+	Secret string   `yaml:"secret,omitempty" json:"-"`
+	Events []string `yaml:"events,omitempty" json:"events,omitempty"`
 }
 
 // Secrets holds 0600-protected credentials loaded from secrets.yml and stream.secret.
@@ -196,18 +215,7 @@ func Load(path string) (*Config, error) {
 	if v := envOrLegacy("TEKTIFIN_STREAM_SECRET", "FINLITE_STREAM_SECRET"); v != "" {
 		cfg.Secrets.StreamSecret = strings.TrimSpace(v)
 	}
-	if v := os.Getenv("TEKTIFIN_MEDIA_DIR"); v != "" {
-		cfg.MediaDir = strings.TrimSpace(v)
-	}
-	if v := os.Getenv("TEKTIFIN_FALLBACK_FONT_DIR"); v != "" {
-		cfg.FallbackFontDir = strings.TrimSpace(v)
-	}
-	if v := os.Getenv("TEKTIFIN_TLS_CERT_FILE"); v != "" {
-		cfg.TLSCertFile = strings.TrimSpace(v)
-	}
-	if v := os.Getenv("TEKTIFIN_TLS_KEY_FILE"); v != "" {
-		cfg.TLSKeyFile = strings.TrimSpace(v)
-	}
+	ApplyEnvOverrides(cfg)
 	cfg.Secrets.WebDAVURL = strings.TrimRight(cfg.Secrets.WebDAVURL, "/")
 
 	// TLS cert and key must come in pairs: never silently fall back to plain HTTP
@@ -480,6 +488,40 @@ func (c *Config) GetInternalToken() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.Secrets.InternalToken
+}
+
+// GetForwardAuthHeader returns the optional trusted-proxy header name used for
+// reverse-proxy SSO (empty disables forward-auth).
+func (c *Config) GetForwardAuthHeader() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return strings.TrimSpace(c.ForwardAuthHeader)
+}
+
+// GetMetricsEnabled reports whether the Prometheus /metrics endpoint is enabled.
+func (c *Config) GetMetricsEnabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.MetricsEnabled
+}
+
+// GetWebhooks returns a shallow copy of configured outbound webhook targets.
+func (c *Config) GetWebhooks() []WebhookConfig {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if len(c.Webhooks) == 0 {
+		return nil
+	}
+	out := make([]WebhookConfig, len(c.Webhooks))
+	copy(out, c.Webhooks)
+	return out
+}
+
+// GetApprise returns the configured Apprise API URL and optional tag list.
+func (c *Config) GetApprise() (url, tags string) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return strings.TrimSpace(c.AppriseURL), strings.TrimSpace(c.AppriseTags)
 }
 
 // RandomHex generates n random bytes encoded as 2n lowercase hex chars.

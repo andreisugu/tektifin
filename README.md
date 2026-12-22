@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/andreisugu/tektifin/actions/workflows/ci.yml/badge.svg)](https://github.com/andreisugu/tektifin/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/andreisugu/tektifin?sort=semver)](https://github.com/andreisugu/tektifin/releases)
-[![Go Version](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Go Version](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![CGO](https://img.shields.io/badge/CGO-disabled-2ea44f)](Makefile)
 [![Jellyfin API](https://img.shields.io/badge/Jellyfin_API-10.10-00A4DC)](docs/jellyfin-api-versus.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
@@ -44,9 +44,14 @@ Modern phones, laptops, TV boxes, and native Jellyfin apps (**Fladder**, **Findr
 - **API surface audit & roadmap:** See [docs/jellyfin-api-versus.md](docs/jellyfin-api-versus.md) for a data-driven comparison against the official Jellyfin 10.10.7 OpenAPI/controller surface (**233 implemented / 1 partial / 5 stub / 123 missing** of 362 operations), and [docs/jellyfin-api-roadmap.md](docs/jellyfin-api-roadmap.md) for the phased roadmap and authentic Tier 0/1/2 test strategy. The older [docs/jellyfin-parity.md](docs/jellyfin-parity.md) is retained as a historical checklist (**44 / 46** items for `tekt 1.6.2`, not a route-level audit).
 
 ### Embedded Web Cinema UI & `/admin` Console
-- **Web App (`/`):** Zero-build SPA embedded in the binary — command palette, instant search, library filters, cast & crew rails, collections, playlists, Quick Connect device approval, account preferences, and responsive desktop/mobile layouts.
+- **Web App (`/`):** Zero-build SPA & installable **Mobile PWA** (`/web/manifest.json`) embedded in the binary — 1-minute first-run admin onboarding (`/api/setup/*`), command palette, instant search, library filters, cast & crew rails, collections, playlists, Quick Connect device approval, account preferences, and responsive desktop/mobile layouts.
 - **Cinema Player:** Direct `<video>` playback with automatic fallback, browser-side **MKV -> fMP4 MSE** remuxer worker, optional self-hosted WASM **AC3/E-AC3** audio & **libass (`JASSUB`)** styled ASS/SSA subtitles, SRT/VTT/ASS timing & sizing controls, embedded/AniSkip **Skip Intro/Outro**, chapter markers, Up Next autoplay, and one-click **mpv / VLC / IINA / `.m3u`** external launchers.
-- **Control Panel (`/admin`):** Live telemetry & active streams, manual/forced rescans, user CRUD & password resets, per-user library permissions & parental rating caps, device session revocation, Quick Connect approval, watch-state JSON export/import, collections, API keys, settings, and compressed DB backups.
+- **Control Panel (`/admin`):** Live telemetry & active streams, `/admin/api/diagnostics` (DB/WAL size, `PRAGMA quick_check`, storage backend, live memory/goroutines), manual/forced rescans, user CRUD & password resets, per-user library permissions & parental rating caps, device session revocation, Quick Connect approval, watch-state JSON export/import, collections, API keys, settings, and compressed DB backups.
+
+### Self-Hosting, Observability & Integrations
+- **One-Command Docker & Cross-Platform Binaries:** Prebuilt multi-arch `ghcr.io/andreisugu/tektifin` (`linux/amd64`, `linux/arm64`) non-root distroless images with native `tekt healthcheck`, `deploy/compose.example.yml` + `deploy/.env.example`, full `TEKTIFIN_*` environment-variable parity, and static `linux`/`darwin`/`windows` release binaries.
+- **SSO & 2FA:** Opt-in trusted-proxy Forward-Auth (`forward_auth_header` for Authentik/Authelia/Pocket ID) and pure-Go RFC 6238 **TOTP 2FA** (`/api/totp/*` + `tekt user totp-reset`).
+- **Observability & Notifications:** Opt-in pure-stdlib Prometheus `GET /metrics` (gated to loopback / `admin_allowed_cidrs` / `X-Tektifin-Token`), HMAC-SHA256 outbound webhooks, and self-hosted **Apprise API** bridge (`apprise_url` / `apprise_tags`) alongside Discord webhooks.
 
 ### Dual Storage & Zero-Hairpin Streaming
 1. **Local Filesystem (`media_dir`):** Direct zero-copy `sendfile` streaming with full HTTP Range, `If-Range`, and `HEAD` support via `http.ServeContent`.
