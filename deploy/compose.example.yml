@@ -1,18 +1,27 @@
 services:
   tektifin:
-    build: .
+    image: ghcr.io/andreisugu/tektifin:latest
+    # build: .  # uncomment to build from source instead of pulling from GHCR
     container_name: tektifin
     restart: unless-stopped
+    user: "${UID:-65532}:${GID:-65532}"
     ports:
-      - "8096:8096"
+      - "${TEKTIFIN_PORT:-8096}:8096"
     environment:
       - GOMEMLIMIT=48MiB
       - GOGC=25
-    # Ensure ./config and ./data are writable by the container user (distroless nonroot = 65532:65532),
-    # or set `user: "1000:1000"` to match your host UID/GID.
+    healthcheck:
+      test: ["/usr/local/bin/tekt", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    # Ensure ./config and ./data are writable by the container user
+    # (distroless nonroot = 65532:65532), or set UID/GID in .env to match
+    # your host user.
     volumes:
       - ./config:/config
       - ./data:/data
       # Mount your local media root read-only when using `media_dir: /media`
-      - /path/to/media:/media:ro
+      - ${TEKTIFIN_MEDIA_DIR:-/path/to/media}:/media:ro
     mem_limit: 128m
