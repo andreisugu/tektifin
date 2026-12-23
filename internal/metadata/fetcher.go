@@ -51,6 +51,7 @@ type SeriesMeta struct {
 	ProviderIDs    map[string]string
 	PosterURL      string
 	BackdropURL    string
+	LogoURL        string
 	SeasonPosters  map[int]string          // seasonNum -> poster URL
 	Episodes       map[string]EpisodeMeta  // key: "S1E1"
 	Upcoming       []store.UpcomingEpisode // future scheduled episodes
@@ -86,6 +87,7 @@ type MovieMeta struct {
 	ProviderIDs    map[string]string
 	PosterURL      string
 	BackdropURL    string
+	LogoURL        string
 }
 
 // Fetcher queries keyless AniList, TVMaze, IMDb suggestion, and optional TMDB v3 APIs,
@@ -101,6 +103,7 @@ type Fetcher struct {
 	tmdbBase     string
 	imdbSugBase  string
 	aniskipBase  string
+	metahubBase  string
 	anilistDelay time.Duration
 }
 
@@ -117,6 +120,7 @@ func NewFetcher(imagesDir string, tmdbKeyFn func() string) *Fetcher {
 		tmdbBase:     "https://api.themoviedb.org/3",
 		imdbSugBase:  "https://v3.sg.media-imdb.com/suggestion",
 		aniskipBase:  "https://api.aniskip.com",
+		metahubBase:  "https://images.metahub.space",
 		anilistDelay: 2150 * time.Millisecond, // Stay comfortably under AniList 30 req/min limit
 	}
 }
@@ -131,6 +135,7 @@ func (f *Fetcher) SetLocalTestServer(base string) {
 	f.tmdbBase = base + "/3"
 	f.imdbSugBase = base + "/suggestion"
 	f.aniskipBase = base
+	f.metahubBase = base
 	f.anilistDelay = time.Millisecond
 }
 
@@ -184,9 +189,18 @@ func (f *Fetcher) fetchSeriesOnce(ctx context.Context, cleaned string, isAnime b
 					if tm.PosterURL != "" && meta.PosterURL == "" {
 						meta.PosterURL = tm.PosterURL
 					}
+					if tm.LogoURL != "" && meta.LogoURL == "" {
+						meta.LogoURL = tm.LogoURL
+					}
 				}
 				gotAny = true
 			}
+		}
+	}
+
+	if meta.LogoURL == "" {
+		if u := f.metahubLogoURL(meta.ProviderIDs["Imdb"]); u != "" {
+			meta.LogoURL = u
 		}
 	}
 
@@ -236,6 +250,11 @@ func (f *Fetcher) FetchMovie(ctx context.Context, title string, year int, nfoByt
 
 	if !gotAny {
 		return nil, fmt.Errorf("no movie metadata for %q", title)
+	}
+	if meta.LogoURL == "" {
+		if u := f.metahubLogoURL(meta.ProviderIDs["Imdb"]); u != "" {
+			meta.LogoURL = u
+		}
 	}
 	return meta, nil
 }
@@ -851,6 +870,32 @@ func (f *Fetcher) fetchTMDBSeries(ctx context.Context, search, apiKey string) (*
 	if r.BackdropPath != "" {
 		meta.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
 	}
+
+	// Fetch detail for ClearLogo and external IMDb ID in a single request.
+	du := fmt.Sprintf("%s/tv/%d?api_key=%s&append_to_response=images,external_ids&include_image_language=en,null", f.tmdbBase, r.ID, url.QueryEscape(apiKey))
+	if dreq, err := http.NewRequestWithContext(ctx, http.MethodGet, du, nil); err == nil {
+		if dresp, err := f.httpClient.Do(dreq); err == nil {
+			defer dresp.Body.Close()
+			if dresp.StatusCode == http.StatusOK {
+				var det struct {
+					ExternalIDs struct {
+						IMDbID string `json:"imdb_id"`
+					} `json:"external_ids"`
+					Images struct {
+						Logos []tmdbLogo `json:"logos"`
+					} `json:"images"`
+				}
+				if json.NewDecoder(io.LimitReader(dresp.Body, 512*1024)).Decode(&det) == nil {
+					if det.ExternalIDs.IMDbID != "" {
+						meta.ProviderIDs["Imdb"] = det.ExternalIDs.IMDbID
+					}
+					if logo := pickBestTMDBLogo(det.Images.Logos); logo != "" {
+						meta.LogoURL = logo
+					}
+				}
+			}
+		}
+	}
 	return meta, nil
 }
 
@@ -908,8 +953,8 @@ func (f *Fetcher) fetchTMDBMovie(ctx context.Context, title string, year int, ap
 		meta.BackdropURL = "https://image.tmdb.org/t/p/w1280" + r.BackdropPath
 	}
 
-	// Fetch detail for IMDb ID, tagline, genres
-	du := fmt.Sprintf("%s/movie/%d?api_key=%s", f.tmdbBase, r.ID, url.QueryEscape(apiKey))
+	// Fetch detail for IMDb ID, tagline, genres, and ClearLogo in one request.
+	du := fmt.Sprintf("%s/movie/%d?api_key=%s&append_to_response=images&include_image_language=en,null", f.tmdbBase, r.ID, url.QueryEscape(apiKey))
 	if dreq, err := http.NewRequestWithContext(ctx, http.MethodGet, du, nil); err == nil {
 		if dresp, err := f.httpClient.Do(dreq); err == nil {
 			defer dresp.Body.Close()
@@ -920,8 +965,11 @@ func (f *Fetcher) fetchTMDBMovie(ctx context.Context, title string, year int, ap
 					Genres  []struct {
 						Name string `json:"name"`
 					} `json:"genres"`
+					Images struct {
+						Logos []tmdbLogo `json:"logos"`
+					} `json:"images"`
 				}
-				if json.NewDecoder(io.LimitReader(dresp.Body, 256*1024)).Decode(&det) == nil {
+				if json.NewDecoder(io.LimitReader(dresp.Body, 512*1024)).Decode(&det) == nil {
 					if det.IMDbID != "" {
 						meta.ProviderIDs["Imdb"] = det.IMDbID
 					}
@@ -931,11 +979,72 @@ func (f *Fetcher) fetchTMDBMovie(ctx context.Context, title string, year int, ap
 							meta.Genres = append(meta.Genres, g.Name)
 						}
 					}
+					if logo := pickBestTMDBLogo(det.Images.Logos); logo != "" {
+						meta.LogoURL = logo
+					}
 				}
 			}
 		}
 	}
 	return meta, nil
+}
+
+type tmdbLogo struct {
+	FilePath    string  `json:"file_path"`
+	ISO6391     string  `json:"iso_639_1"`
+	VoteAverage float64 `json:"vote_average"`
+	Width       int     `json:"width"`
+}
+
+// pickBestTMDBLogo selects the best transparent raster ClearLogo from TMDB's
+// images.logos list, preferring English over language-neutral and PNG/JPG over SVG.
+func pickBestTMDBLogo(logos []tmdbLogo) string {
+	var best *tmdbLogo
+	bestScore := -1.0
+	for i := range logos {
+		l := &logos[i]
+		fp := strings.TrimSpace(l.FilePath)
+		if fp == "" || !strings.HasPrefix(fp, "/") {
+			continue
+		}
+		lang := strings.ToLower(strings.TrimSpace(l.ISO6391))
+		if lang != "" && lang != "en" {
+			continue
+		}
+		score := l.VoteAverage
+		if lang == "en" {
+			score += 100.0
+		}
+		if !strings.HasSuffix(strings.ToLower(fp), ".svg") {
+			score += 50.0
+		}
+		if l.Width > 0 {
+			score += float64(min(l.Width, 2000)) / 2000.0
+		}
+		if score > bestScore {
+			bestScore = score
+			best = l
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return "https://image.tmdb.org/t/p/w500" + strings.TrimSpace(best.FilePath)
+}
+
+// metahubLogoURL returns the keyless Metahub ClearLogo PNG URL for a valid
+// IMDb title ID ("tt" followed by digits).
+func (f *Fetcher) metahubLogoURL(imdbID string) string {
+	id := strings.TrimSpace(imdbID)
+	if len(id) < 4 || !strings.HasPrefix(id, "tt") || f.metahubBase == "" {
+		return ""
+	}
+	for i := 2; i < len(id); i++ {
+		if id[i] < '0' || id[i] > '9' {
+			return ""
+		}
+	}
+	return fmt.Sprintf("%s/logo/medium/%s/img", strings.TrimRight(f.metahubBase, "/"), id)
 }
 
 // --- Keyless IMDb Suggestion API (Movie poster + IMDb ID without API key) ---
@@ -1188,6 +1297,9 @@ func mergeSeriesMeta(dst, src *SeriesMeta) {
 	if src.BackdropURL != "" {
 		dst.BackdropURL = src.BackdropURL
 	}
+	if src.LogoURL != "" {
+		dst.LogoURL = src.LogoURL
+	}
 	for k, v := range src.ProviderIDs {
 		if v != "" {
 			dst.ProviderIDs[k] = v
@@ -1238,6 +1350,9 @@ func supplementSeriesMeta(dst, src *SeriesMeta) {
 	}
 	if dst.BackdropURL == "" && src.BackdropURL != "" {
 		dst.BackdropURL = src.BackdropURL
+	}
+	if dst.LogoURL == "" && src.LogoURL != "" {
+		dst.LogoURL = src.LogoURL
 	}
 	for k, v := range src.Episodes {
 		if _, exists := dst.Episodes[k]; !exists {
@@ -1300,6 +1415,9 @@ func mergeMovieMeta(dst, src *MovieMeta) {
 	}
 	if src.BackdropURL != "" {
 		dst.BackdropURL = src.BackdropURL
+	}
+	if src.LogoURL != "" {
+		dst.LogoURL = src.LogoURL
 	}
 	for k, v := range src.ProviderIDs {
 		if v != "" {

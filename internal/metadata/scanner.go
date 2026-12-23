@@ -932,6 +932,11 @@ func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, s
 			}
 		}
 	}
+	if meta.LogoURL != "" && (forceMetadata || ser.LogoImageTag == "") {
+		if tag, _, _, _, err := sc.fetcher.CacheImage(ctx, ser.ID, "Logo", meta.LogoURL); err == nil && tag != "" {
+			ser.LogoImageTag = tag
+		}
+	}
 	ser.MetadataFetched = true
 	_ = sc.store.UpsertItem(ser)
 	sc.propagateParentalRating(ser)
@@ -1341,6 +1346,11 @@ func (sc *Scanner) persistMovie(ctx context.Context, lib store.Library, mc *movi
 				if bh != "" {
 					it.BackdropBlurHash = bh
 				}
+			}
+		}
+		if meta.LogoURL != "" && (forceMetadata || it.LogoImageTag == "") {
+			if tag, _, _, _, err := sc.fetcher.CacheImage(ctx, it.ID, "Logo", meta.LogoURL); err == nil && tag != "" {
+				it.LogoImageTag = tag
 			}
 		}
 		it.MetadataFetched = true
@@ -1988,6 +1998,11 @@ func (sc *Scanner) RefreshSingleItem(ctx context.Context, itemID string, forceMe
 						}
 					}
 				}
+				if meta.LogoURL != "" {
+					if tag, _, _, _, err := sc.fetcher.CacheImage(ctx, it.ID, "Logo", meta.LogoURL); err == nil && tag != "" {
+						it.LogoImageTag = tag
+					}
+				}
 				it.MetadataFetched = true
 				_ = sc.store.UpsertItem(it)
 			}
@@ -2038,6 +2053,11 @@ func (sc *Scanner) RefreshSingleItem(ctx context.Context, itemID string, forceMe
 						if bh != "" {
 							it.BackdropBlurHash = bh
 						}
+					}
+				}
+				if meta.LogoURL != "" {
+					if tag, _, _, _, err := sc.fetcher.CacheImage(ctx, it.ID, "Logo", meta.LogoURL); err == nil && tag != "" {
+						it.LogoImageTag = tag
 					}
 				}
 				it.MetadataFetched = true
