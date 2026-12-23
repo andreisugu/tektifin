@@ -1121,6 +1121,27 @@ func (sc *Scanner) buildMovieCandidateFrom(ctx context.Context, dir storage.Entr
 	var vids []storage.Entry
 	var lArt localFolderAssets
 	var lExtras []discoveredExtra
+	var nestedDirs []storage.Entry
+	collectFile := func(se storage.Entry) {
+		classifyLocalAsset(se, &lArt)
+		switch {
+		case isThemeSongName(se.Name):
+			lExtras = append(lExtras, discoveredExtra{kind: "ThemeSong", entry: se})
+		case probe.IsVideoFile(se.Name):
+			// "Dune (2021)-trailer.mkv" is a trailer, never an alternate movie version.
+			if isInlineTrailerName(se.Name) {
+				lExtras = append(lExtras, discoveredExtra{kind: "Trailer", entry: se})
+			} else {
+				vids = append(vids, se)
+			}
+		default:
+			if _, ok := probe.SubtitleCodec(se.Name); ok {
+				subs = append(subs, se)
+			} else if strings.EqualFold(path.Ext(se.Name), ".nfo") && nfoPath == "" {
+				nfoPath = se.RelPath
+			}
+		}
+	}
 	for _, se := range subEntries {
 		if se.IsDir {
 			if kind, ok := movieExtraFolderKind(se.Name); ok {
@@ -1137,25 +1158,29 @@ func (sc *Scanner) buildMovieCandidateFrom(ctx context.Context, dir storage.Entr
 					continue
 				}
 				lExtras = append(lExtras, found...)
+			} else if isNestedReleaseDir(se.Name) {
+				nestedDirs = append(nestedDirs, se)
 			}
 			continue
 		}
-		classifyLocalAsset(se, &lArt)
-		switch {
-		case isThemeSongName(se.Name):
-			lExtras = append(lExtras, discoveredExtra{kind: "ThemeSong", entry: se})
-		case probe.IsVideoFile(se.Name):
-			// "Dune (2021)-trailer.mkv" is a trailer, never an alternate movie version.
-			if isInlineTrailerName(se.Name) {
-				lExtras = append(lExtras, discoveredExtra{kind: "Trailer", entry: se})
-			} else {
-				vids = append(vids, se)
+		collectFile(se)
+	}
+	// If no video sits directly inside Movies/<Movie>/, descend one level into
+	// nested release folders (e.g. Movies/The Avengers (2012)/The.Avengers.2012.1080p.../).
+	// Flat movie folders pay zero extra ListDir calls.
+	if len(vids) == 0 && len(nestedDirs) > 0 {
+		for _, nd := range nestedDirs {
+			nestedEntries, nerr := sc.dav.ListDir(ctx, nd.RelPath)
+			if nerr != nil {
+				log.Printf("[scanner] skip nested movie dir %s: %v", nd.RelPath, nerr)
+				preserveUnderFolder(existing, seenIDs, nd.RelPath)
+				continue
 			}
-		default:
-			if _, ok := probe.SubtitleCodec(se.Name); ok {
-				subs = append(subs, se)
-			} else if strings.EqualFold(path.Ext(se.Name), ".nfo") {
-				nfoPath = se.RelPath
+			for _, ne := range nestedEntries {
+				if ne.IsDir {
+					continue
+				}
+				collectFile(ne)
 			}
 		}
 	}
@@ -1177,6 +1202,23 @@ func (sc *Scanner) buildMovieCandidateFrom(ctx context.Context, dir storage.Entr
 		nfoPath:     nfoPath,
 		localArt:    lArt,
 	}
+}
+
+// isNestedReleaseDir reports whether a subdirectory inside a movie folder may
+// hold a nested torrent/release video file rather than auxiliary metadata.
+func isNestedReleaseDir(name string) bool {
+	if name == "" || strings.HasPrefix(name, ".") {
+		return false
+	}
+	low := strings.ToLower(strings.TrimSpace(name))
+	if strings.HasSuffix(low, ".trickplay") {
+		return false
+	}
+	switch low {
+	case "sample", "samples", "subs", "subtitles", "proof", "covers", "metadata":
+		return false
+	}
+	return true
 }
 
 // persistMovie stores one movie together with its versions, extras, local assets
