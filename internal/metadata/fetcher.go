@@ -104,6 +104,7 @@ type Fetcher struct {
 	imdbSugBase  string
 	aniskipBase  string
 	metahubBase  string
+	cinemetaBase string
 	anilistDelay time.Duration
 }
 
@@ -121,6 +122,7 @@ func NewFetcher(imagesDir string, tmdbKeyFn func() string) *Fetcher {
 		imdbSugBase:  "https://v3.sg.media-imdb.com/suggestion",
 		aniskipBase:  "https://api.aniskip.com",
 		metahubBase:  "https://images.metahub.space",
+		cinemetaBase: "https://v3-cinemeta.strem.io",
 		anilistDelay: 2150 * time.Millisecond, // Stay comfortably under AniList 30 req/min limit
 	}
 }
@@ -136,6 +138,7 @@ func (f *Fetcher) SetLocalTestServer(base string) {
 	f.imdbSugBase = base + "/suggestion"
 	f.aniskipBase = base
 	f.metahubBase = base
+	f.cinemetaBase = base
 	f.anilistDelay = time.Millisecond
 }
 
@@ -198,6 +201,11 @@ func (f *Fetcher) fetchSeriesOnce(ctx context.Context, cleaned string, isAnime b
 		}
 	}
 
+	if meta.BackdropURL == "" {
+		if u := f.metahubBackdropURL(meta.ProviderIDs["Imdb"]); u != "" {
+			meta.BackdropURL = u
+		}
+	}
 	if meta.LogoURL == "" {
 		if u := f.metahubLogoURL(meta.ProviderIDs["Imdb"]); u != "" {
 			meta.LogoURL = u
@@ -248,8 +256,22 @@ func (f *Fetcher) FetchMovie(ctx context.Context, title string, year int, nfoByt
 		}
 	}
 
+	// Keyless Cinemeta enrichment fills overview, backdrop, logo, rating, genres,
+	// cast, directors, and release date for movies without requiring a TMDB key.
+	if imdbID := meta.ProviderIDs["Imdb"]; imdbID != "" && (meta.Overview == "" || meta.BackdropURL == "" || len(meta.Genres) == 0 || len(meta.People) == 0 || meta.Rating == 0) {
+		if cm, err := f.fetchCinemetaMovie(ctx, imdbID); err == nil && cm != nil {
+			supplementMovieMeta(meta, cm)
+			gotAny = true
+		}
+	}
+
 	if !gotAny {
 		return nil, fmt.Errorf("no movie metadata for %q", title)
+	}
+	if meta.BackdropURL == "" {
+		if u := f.metahubBackdropURL(meta.ProviderIDs["Imdb"]); u != "" {
+			meta.BackdropURL = u
+		}
 	}
 	if meta.LogoURL == "" {
 		if u := f.metahubLogoURL(meta.ProviderIDs["Imdb"]); u != "" {
@@ -438,7 +460,7 @@ func (f *Fetcher) fetchAniList(ctx context.Context, search string) (*SeriesMeta,
 			characters(sort: [ROLE, RELEVANCE], perPage: 8) {
 				edges {
 					node { name { full } }
-					voiceActors(language: JAPANESE, sort: RELEVANCE) { name { full } }
+					voiceActors(language: JAPANESE, sort: RELEVANCE) { name { full } image { medium } }
 				}
 			}
 			coverImage { extraLarge large }
@@ -520,6 +542,9 @@ func (f *Fetcher) fetchAniList(ctx context.Context, search string) (*SeriesMeta,
 								Name struct {
 									Full string `json:"full"`
 								} `json:"name"`
+								Image struct {
+									Medium string `json:"medium"`
+								} `json:"image"`
 							} `json:"voiceActors"`
 						} `json:"edges"`
 					} `json:"characters"`
@@ -580,9 +605,10 @@ func (f *Fetcher) fetchAniList(ctx context.Context, search string) (*SeriesMeta,
 			}
 			seenPeople[va] = true
 			people = append(people, store.Person{
-				Name: va,
-				Role: strings.TrimSpace(edge.Node.Name.Full),
-				Type: "Actor",
+				Name:     va,
+				Role:     strings.TrimSpace(edge.Node.Name.Full),
+				Type:     "Actor",
+				ImageURL: strings.TrimSpace(edge.VoiceActors[0].Image.Medium),
 			})
 		}
 		poster := m.CoverImage.ExtraLarge
@@ -681,14 +707,21 @@ func (f *Fetcher) fetchTVMaze(ctx context.Context, search string) (*SeriesMeta, 
 				Airdate string `json:"airdate"`
 				Runtime int    `json:"runtime"`
 				Summary string `json:"summary"`
-				Image   *struct {
+				Rating  struct {
+					Average float64 `json:"average"`
+				} `json:"rating"`
+				Image *struct {
 					Medium   string `json:"medium"`
 					Original string `json:"original"`
 				} `json:"image"`
 			} `json:"episodes"`
 			Cast []struct {
 				Person struct {
-					Name string `json:"name"`
+					Name  string `json:"name"`
+					Image *struct {
+						Medium   string `json:"medium"`
+						Original string `json:"original"`
+					} `json:"image"`
 				} `json:"person"`
 				Character struct {
 					Name string `json:"name"`
@@ -754,6 +787,7 @@ func (f *Fetcher) fetchTVMaze(ctx context.Context, search string) (*SeriesMeta, 
 			Title:        strings.TrimSpace(ep.Name),
 			Overview:     stripHTML(ep.Summary),
 			PremiereDate: ep.Airdate,
+			Rating:       ep.Rating.Average,
 			RuntimeMin:   ep.Runtime,
 			ThumbURL:     thumb,
 		}
@@ -777,10 +811,18 @@ func (f *Fetcher) fetchTVMaze(ctx context.Context, search string) (*SeriesMeta, 
 			continue
 		}
 		seenCast[name] = true
+		var imgURL string
+		if c.Person.Image != nil {
+			imgURL = strings.TrimSpace(c.Person.Image.Medium)
+			if imgURL == "" {
+				imgURL = strings.TrimSpace(c.Person.Image.Original)
+			}
+		}
 		people = append(people, store.Person{
-			Name: name,
-			Role: strings.TrimSpace(c.Character.Name),
-			Type: "Actor",
+			Name:     name,
+			Role:     strings.TrimSpace(c.Character.Name),
+			Type:     "Actor",
+			ImageURL: imgURL,
 		})
 		if len(people) >= 10 {
 			break
@@ -1035,8 +1077,26 @@ func pickBestTMDBLogo(logos []tmdbLogo) string {
 // metahubLogoURL returns the keyless Metahub ClearLogo PNG URL for a valid
 // IMDb title ID ("tt" followed by digits).
 func (f *Fetcher) metahubLogoURL(imdbID string) string {
+	id := validIMDbID(imdbID)
+	if id == "" || f.metahubBase == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/logo/medium/%s/img", strings.TrimRight(f.metahubBase, "/"), id)
+}
+
+// metahubBackdropURL returns the keyless Metahub 16:9 backdrop URL for a valid
+// IMDb title ID ("tt" followed by digits).
+func (f *Fetcher) metahubBackdropURL(imdbID string) string {
+	id := validIMDbID(imdbID)
+	if id == "" || f.metahubBase == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/background/medium/%s/img", strings.TrimRight(f.metahubBase, "/"), id)
+}
+
+func validIMDbID(imdbID string) string {
 	id := strings.TrimSpace(imdbID)
-	if len(id) < 4 || !strings.HasPrefix(id, "tt") || f.metahubBase == "" {
+	if len(id) < 4 || !strings.HasPrefix(id, "tt") {
 		return ""
 	}
 	for i := 2; i < len(id); i++ {
@@ -1044,7 +1104,141 @@ func (f *Fetcher) metahubLogoURL(imdbID string) string {
 			return ""
 		}
 	}
-	return fmt.Sprintf("%s/logo/medium/%s/img", strings.TrimRight(f.metahubBase, "/"), id)
+	return id
+}
+
+// fetchCinemetaMovie queries the keyless Stremio Cinemeta JSON endpoint for rich
+// movie metadata (overview, backdrop, logo, IMDb rating, genres, cast, directors,
+// writers, and premiere date) without requiring an API key.
+func (f *Fetcher) fetchCinemetaMovie(ctx context.Context, imdbID string) (*MovieMeta, error) {
+	id := validIMDbID(imdbID)
+	if id == "" || f.cinemetaBase == "" {
+		return nil, fmt.Errorf("invalid imdb id")
+	}
+	u := fmt.Sprintf("%s/meta/movie/%s.json", strings.TrimRight(f.cinemetaBase, "/"), id)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Tektifin/1.10")
+	resp, err := f.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("cinemeta status %d", resp.StatusCode)
+	}
+	var out struct {
+		Meta *struct {
+			Name        string   `json:"name"`
+			Description string   `json:"description"`
+			Background  string   `json:"background"`
+			Logo        string   `json:"logo"`
+			Poster      string   `json:"poster"`
+			Genres      []string `json:"genres"`
+			Cast        []string `json:"cast"`
+			Director    []string `json:"director"`
+			Writer      []string `json:"writer"`
+			IMDbRating  string   `json:"imdbRating"`
+			Released    string   `json:"released"`
+			ReleaseInfo string   `json:"releaseInfo"`
+		} `json:"meta"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 512*1024)).Decode(&out); err != nil {
+		return nil, err
+	}
+	m := out.Meta
+	if m == nil {
+		return nil, fmt.Errorf("cinemeta empty meta")
+	}
+	rating, _ := strconv.ParseFloat(strings.TrimSpace(m.IMDbRating), 64)
+	premiere := ""
+	if len(m.Released) >= 10 {
+		premiere = m.Released[:10]
+	}
+	year := 0
+	if len(premiere) >= 4 {
+		year, _ = strconv.Atoi(premiere[:4])
+	} else if len(m.ReleaseInfo) >= 4 {
+		year, _ = strconv.Atoi(m.ReleaseInfo[:4])
+	}
+	var people []store.Person
+	seen := map[string]bool{}
+	addPerson := func(name, ptype string) {
+		name = strings.TrimSpace(name)
+		key := ptype + "\x00" + strings.ToLower(name)
+		if name == "" || seen[key] {
+			return
+		}
+		seen[key] = true
+		people = append(people, store.Person{Name: name, Type: ptype})
+	}
+	for _, d := range m.Director {
+		addPerson(d, "Director")
+	}
+	for _, wr := range m.Writer {
+		addPerson(wr, "Writer")
+	}
+	for _, c := range m.Cast {
+		addPerson(c, "Actor")
+		if len(people) >= 14 {
+			break
+		}
+	}
+	return &MovieMeta{
+		Title:        strings.TrimSpace(m.Name),
+		Overview:     strings.TrimSpace(m.Description),
+		Year:         year,
+		PremiereDate: premiere,
+		Genres:       m.Genres,
+		People:       people,
+		Rating:       rating,
+		ProviderIDs:  map[string]string{"Imdb": id},
+		PosterURL:    strings.TrimSpace(m.Poster),
+		BackdropURL:  strings.TrimSpace(m.Background),
+		LogoURL:      strings.TrimSpace(m.Logo),
+	}, nil
+}
+
+// supplementMovieMeta fills only empty fields on dst from src so local .nfo and
+// optional TMDB metadata always take precedence over keyless fallbacks.
+func supplementMovieMeta(dst, src *MovieMeta) {
+	if dst.Overview == "" && src.Overview != "" {
+		dst.Overview = src.Overview
+	}
+	if dst.Tagline == "" && src.Tagline != "" {
+		dst.Tagline = src.Tagline
+	}
+	if dst.Year == 0 && src.Year > 0 {
+		dst.Year = src.Year
+	}
+	if dst.PremiereDate == "" && src.PremiereDate != "" {
+		dst.PremiereDate = src.PremiereDate
+	}
+	if len(dst.Genres) == 0 && len(src.Genres) > 0 {
+		dst.Genres = src.Genres
+	}
+	if len(dst.People) == 0 && len(src.People) > 0 {
+		dst.People = src.People
+	}
+	if dst.Rating == 0 && src.Rating > 0 {
+		dst.Rating = src.Rating
+	}
+	if dst.PosterURL == "" && src.PosterURL != "" {
+		dst.PosterURL = src.PosterURL
+	}
+	if dst.BackdropURL == "" && src.BackdropURL != "" {
+		dst.BackdropURL = src.BackdropURL
+	}
+	if dst.LogoURL == "" && src.LogoURL != "" {
+		dst.LogoURL = src.LogoURL
+	}
+	for k, v := range src.ProviderIDs {
+		if v != "" && dst.ProviderIDs[k] == "" {
+			dst.ProviderIDs[k] = v
+		}
+	}
 }
 
 // --- Keyless IMDb Suggestion API (Movie poster + IMDb ID without API key) ---

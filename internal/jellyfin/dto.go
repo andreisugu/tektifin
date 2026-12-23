@@ -347,10 +347,11 @@ type TrickplayInfo struct {
 }
 
 type PersonDto struct {
-	Name string `json:"Name"`
-	Id   string `json:"Id"`
-	Role string `json:"Role,omitempty"`
-	Type string `json:"Type"`
+	Name            string `json:"Name"`
+	Id              string `json:"Id"`
+	Role            string `json:"Role,omitempty"`
+	Type            string `json:"Type"`
+	PrimaryImageTag string `json:"PrimaryImageTag,omitempty"`
 }
 
 type MediaSegmentDto struct {
@@ -954,12 +955,16 @@ func toBaseItemDtoForUser(it *store.Item, serverID string, includeMediaSources b
 		})
 	}
 	for _, p := range it.People {
-		dto.People = append(dto.People, PersonDto{
+		pd := PersonDto{
 			Name: p.Name,
 			Id:   store.DeterministicID("person:" + strings.ToLower(p.Name)),
 			Role: p.Role,
 			Type: p.Type,
-		})
+		}
+		if p.ImageURL != "" {
+			pd.PrimaryImageTag = "lazy"
+		}
+		dto.People = append(dto.People, pd)
 	}
 
 	if !isFolder && (includeMediaSources || len(it.Streams) > 0) {

@@ -223,7 +223,7 @@ All state lives in one SQLite WAL database inside `data_dir` (plus a disk artwor
 | --- | --- |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Full `config.yml` + `secrets.yml` reference, all `TEKTIFIN_*` environment variables, CLI reference, first-run onboarding, media folder layout |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Source builds, Docker Compose, systemd + backup timer, Nginx/Caddy/Cloudflare Tunnel hardening, forward-auth SSO, TOTP, `/metrics`, webhooks & Apprise, signed edge streaming |
-| [docs/jellyfin-api-versus.md](docs/jellyfin-api-versus.md) | Data-driven route-level audit vs. official Jellyfin 10.10.7 (233 implemented / 1 partial / 5 stub / 123 missing of 362 operations) |
+| [docs/jellyfin-api-versus.md](docs/jellyfin-api-versus.md) | Data-driven route-level audit vs. official Jellyfin 10.10.7 (**233 implemented / 1 partial / 5 stub / 123 missing** of 362 operations) |
 | [docs/jellyfin-api-roadmap.md](docs/jellyfin-api-roadmap.md) · [docs/jellyfin-parity.md](docs/jellyfin-parity.md) | Phased roadmap & test strategy · historical parity checklist |
 | [`deploy/`](deploy/) · [`scripts/stream-auth.lua`](scripts/stream-auth.lua) | Ready-to-copy Compose/systemd/Nginx/Caddy/cloudflared templates · lighttpd edge signature validator |
 | [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) | Release history · contributor rules · vulnerability reporting & operator hardening checklist |

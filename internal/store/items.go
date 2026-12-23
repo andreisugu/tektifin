@@ -2326,6 +2326,42 @@ func (s *Store) FindPersonByID(personID string) string {
 	return name
 }
 
+// GetPersonImageURL looks up a cached remote headshot URL for personID via the
+// indexed item_people table so /Items/{personId}/Images/Primary can lazy-cache
+// actor/voice-actor photos on first view without storing a separate table.
+func (s *Store) GetPersonImageURL(personID string) string {
+	want := NormalizeID(personID)
+	if want == "" {
+		return ""
+	}
+	rows, err := s.reader().Query(`
+		SELECT i.people_json
+		FROM item_people ip
+		JOIN items i ON i.id = ip.item_id
+		WHERE ip.person_id = ?
+		LIMIT 8`, want)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var raw string
+		if rows.Scan(&raw) != nil || raw == "" || raw == "[]" {
+			continue
+		}
+		var people []Person
+		if json.Unmarshal([]byte(raw), &people) != nil {
+			continue
+		}
+		for _, p := range people {
+			if p.ImageURL != "" && DeterministicID("person:"+strings.ToLower(p.Name)) == want {
+				return p.ImageURL
+			}
+		}
+	}
+	return ""
+}
+
 func (s *Store) FindStudioByID(studioID string) string {
 	return s.findFacetByID("item_studios", "studio", "studio_lower", "studio:", studioID)
 }

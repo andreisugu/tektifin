@@ -2533,6 +2533,16 @@ func (h *Handler) handleItemImage(w http.ResponseWriter, r *http.Request, itemID
 			if items, err := h.store.GetCollectionItems(col.ID, ""); err == nil && len(items) > 0 {
 				filePath = h.fetcher.ImageFilePath(items[0].ID, "Primary")
 			}
+		} else if kind == "Primary" {
+			// Lazy on-demand cast/voice-actor headshot caching: downloaded once on first view!
+			if imgURL := h.store.GetPersonImageURL(itemID); imgURL != "" {
+				ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+				tag, _, _, _, cerr := h.fetcher.CacheImage(ctx, itemID, "Primary", imgURL)
+				cancel()
+				if cerr == nil && tag != "" {
+					filePath = h.fetcher.ImageFilePath(itemID, "Primary")
+				}
+			}
 		}
 	}
 	if filePath == "" {

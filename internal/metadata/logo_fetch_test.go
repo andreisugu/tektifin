@@ -122,3 +122,67 @@ func TestFetchTMDBSeriesAndMovieLogoPreferredOverMetahub(t *testing.T) {
 		t.Fatalf("movie LogoURL = %q", mov.LogoURL)
 	}
 }
+
+func TestKeylessCinemetaMovieAndTVMazeRichness(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/suggestion/"):
+			_, _ = w.Write([]byte(`{"d":[{"id":"tt0133093","l":"The Matrix","y":1999,"qid":"movie","i":{"imageUrl":"http://example.invalid/poster.jpg"}}]}`))
+		case r.URL.Path == "/meta/movie/tt0133093.json":
+			_, _ = w.Write([]byte(`{"meta":{
+				"name":"The Matrix",
+				"description":"A computer hacker learns the truth.",
+				"background":"http://example.invalid/bg.jpg",
+				"logo":"http://example.invalid/logo.png",
+				"imdbRating":"8.7",
+				"released":"1999-03-31T00:00:00.000Z",
+				"genres":["Action","Sci-Fi"],
+				"director":["Lana Wachowski"],
+				"writer":["Lilly Wachowski"],
+				"cast":["Keanu Reeves","Carrie-Anne Moss"]
+			}}`))
+		case strings.HasPrefix(r.URL.Path, "/singlesearch/shows"):
+			_, _ = w.Write([]byte(`{
+				"id": 169,
+				"name": "Breaking Bad",
+				"premiered": "2008-01-20",
+				"status": "Ended",
+				"externals": {"imdb": "tt0903747"},
+				"_embedded": {
+					"episodes": [{"name":"Pilot","season":1,"number":1,"airdate":"2008-01-20","runtime":58,"rating":{"average":8.9}}],
+					"cast": [{"person":{"name":"Bryan Cranston","image":{"medium":"http://example.invalid/bryan.jpg"}},"character":{"name":"Walter White"}}],
+					"seasons": []
+				}
+			}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	f := NewFetcher(t.TempDir(), nil)
+	f.SetLocalTestServer(srv.URL)
+
+	mov, err := f.FetchMovie(context.Background(), "The Matrix", 1999, nil)
+	if err != nil {
+		t.Fatalf("FetchMovie: %v", err)
+	}
+	if mov.Overview == "" || mov.BackdropURL != "http://example.invalid/bg.jpg" || mov.Rating != 8.7 || len(mov.Genres) != 2 || len(mov.People) != 4 || mov.PremiereDate != "1999-03-31" {
+		t.Fatalf("unexpected Cinemeta movie meta: %+v", mov)
+	}
+
+	ser, err := f.FetchSeries(context.Background(), "Breaking Bad", false)
+	if err != nil {
+		t.Fatalf("FetchSeries: %v", err)
+	}
+	if ser.BackdropURL != srv.URL+"/background/medium/tt0903747/img" {
+		t.Fatalf("expected Metahub backdrop fallback, got %q", ser.BackdropURL)
+	}
+	if len(ser.People) != 1 || ser.People[0].ImageURL != "http://example.invalid/bryan.jpg" {
+		t.Fatalf("expected cast ImageURL, got %+v", ser.People)
+	}
+	if ep, ok := ser.Episodes["S1E1"]; !ok || ep.Rating != 8.9 {
+		t.Fatalf("expected episode rating 8.9, got %+v", ep)
+	}
+}

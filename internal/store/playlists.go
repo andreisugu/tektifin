@@ -27,9 +27,10 @@ type MediaSegment struct {
 
 // Person represents a cast member, voice actor, or director attached to a Series/Movie.
 type Person struct {
-	Name string `json:"name"`
-	Role string `json:"role,omitempty"`
-	Type string `json:"type"` // Actor | Director
+	Name     string `json:"name"`
+	Role     string `json:"role,omitempty"`
+	Type     string `json:"type"` // Actor | Director | Writer
+	ImageURL string `json:"image_url,omitempty"`
 }
 
 // MediaVersion represents an additional file version of a grouped multi-version Movie.

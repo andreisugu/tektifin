@@ -1000,6 +1000,10 @@ func (sc *Scanner) applySeriesMetadata(ctx context.Context, lib store.Library, s
 					ep.ThumbURL = em.ThumbURL
 					changed = true
 				}
+				if em.Rating > 0 && (forceMetadata || ep.Rating == 0) {
+					ep.Rating = em.Rating
+					changed = true
+				}
 				if changed {
 					ep.MetadataFetched = true
 					_ = sc.store.UpsertItem(ep)

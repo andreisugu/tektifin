@@ -445,11 +445,10 @@
   {
    "goType": "PersonDto",
    "schema": "BaseItemPerson",
-   "oursFields": 4,
+   "oursFields": 5,
    "officialFields": 6,
    "missing": [
-    "ImageBlurHashes",
-    "PrimaryImageTag"
+    "ImageBlurHashes"
    ],
    "extra": [],
    "requiredMissing": []
