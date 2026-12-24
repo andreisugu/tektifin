@@ -371,6 +371,19 @@ func (sc *Scanner) pruneScoped(existing map[string]*store.Item, seenIDs map[stri
 			staleIDs = append(staleIDs, id)
 		}
 	}
+	// Preserve watch progress, favorites, playlists, and collections when a
+	// file was renamed, flattened, or upgraded in place during this scan.
+	for _, oldID := range staleIDs {
+		old := existing[oldID]
+		if old == nil || (old.Kind != "Movie" && old.Kind != "Episode") {
+			continue
+		}
+		if newID := sc.store.FindRenameTarget(old); newID != "" && seenIDs[newID] {
+			if err := sc.store.MigrateItemUserData(oldID, newID); err != nil {
+				log.Printf("[scanner] migrate user_data %s -> %s: %v", oldID, newID, err)
+			}
+		}
+	}
 	sc.deleteScoped(staleIDs, delta)
 }
 

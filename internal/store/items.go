@@ -2362,6 +2362,69 @@ func (s *Store) GetPersonImageURL(personID string) string {
 	return ""
 }
 
+// FindRenameTarget locates a surviving/newly-scanned item in the same logical
+// slot as old (same series+season+episode for Episodes, or same library+name+year
+// for Movies) so watch progress survives file renames, folder flattening, or
+// quality upgrades.
+func (s *Store) FindRenameTarget(old *Item) string {
+	if old == nil {
+		return ""
+	}
+	var newID string
+	switch old.Kind {
+	case "Episode":
+		if old.SeriesID == "" || old.EpisodeNum <= 0 {
+			return ""
+		}
+		_ = s.reader().QueryRow(`
+			SELECT id FROM items
+			WHERE kind = 'Episode' AND series_id = ? AND season_num = ? AND episode_num = ? AND id != ?
+			LIMIT 1`,
+			old.SeriesID, old.SeasonNum, old.EpisodeNum, old.ID).Scan(&newID)
+	case "Movie":
+		if old.LibraryID == "" || old.Name == "" {
+			return ""
+		}
+		_ = s.reader().QueryRow(`
+			SELECT id FROM items
+			WHERE kind = 'Movie' AND library_id = ? AND lower(name) = lower(?) AND (year = ? OR year = 0 OR ? = 0) AND id != ?
+			LIMIT 1`,
+			old.LibraryID, old.Name, old.Year, old.Year, old.ID).Scan(&newID)
+	}
+	return newID
+}
+
+// MigrateItemUserData copies per-user watch state, playlist membership, and
+// collection membership from oldID to newID before oldID is pruned, so renaming
+// or upgrading a file never wipes Continue Watching or Played history.
+func (s *Store) MigrateItemUserData(oldID, newID string) error {
+	if oldID == "" || newID == "" || oldID == newID {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO user_data (user_id, item_id, played, position_ticks, play_count, is_favorite, last_played_at, hide_from_resume)
+		SELECT user_id, ?, played, position_ticks, play_count, is_favorite, last_played_at, hide_from_resume
+		FROM user_data WHERE item_id = ?`, newID, oldID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO playlist_items (playlist_id, item_id, position)
+		SELECT playlist_id, ?, position FROM playlist_items WHERE item_id = ?`, newID, oldID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`
+		INSERT OR IGNORE INTO collection_items (collection_id, item_id, position)
+		SELECT collection_id, ?, position FROM collection_items WHERE item_id = ?`, newID, oldID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *Store) FindStudioByID(studioID string) string {
 	return s.findFacetByID("item_studios", "studio", "studio_lower", "studio:", studioID)
 }
