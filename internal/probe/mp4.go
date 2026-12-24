@@ -34,10 +34,18 @@ func probeMP4(ctx context.Context, r RangeReader, relPath string, fileSize int64
 	}
 
 	// Case 2: moov box started in head or right after mdat; fetch it directly by offset.
-	if moovAbsOffset > 0 && moovSize > 8 && moovSize <= 2*1024*1024 {
+	// Feature-length 1080p/4K MP4s commonly have 3–12 MiB moov atoms due to stsz/stco tables.
+	const maxMoovSize = 16 * 1024 * 1024
+	if moovAbsOffset > 0 && moovSize > 8 && moovSize <= maxMoovSize {
 		chunk, _, err := r.ReadRange(ctx, relPath, moovAbsOffset, moovAbsOffset+moovSize-1)
 		if err == nil && len(chunk) >= 8 {
-			hdrLen := boxHeaderLen(chunk)
+			actualSize, hdrLen, boxType := readBoxHeader(chunk)
+			if boxType == "moov" && actualSize > int64(len(chunk)) && actualSize <= maxMoovSize {
+				// Non-faststart MP4 where moov after mdat was larger than the initial 512 KiB guess.
+				if full, _, ferr := r.ReadRange(ctx, relPath, moovAbsOffset, moovAbsOffset+actualSize-1); ferr == nil && len(full) >= hdrLen {
+					chunk = full
+				}
+			}
 			if hdrLen > 0 && hdrLen < len(chunk) {
 				parseMP4Moov(chunk[hdrLen:], res)
 				return res, nil
