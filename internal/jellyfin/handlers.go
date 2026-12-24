@@ -343,6 +343,26 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case len(lowSegs) >= 3 && lowSegs[0] == "users" && lowSegs[2] == "images" && r.Method == http.MethodGet:
 		h.handleGetUserImage(w, r, segs[1])
 		return
+	// External subtitle stream delivery matches Jellyfin 10.10.7's [AllowAnonymous]
+	// SubtitleController so native players (libmpv/Fladder/ExoPlayer/<track>) can
+	// fetch DeliveryUrl without an Authorization header. When a caller DOES pass
+	// credentials, validate them and enforce item ACL / parental caps as usual.
+	case isSubtitleRoute(lowSegs) && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		cm := ParseMediaBrowserAuth(r)
+		if cm.Token != "" {
+			sess, u, err := h.store.LookupSession(cm.Token)
+			if err != nil {
+				writeAuthChallenge(w)
+				return
+			}
+			if !h.authorizeSession(w, r, sess, u, lowSegs, lowerTrim) {
+				return
+			}
+			r = withAuth(r, u, sess, cm)
+		}
+		itemID, sourceID, idx, ext := subtitleRouteParts(segs, lowSegs)
+		h.handleSubtitleStream(w, r, itemID, sourceID, idx, ext)
+		return
 	}
 	if h.routeP2MediaBrandingPublic(w, r, segs, lowSegs, lowerTrim) {
 		return

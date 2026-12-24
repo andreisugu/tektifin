@@ -189,6 +189,47 @@ func ParseSidecarSubtitle(videoStem, subName, subRelPath string, streamIndex int
 	return ms, true
 }
 
+// ParseMovieFolderSubtitle parses a subtitle file located inside a movie folder's
+// Subs/ or Subtitles/ directory (e.g. "English.eng.srt", "English [SDH].eng.srt",
+// "English [Forced].eng.srt", "Spanish.spa.srt") where filenames do not repeat
+// the movie's video stem.
+func ParseMovieFolderSubtitle(subName, subRelPath string, streamIndex int) (store.MediaStream, bool) {
+	codec, ok := SubtitleCodec(subName)
+	if !ok {
+		return store.MediaStream{}, false
+	}
+	subStem := strings.TrimSuffix(subName, path.Ext(subName))
+	ms := store.MediaStream{
+		StreamIndex:     streamIndex,
+		StreamType:      "Subtitle",
+		Codec:           codec,
+		Language:        "und",
+		IsExternal:      true,
+		ExternalRelPath: subRelPath,
+	}
+	for _, tok := range strings.FieldsFunc(strings.ToLower(subStem), func(r rune) bool {
+		return r == '.' || r == '_' || r == '-' || r == ' ' || r == '[' || r == ']' || r == '(' || r == ')'
+	}) {
+		switch tok {
+		case "forced":
+			ms.IsForced = true
+		case "default":
+			ms.IsDefault = true
+		case "sdh", "hi":
+			ms.HearingImpaired = true
+			ms.Title = strings.ToUpper(tok)
+		case "cc":
+			ms.Title = strings.ToUpper(tok)
+		default:
+			if l := normalizeLang(tok); l != "" && len(tok) <= 5 {
+				ms.Language = l
+			}
+		}
+	}
+	ms.DisplayTitle = BuildDisplayTitle(&ms)
+	return ms, true
+}
+
 // BuildDisplayTitle constructs a clean Jellyfin-style stream DisplayTitle (e.g. "1080p HEVC", "Japanese - AAC - 2.0", "English - ASS").
 func BuildDisplayTitle(ms *store.MediaStream) string {
 	codec := strings.ToUpper(ms.Codec)

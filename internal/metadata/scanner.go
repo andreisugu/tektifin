@@ -1158,6 +1158,16 @@ func (sc *Scanner) buildMovieCandidateFrom(ctx context.Context, dir storage.Entr
 					continue
 				}
 				lExtras = append(lExtras, found...)
+			} else if isSubtitleFolder(se.Name) {
+				if subDirEntries, serr := sc.dav.ListDir(ctx, se.RelPath); serr == nil {
+					for _, sde := range subDirEntries {
+						if !sde.IsDir {
+							if _, ok := probe.SubtitleCodec(sde.Name); ok {
+								subs = append(subs, sde)
+							}
+						}
+					}
+				}
 			} else if isNestedReleaseDir(se.Name) {
 				nestedDirs = append(nestedDirs, se)
 			}
@@ -1178,6 +1188,17 @@ func (sc *Scanner) buildMovieCandidateFrom(ctx context.Context, dir storage.Entr
 			}
 			for _, ne := range nestedEntries {
 				if ne.IsDir {
+					if isSubtitleFolder(ne.Name) {
+						if subDirEntries, serr := sc.dav.ListDir(ctx, ne.RelPath); serr == nil {
+							for _, sde := range subDirEntries {
+								if !sde.IsDir {
+									if _, ok := probe.SubtitleCodec(sde.Name); ok {
+										subs = append(subs, sde)
+									}
+								}
+							}
+						}
+					}
 					continue
 				}
 				collectFile(ne)
@@ -1202,6 +1223,13 @@ func (sc *Scanner) buildMovieCandidateFrom(ctx context.Context, dir storage.Entr
 		nfoPath:     nfoPath,
 		localArt:    lArt,
 	}
+}
+
+// isSubtitleFolder reports whether a directory name holds sidecar subtitle files
+// (e.g. "Subs" or "Subtitles" inside a movie release folder).
+func isSubtitleFolder(name string) bool {
+	low := strings.ToLower(strings.TrimSpace(name))
+	return low == "subs" || low == "subtitles"
 }
 
 // isNestedReleaseDir reports whether a subdirectory inside a movie folder may
@@ -1280,7 +1308,7 @@ func (sc *Scanner) persistMovie(ctx context.Context, lib store.Library, mc *movi
 				it.Segments = res.Segments
 				it.SegmentsFetched = true
 			}
-			streams := attachSidecarSubs(mc.primary.Name, mc.subs, res.Streams)
+			streams := attachMovieSidecarSubs(mc.primary.Name, mc.subs, res.Streams)
 			_ = sc.store.UpsertItem(it)
 			_ = sc.store.ReplaceMediaStreams(it.ID, streams)
 		}
@@ -1313,6 +1341,31 @@ func (sc *Scanner) persistMovie(ctx context.Context, lib store.Library, mc *movi
 
 		if prev != nil {
 			delta.markUpdated(id)
+		}
+	} else if prev != nil {
+		// Refresh external sidecar subtitles without re-probing the video whenever
+		// a new .srt/.vtt/.ass is dropped next to (or into Subs/ of) an existing movie.
+		if curStreams, err := sc.store.GetMediaStreams(it.ID); err == nil {
+			var embedded []store.MediaStream
+			var prevExt []string
+			for _, s := range curStreams {
+				if s.IsExternal {
+					prevExt = append(prevExt, s.ExternalRelPath)
+				} else {
+					embedded = append(embedded, s)
+				}
+			}
+			updated := attachMovieSidecarSubs(mc.primary.Name, mc.subs, embedded)
+			var nextExt []string
+			for _, s := range updated {
+				if s.IsExternal {
+					nextExt = append(nextExt, s.ExternalRelPath)
+				}
+			}
+			if !sameStringSet(prevExt, nextExt) {
+				_ = sc.store.ReplaceMediaStreams(it.ID, updated)
+				delta.markUpdated(id)
+			}
 		}
 	}
 	_ = sc.store.UpsertItem(it)
@@ -1665,6 +1718,44 @@ func attachSidecarSubs(videoName string, subEntries []storage.Entry, embedded []
 		}
 	}
 	return out
+}
+
+// attachMovieSidecarSubs attaches sidecar subtitles matching the movie stem
+// first, plus language-named subtitles inside a movie's Subs/ or Subtitles/
+// folder (e.g. "English.eng.srt", "English [SDH].eng.srt").
+func attachMovieSidecarSubs(videoName string, subEntries []storage.Entry, embedded []store.MediaStream) []store.MediaStream {
+	out := append([]store.MediaStream{}, embedded...)
+	videoStem := strings.TrimSuffix(videoName, path.Ext(videoName))
+	nextIdx := len(out)
+	for _, se := range subEntries {
+		if ms, ok := probe.ParseSidecarSubtitle(videoStem, se.Name, se.RelPath, nextIdx); ok {
+			out = append(out, ms)
+			nextIdx++
+			continue
+		}
+		if ms, ok := probe.ParseMovieFolderSubtitle(se.Name, se.RelPath, nextIdx); ok {
+			out = append(out, ms)
+			nextIdx++
+		}
+	}
+	return out
+}
+
+func sameStringSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	m := make(map[string]int, len(a))
+	for _, s := range a {
+		m[s]++
+	}
+	for _, s := range b {
+		if m[s] == 0 {
+			return false
+		}
+		m[s]--
+	}
+	return true
 }
 
 func unixOrNow(t time.Time) int64 {

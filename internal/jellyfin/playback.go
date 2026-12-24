@@ -349,12 +349,16 @@ func (h *Handler) handleSubtitleStream(w http.ResponseWriter, r *http.Request, i
 		writeWireException(w, wireExceptionArgument)
 		return
 	}
-	it, err := h.store.GetItem(itemID, u.ID, false)
+	userID := ""
+	if u != nil {
+		userID = u.ID
+	}
+	it, err := h.store.GetItem(itemID, userID, false)
 	if err != nil {
 		writeWireException(w, wireExceptionResourceNotFound)
 		return
 	}
-	if !h.canAccessItem(u, it) {
+	if u != nil && !h.canAccessItem(u, it) {
 		writeWireException(w, wireExceptionSecurity)
 		return
 	}
