@@ -136,20 +136,23 @@ func TestLocalFSReadRange(t *testing.T) {
 		t.Fatalf("suffix range = %q total=%d", data, total)
 	}
 
-	// Oversized request is clamped to the file, then capped at 2 MiB.
+	// Oversized request is clamped to the file, then capped at 16 MiB.
 	big := filepath.Join(lfs.Root(), "big.bin")
-	if err := os.WriteFile(big, bytes.Repeat([]byte("Z"), 3*1024*1024), 0640); err != nil {
+	if err := os.WriteFile(big, nil, 0640); err != nil {
 		t.Fatal(err)
 	}
-	data, total, err = lfs.ReadRange(ctx, "big.bin", 0, 3*1024*1024-1)
+	if err := os.Truncate(big, 17*1024*1024); err != nil {
+		t.Fatal(err)
+	}
+	data, total, err = lfs.ReadRange(ctx, "big.bin", 0, 17*1024*1024-1)
 	if err != nil {
 		t.Fatalf("capped range: %v", err)
 	}
-	if len(data) != 2*1024*1024 {
-		t.Fatalf("expected 2 MiB cap, read %d bytes", len(data))
+	if len(data) != 16*1024*1024 {
+		t.Fatalf("expected 16 MiB cap, read %d bytes", len(data))
 	}
-	if total != 3*1024*1024 {
-		t.Fatalf("expected total 3 MiB, got %d", total)
+	if total != 17*1024*1024 {
+		t.Fatalf("expected total 17 MiB, got %d", total)
 	}
 
 	if _, _, err := lfs.ReadRange(ctx, "movies/missing.mkv", 0, 1); err == nil {

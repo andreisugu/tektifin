@@ -181,7 +181,7 @@ func (l *LocalFS) ReadRange(ctx context.Context, relPath string, start, end int6
 	}
 	total := st.Size()
 
-	const maxRead = 2 * 1024 * 1024
+	const maxRead = 16 * 1024 * 1024
 	var offset, length int64
 	switch {
 	case start < 0:

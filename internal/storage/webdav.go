@@ -246,8 +246,9 @@ func (c *Client) ReadRange(ctx context.Context, relPath string, start, end int64
 		return nil, 0, fmt.Errorf("range read %s: status %d", clean, resp.StatusCode)
 	}
 
-	// Cap maximum read at 2 MiB to protect RAM during header probing.
-	const maxRead = 2 * 1024 * 1024
+	// Cap maximum read at 16 MiB so feature-length MP4 moov atoms (3–12 MiB)
+	// probe cleanly while still bounding transient RAM.
+	const maxRead = 16 * 1024 * 1024
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRead))
 	if err != nil {
 		return nil, 0, err
