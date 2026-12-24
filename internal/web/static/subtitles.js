@@ -103,10 +103,17 @@
   }
 
   function formatCueHtml(raw) {
-    // Allow simple <i>, <b>, <u> tags safely while escaping everything else
-    let s = escapeHtml(raw);
+    // Strip ASS/SRT inline override tags (e.g. {\an8}, {\i1}) before escaping.
+    const cleaned = String(raw || '').replace(/\{\\[^}]*\}/g, '');
+    // Escape everything first for XSS safety, then selectively restore safe
+    // subtitle formatting (<i>, <b>, <u>, and validated <font color="...">).
+    let s = escapeHtml(cleaned);
     s = s
       .replace(/&lt;(\/?)(i|b|u)&gt;/gi, '<$1$2>')
+      .replace(/&lt;font\b[^&]*?color\s*=\s*(?:&quot;|"|')?(#[0-9a-f]{3,6}|[a-z]{3,20})(?:&quot;|"|')?[^&]*?&gt;/gi, '<span style="color:$1">')
+      .replace(/&lt;font\b[^&]*?&gt;/gi, '<span>')
+      .replace(/&lt;\/font&gt;/gi, '</span>')
+      .replace(/&lt;\/?(?:c(?:\.[^&]*)?|v(?:\s[^&]*)?|ruby|rt|lang(?:\s[^&]*)?)&gt;/gi, '')
       .replace(/\n/g, '<br>');
     return s;
   }
